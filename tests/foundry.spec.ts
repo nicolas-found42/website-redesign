@@ -336,3 +336,55 @@ test("the real scorecard carries its result into the proof and keeps its actions
   await expect(host.getByText("Question 1 of 18")).toBeVisible();
   await expect(host.locator("canvas.report-cast")).toHaveCount(0);
 });
+
+test("a still press opening paints once on a stable frame [production]", async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  if (browserName !== "chromium") {
+    await page.goto(version);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    return;
+  }
+  await page.addInitScript(() => {
+    const native = Worker.prototype.postMessage;
+    const frames: unknown[] = [];
+    Worker.prototype.postMessage = function (
+      this: Worker,
+      message: unknown,
+      transfer?: Transferable[] | StructuredSerializeOptions,
+    ) {
+      if (
+        message &&
+        typeof message === "object" &&
+        "type" in message &&
+        message.type === "draw"
+      ) {
+        frames.push(message);
+        document.documentElement.dataset.testPressFrames = String(
+          frames.length,
+        );
+      }
+      if (Array.isArray(transfer)) native.call(this, message, { transfer });
+      else native.call(this, message, transfer);
+    };
+  });
+  await page.goto(version);
+  const live = page.locator("[data-press-live]");
+  await expect(live.locator("[data-press-stage] canvas")).toBeVisible();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-test-press-frames",
+    "1",
+  );
+  await live.getByRole("link", { name: "Workflows", exact: true }).click();
+  await expect(
+    live.getByRole("link", { name: "Explore workflows" }),
+  ).toBeVisible();
+});

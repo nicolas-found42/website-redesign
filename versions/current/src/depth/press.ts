@@ -69,6 +69,7 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
   let lost = false;
   let queued = false;
   let drawing = false;
+  let latestFrame: { width: number; height: number; ratio: number } | undefined;
   let near = false;
   let keyNames = Array.from(byKey.keys());
   let editorialArrival = false;
@@ -83,6 +84,7 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     view?.canvas.remove();
     view?.dispose();
     view = undefined;
+    latestFrame = undefined;
     delete region!.dataset.pressLive;
     delete region!.dataset.pressSizing;
     delete region!.dataset.pressMoving;
@@ -133,10 +135,12 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     if (width < 1 || height < 1) return;
     const progress = current;
     const frameKeys = keyNames;
+    const frame = { width, height, ratio: devicePixelRatio };
+    latestFrame = frame;
     drawing = true;
     void screen
       .render({
-        frame: { width, height, ratio: devicePixelRatio },
+        frame,
         progress,
         keys: frameKeys,
       })
@@ -220,6 +224,12 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     if (!view) return;
     const frame = stage!.getBoundingClientRect();
     if (frame.width < 1 || frame.height < 1) return;
+    if (
+      latestFrame?.width === frame.width &&
+      latestFrame.height === frame.height &&
+      latestFrame.ratio === devicePixelRatio
+    )
+      return;
     paint();
   }
 
