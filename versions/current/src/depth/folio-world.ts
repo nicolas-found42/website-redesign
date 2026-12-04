@@ -47,7 +47,6 @@ export async function openFolio(
   }
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = 1.37;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.4));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
 
@@ -97,10 +96,32 @@ export async function openFolio(
   let visible = true;
   let printedAt: number | undefined;
   let pressEnds: number | undefined;
+  let previousLayout = "";
 
   const render = () => renderer.render(scene, camera);
   const rebuild = () => {
     const bounds = host.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    const titleBounds = title.getBoundingClientRect();
+    const layout = [
+      bounds.width,
+      bounds.height,
+      titleBounds.width,
+      titleBounds.height,
+      titleBounds.left - bounds.left,
+      titleBounds.top - bounds.top,
+      getComputedStyle(title).fontSize,
+      devicePixelRatio,
+    ].join("/");
+    if (layout === previousLayout) return;
+    previousLayout = layout;
+    renderer.setPixelRatio(
+      Math.min(
+        devicePixelRatio,
+        1.4,
+        Math.sqrt(1_200_000 / (bounds.width * bounds.height)),
+      ),
+    );
     renderer.setSize(bounds.width, bounds.height, false);
     if (lettering) {
       scene.remove(lettering.lettering);

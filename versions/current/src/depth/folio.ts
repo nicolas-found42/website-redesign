@@ -9,8 +9,14 @@ export function mountFolio(root: HTMLElement, motion: PageMotion) {
   const forced = matchMedia("(forced-colors: active)");
   let pending: AbortController | undefined;
   let dispose: (() => void) | undefined;
+  let near = false;
+  let idle = 0;
+  let afterDelay = 0;
 
   const stop = () => {
+    if (idle) cancelIdleCallback(idle);
+    idle = 0;
+    clearTimeout(afterDelay);
     pending?.abort();
     pending = undefined;
     dispose?.();
@@ -18,7 +24,7 @@ export function mountFolio(root: HTMLElement, motion: PageMotion) {
   };
   const start = () => {
     stop();
-    if (forced.matches) return;
+    if (!near || forced.matches) return;
     const request = new AbortController();
     pending = request;
     void import("./folio-world")
@@ -39,12 +45,27 @@ export function mountFolio(root: HTMLElement, motion: PageMotion) {
         // The visually identical CSS surfaces and native title remain available.
       });
   };
-  start();
-  wide.addEventListener("change", start);
-  forced.addEventListener("change", start);
+  const queue = () => {
+    stop();
+    if (!near || forced.matches) return;
+    if (typeof requestIdleCallback === "function")
+      idle = requestIdleCallback(start, { timeout: 750 });
+    else afterDelay = window.setTimeout(start, 150);
+  };
+  const observer = new IntersectionObserver(([entry]) => {
+    const next = entry.isIntersecting;
+    if (next === near) return;
+    near = next;
+    if (near && !dispose && !pending) queue();
+    else if (!near && !dispose) stop();
+  });
+  observer.observe(folio);
+  wide.addEventListener("change", queue);
+  forced.addEventListener("change", queue);
   return () => {
     stop();
-    wide.removeEventListener("change", start);
-    forced.removeEventListener("change", start);
+    observer.disconnect();
+    wide.removeEventListener("change", queue);
+    forced.removeEventListener("change", queue);
   };
 }

@@ -26,10 +26,10 @@ const routes = [
 const noticeCopy =
   "Design preview: nothing you type here is sent, and requested resources are not delivered yet.";
 
-test("#148: one preview notice opens all eight routes and leads the content", async ({
-  page,
-}) => {
-  for (const route of routes) {
+for (const route of routes) {
+  test(`#148: one preview notice leads the content on ${route}`, async ({
+    page,
+  }) => {
     await page.goto(route);
     const notice = page.locator("main > .preview-note");
     await expect(notice, route).toHaveCount(1);
@@ -44,8 +44,8 @@ test("#148: one preview notice opens all eight routes and leads the content", as
         ),
       route,
     ).toBe(true);
-  }
-});
+  });
+}
 
 test("#148: the notice states the limits only — no contact link inside it", async ({
   page,

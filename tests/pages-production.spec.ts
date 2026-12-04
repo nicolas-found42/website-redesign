@@ -4,22 +4,24 @@ const manifest = JSON.parse(
   readFileSync("artifacts/lovable-migration/2026-09-16/manifest.json", "utf8"),
 );
 const base = "http://127.0.0.1:4179/website-redesign/current";
-test("static GitHub Pages routes survive direct entry, refresh, links and missing paths [production]", async ({
-  page,
-  request,
-}) => {
-  const failures: string[] = [];
-  page.on("pageerror", (e) => failures.push(e.message));
-  page.on("requestfailed", (r) => failures.push(r.url()));
-  page.on("response", (r) => {
-    if (r.status() >= 400 && !r.url().includes("missing-route"))
-      failures.push(`${r.status()} ${r.url()}`);
-  });
-  for (const p of [
-    ...manifest.pages,
-    { destination: "/industries/portfolio-companies/" },
-  ]) {
-    const url = base + p.destination;
+const destinations = [
+  ...manifest.pages.map((page: { destination: string }) => page.destination),
+  "/industries/portfolio-companies/",
+];
+
+for (const destination of destinations) {
+  test(`static GitHub Pages opens ${destination} directly, reloads and serves its links [production]`, async ({
+    page,
+    request,
+  }) => {
+    const failures: string[] = [];
+    page.on("pageerror", (error) => failures.push(error.message));
+    page.on("requestfailed", (failed) => failures.push(failed.url()));
+    page.on("response", (response) => {
+      if (response.status() >= 400)
+        failures.push(`${response.status()} ${response.url()}`);
+    });
+    const url = base + destination;
     await page.goto(url);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     const title = await page.title();
@@ -28,27 +30,35 @@ test("static GitHub Pages routes survive direct entry, refresh, links and missin
     await expect(page).toHaveTitle(title);
     const html = await (await request.get(url)).text();
     expect(html).toContain('<main id="main">');
-    // #148: the static pages carry the preview notice in their own HTML.
     expect(html).toContain("preview-note");
     expect(html).toContain("Design preview");
     expect(html).toContain("noindex");
     const links = await page
       .locator("a")
-      .evaluateAll((links) => links.map((a) => a.href));
-    for (const href of new Set(links)) {
+      .evaluateAll((nodes) => nodes.map((link) => link.href));
+    const local = new Set<string>();
+    for (const href of links) {
       expect(href).not.toContain("lovable.app");
-      if (href.startsWith(base)) {
-        const response = await request.get(href.split("#")[0]);
-        expect(response.status(), href).toBe(200);
-      }
+      if (href.startsWith(base)) local.add(href.split("#")[0]);
     }
-    if (p.destination !== "/") {
-      const response = await request.get(base + p.destination.slice(0, -1), {
+    for (const href of local) {
+      const response = await request.head(href);
+      expect(response.status(), href).toBe(200);
+    }
+    if (destination !== "/") {
+      const response = await request.get(base + destination.slice(0, -1), {
         maxRedirects: 0,
       });
       expect(response.status()).toBe(301);
     }
-  }
+    expect(failures).toEqual([]);
+  });
+}
+
+test("static GitHub Pages returns its own missing page, and browser history follows destination links [production]", async ({
+  page,
+  request,
+}) => {
   const missing = await page.goto(base + "/missing-route");
   expect(missing?.status()).toBe(404);
   // GitHub Pages serves only the site-root 404.html, which is the hub's, so a
@@ -76,7 +86,6 @@ test("static GitHub Pages routes survive direct entry, refresh, links and missin
   await expect(page).toHaveURL(base + "/resources/");
   await page.goForward();
   await expect(page).toHaveURL(base + "/services/");
-  expect(failures).toEqual([]);
 });
 
 test("prerendered content survives script failure and forms cannot submit accidentally [production]", async ({

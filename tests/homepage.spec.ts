@@ -6,19 +6,20 @@ import { test, expect } from "@playwright/test";
  * documented minimums in tokens.css are body copy 16px and small print 16px;
  * these read the settled page rather than the token text.
  */
-test("body and small print hold their documented minimums across pages", async ({
-  page,
-}) => {
-  const smallPrint = [
-    "#testimonials .testimonial-card figcaption",
-    "#testimonials .section-label",
-    ".hero-proof figcaption",
-    "#resources .note--plain",
-    ".track-term",
-    ".track-format",
-    "#navigation a",
-  ];
-  for (const route of ["/", "/services/", "/resources/"]) {
+const smallPrint = [
+  "#testimonials .testimonial-card figcaption",
+  "#testimonials .section-label",
+  ".hero-proof figcaption",
+  "#resources .note--plain",
+  ".track-term",
+  ".track-format",
+  "#navigation a",
+];
+
+for (const route of ["/", "/services/", "/resources/"]) {
+  test(`body and small print hold their documented minimums on ${route}`, async ({
+    page,
+  }) => {
     await page.goto(route);
     await page.evaluate(() => document.fonts.ready);
     for (const selector of smallPrint) {
@@ -32,16 +33,19 @@ test("body and small print hold their documented minimums across pages", async (
       for (const size of sizes)
         expect(size, `${route} ${selector}`).toBeGreaterThanOrEqual(16);
     }
-  }
-  for (const selector of [".hero-lead", ".body"]) {
-    await page.goto("/");
-    const size = await page
-      .locator(selector)
-      .first()
-      .evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
-    expect(size, `homepage ${selector}`).toBeGreaterThanOrEqual(16);
-  }
-});
+    if (route === "/") {
+      for (const selector of [".hero-lead", ".body"]) {
+        const size = await page
+          .locator(selector)
+          .first()
+          .evaluate((element) =>
+            parseFloat(getComputedStyle(element).fontSize),
+          );
+        expect(size, `homepage ${selector}`).toBeGreaterThanOrEqual(16);
+      }
+    }
+  });
+}
 
 // The fifteen owner-confirmed organizations, in the approved order.
 const COMPANY_NAMES = [
