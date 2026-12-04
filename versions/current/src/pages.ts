@@ -16,6 +16,7 @@ import { audiencesSection } from "./homepage/audiences";
 import { reviewScene, sceneFigure } from "./audiences";
 import { schematicFigure, masterSchematic } from "./schematic";
 import { sitePath } from "./paths";
+import { bandLoop } from "./depth/loop-markup";
 import { catalogSections } from "./catalog";
 import { starterSkills } from "./resource-materials";
 export const pageMeta: Record<string, { title: string; description: string }> =
@@ -71,7 +72,7 @@ const opening = (label: string, title: string, body: string, aside: string) =>
 /** Deliver the original skill archives without requiring an email or Drive access. */
 function resourceMaterials(id: string) {
   if (id === "library")
-    return `<div id="starter-files" class="wrap resource-materials"><div class="starter-grid">${starterSkills.map((skill) => `<article><h3>${skill.title}</h3><p>${skill.description}</p><a class="link" href="${sitePath(`resources/skills/${skill.file}`)}" download="${skill.file}">Download ${skill.title.toLowerCase()} skill&nbsp;→</a></article>`).join("")}</div><p class="note--plain">These are Claude custom skill packages. Upload the .skill file using Claude’s custom skill settings, then configure it for your work and review its outputs. A Claude account with custom skills enabled is required. See <a class="link" href="https://support.claude.com/en/articles/12512198-how-to-create-custom-skills">Claude’s custom skill instructions</a>.</p></div>`;
+    return `<div id="starter-files" class="wrap resource-materials"><div class="starter-grid" data-tilt>${starterSkills.map((skill) => `<article data-reveal-3d><h3>${skill.title}</h3><p>${skill.description}</p><a class="link" href="${sitePath(`resources/skills/${skill.file}`)}" download="${skill.file}">Download ${skill.title.toLowerCase()} skill&nbsp;→</a></article>`).join("")}</div><p class="note--plain">These are Claude custom skill packages. Upload the .skill file using Claude’s custom skill settings, then configure it for your work and review its outputs. A Claude account with custom skills enabled is required. See <a class="link" href="https://support.claude.com/en/articles/12512198-how-to-create-custom-skills">Claude’s custom skill instructions</a>.</p></div>`;
   if (id === "course")
     return `<div class="wrap resource-materials"><h3>Set up your advisor</h3><p>The package includes a context template and scenario prompts. Fill in references/my-context-template.md and save it as references/my-context.md to calibrate the advisor to your role, organization and priorities. Keep confidential context in your own copy.</p><a class="link" href="${sitePath("resources/skills/strategic-advisor.skill")}" download="strategic-advisor.skill">Download the strategic advisor skill&nbsp;→</a></div>`;
   return "";
@@ -95,7 +96,7 @@ function resourcesPage() {
         return `<section id="${resource.id}" class="resource-detail"><div class="wrap content-split"><div><h2 class="display">${resource.title}</h2><p>${resource.description}</p>${resource.id === "playbook" ? `<figure class="review-figure">${sceneFigure(reviewScene, "landscape", "system review-scene")}<figcaption class="note--plain review-caption">Three failure modes the published playbook is built to catch, and the human review a result passes before it reaches the business. The complete check list is not reproduced here.</figcaption></figure>` : ""}<a class="link" href="${destinationRegister.liveInquiry}" data-dialog="contact" data-interest="${resource.title}">Want this tailored? Talk to us&nbsp;→</a></div><div class="resource-access"><h3>${resource.outcome}</h3><p class="note--plain">${resource.gate}</p>${access}</div></div>${resourceMaterials(resource.id)}</section>`;
       })
       .join("") +
-    `<section class="wrap band closing-band"><h2 class="display">A pattern is a starting point.</h2><p>For publicly available workshop materials, explore the <a class="link" href="${destinationRegister.toolkit}">C-Level AI Toolkit&nbsp;→</a>: video, slides, fictional practice cases and custom GPT links. Its practice advisors are custom GPTs, so they need a ChatGPT account. The toolkit’s custom GPT exercises are separate from the Claude skill packages above.</p><p class="lead">Bespoke work adapts it to your responsibilities, source documents and company’s quality standard. Your expertise supplies the context.</p><a class="link" href="${sitePath("services/#tracks")}">Explore training and services&nbsp;→</a></section>` +
+    `<section class="wrap band closing-band has-scene">${bandLoop("packets", true)}<h2 class="display">A pattern is a starting point.</h2><p>For publicly available workshop materials, explore the <a class="link" href="${destinationRegister.toolkit}">C-Level AI Toolkit&nbsp;→</a>: video, slides, fictional practice cases and custom GPT links. Its practice advisors are custom GPTs, so they need a ChatGPT account. The toolkit’s custom GPT exercises are separate from the Claude skill packages above.</p><p class="lead">Bespoke work adapts it to your responsibilities, source documents and company’s quality standard. Your expertise supplies the context.</p><a class="link" href="${sitePath("services/#tracks")}">Explore training and services&nbsp;→</a></section>` +
     inquirySection()
   );
 }
@@ -110,7 +111,7 @@ function engagementsBand() {
     ["You provide", "youProvide"],
     ["You get", "youGet"],
   ] as const;
-  return `<section id="engagements" class="wrap band engagements" aria-labelledby="engagements-title">${sectionLabel("What an engagement looks like")}<h2 id="engagements-title" class="display">What working with us looks like.</h2><div class="engagement-grid">${services.map((service) => `<article><h3>${service.title}</h3><dl>${rows.map(([term, key]) => `<div><dt class="note">${term}</dt><dd>${service.engagement[key]}</dd></div>`).join("")}</dl></article>`).join("")}</div></section>`;
+  return `<section id="engagements" class="wrap band engagements" aria-labelledby="engagements-title">${sectionLabel("What an engagement looks like")}<h2 id="engagements-title" class="display">What working with us looks like.</h2><div class="engagement-grid" data-tilt>${services.map((service) => `<article data-reveal-3d><h3>${service.title}</h3><dl>${rows.map(([term, key]) => `<div><dt class="note">${term}</dt><dd>${service.engagement[key]}</dd></div>`).join("")}</dl></article>`).join("")}</div></section>`;
 }
 function servicesPage() {
   return (
@@ -143,7 +144,7 @@ function industryPage(key: keyof typeof industries) {
       d.intro,
       `<p class="page-stat">${d.aside}</p><h2 class="heading-h3">${d.asideTitle}</h2>${d.asideBody ? `<p>${d.asideBody}</p>` : ""}`,
     ) +
-    `<section class="band on-ink" data-ground="ink"><div class="wrap"><div class="section-head"><div>${sectionLabel("Where we work")}<h2 class="display">${d.heading}</h2></div><p class="lead">${d.context}</p></div><div class="industry-grid">${d.items.map(([t, b]) => `<article><h3>${t}</h3><p>${b}</p></article>`).join("")}</div></div></section>${founder ? founderBand(founder) : ""}<section class="wrap band content-split"><div>${sectionLabel("Built around your company")}<h2 class="display">Context in.<br>Judgment throughout.</h2><p>Built around your role, your industry, and your company—not a generic AI curriculum.</p><a class="link" href="${sitePath("services/#tracks")}">Explore training tracks&nbsp;→</a><a class="link" href="${sitePath("resources/#scorecard")}">Take the AI Readiness Scorecard&nbsp;→</a></div><div class="page-drawing">${schematicFigure(masterSchematic, "portrait")}</div></section>` +
+    `<section class="band on-ink" data-ground="ink"><div class="wrap"><div class="section-head"><div>${sectionLabel("Where we work")}<h2 class="display">${d.heading}</h2></div><p class="lead">${d.context}</p></div><div class="industry-grid" data-tilt>${d.items.map(([t, b]) => `<article data-reveal-3d><h3>${t}</h3><p>${b}</p></article>`).join("")}</div></div></section>${founder ? founderBand(founder) : ""}<section class="wrap band content-split"><div>${sectionLabel("Built around your company")}<h2 class="display">Context in.<br>Judgment throughout.</h2><p>Built around your role, your industry, and your company—not a generic AI curriculum.</p><a class="link" href="${sitePath("services/#tracks")}">Explore training tracks&nbsp;→</a><a class="link" href="${sitePath("resources/#scorecard")}">Take the AI Readiness Scorecard&nbsp;→</a></div><div class="page-drawing">${schematicFigure(masterSchematic, "portrait")}</div></section>` +
     inquirySection(d.cta, d.ctaBody)
   );
 }
@@ -163,7 +164,7 @@ function aboutPage() {
       .map((t) => `<p>${t}</p>`)
       .join(
         "",
-      )}</div></section><section class="on-ink band" data-ground="ink"><div class="wrap">${sectionLabel("Operating principles")}<h2 class="display">Useful. Testable. Owned.</h2><div class="principles">${principles.map(([t, b]) => `<article><h3>${t}</h3><p>${b}</p></article>`).join("")}</div><p class="lead">That means training and systems shaped around the knowledge owners: their role, industry, company and standards for good work.</p></div></section>` +
+      )}</div></section><section class="on-ink band" data-ground="ink"><div class="wrap">${sectionLabel("Operating principles")}<h2 class="display">Useful. Testable. Owned.</h2><div class="principles" data-tilt>${principles.map(([t, b]) => `<article data-reveal-3d><h3>${t}</h3><p>${b}</p></article>`).join("")}</div><p class="lead">That means training and systems shaped around the knowledge owners: their role, industry, company and standards for good work.</p></div></section>` +
     inquirySection()
   );
 }

@@ -13,6 +13,7 @@ import {
 import { inquirySection } from "./homepage/inquiry";
 import { mountServices } from "./homepage/services-behaviour";
 import { mountAudiences } from "./homepage/audiences-behaviour";
+import { mountDepth } from "./depth/mount-depth";
 import { mountReveals } from "./reveal";
 import { mountSmoothScroll } from "./scroll";
 import type { PageMotion } from "./motion-preference";
@@ -219,6 +220,9 @@ export function mountPage(
   /* ── Page-wide entrances and scroll feel ── */
   disposers.push(mountReveals(root, { motionPreference }));
   disposers.push(mountSmoothScroll({ motionPreference }));
+
+  /* ── The depth layer: hero field, band loops, card tilt ── */
+  disposers.push(mountDepth(root, { motionPreference }));
 
   return () => disposers.forEach((dispose) => dispose());
 }

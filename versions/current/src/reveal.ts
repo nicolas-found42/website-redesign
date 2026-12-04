@@ -33,7 +33,9 @@ const settle = (element: Element) => element.classList.add("is-in");
 
 export function mountReveals(root: ParentNode, { motionPreference }: Options) {
   const targets = () => [
-    ...root.querySelectorAll<HTMLElement>("[data-reveal],[data-draw]"),
+    ...root.querySelectorAll<HTMLElement>(
+      "[data-reveal],[data-reveal-3d],[data-draw]",
+    ),
   ];
   const headlines = () => [
     ...root.querySelectorAll<HTMLElement>("[data-reveal-lines]"),
