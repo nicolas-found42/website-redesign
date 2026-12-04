@@ -48,16 +48,35 @@ export async function prepareModel(url: string, signal: AbortSignal) {
   return model;
 }
 
-export function openModelView(
-  host: HTMLElement,
-  model: Awaited<ReturnType<typeof prepareModel>>,
-  onLost: () => void,
-) {
+export type WorkingModel = Awaited<ReturnType<typeof prepareModel>>;
+
+export function createMechanism(model: WorkingModel) {
   const clip = model.animations[0];
   if (!clip?.validate() || clip.duration <= 0) {
     releaseModel(model.scene);
     throw new Error("The working object has no playable mechanism.");
   }
+  const mixer = new AnimationMixer(model.scene);
+  mixer.clipAction(clip).play();
+  const poseTime = clip.duration * 0.59;
+  return {
+    pose(engaged: number) {
+      mixer.setTime(poseTime * engaged);
+    },
+    dispose() {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(model.scene);
+      releaseModel(model.scene);
+    },
+  };
+}
+
+export function openModelView(
+  host: HTMLElement,
+  model: WorkingModel,
+  onLost: () => void,
+) {
+  const mechanism = createMechanism(model);
   let renderer: WebGLRenderer;
   try {
     renderer = new WebGLRenderer({
@@ -66,7 +85,7 @@ export function openModelView(
       powerPreference: "low-power",
     });
   } catch (error) {
-    releaseModel(model.scene);
+    mechanism.dispose();
     throw error;
   }
   renderer.toneMapping = AgXToneMapping;
@@ -90,10 +109,6 @@ export function openModelView(
   const camera = new OrthographicCamera(-2.925, 2.925, 2.925, -2.925, 0.05, 50);
   camera.position.set(6.65, 7.45, 9.1);
   camera.lookAt(0, 1.08, 0);
-  const mixer = new AnimationMixer(model.scene);
-  mixer.clipAction(clip).play();
-  const poseTime = clip.duration * 0.59;
-
   const paint = () => renderer.render(scene, camera);
   const resize = () => {
     renderer.setSize(host.clientWidth, host.clientHeight, false);
@@ -107,16 +122,14 @@ export function openModelView(
   return {
     pose(turn: number, engaged: number) {
       turntable.rotation.y = turn;
-      mixer.setTime(poseTime * engaged);
+      mechanism.pose(engaged);
       paint();
     },
     dispose() {
       observer.disconnect();
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.remove();
-      mixer.stopAllAction();
-      mixer.uncacheRoot(model.scene);
-      releaseModel(model.scene);
+      mechanism.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

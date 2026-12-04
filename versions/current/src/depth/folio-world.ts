@@ -9,7 +9,8 @@ import {
 } from "three";
 import { sitePath } from "../paths";
 import type { PageMotion } from "../motion-preference";
-import { prepareModel, releaseModel } from "./model-view";
+import { prepareModel, releaseModel, type WorkingModel } from "./model-view";
+import { mountSharedStudy } from "./shared-study";
 import { buildLettering, loadLettering } from "./solid-lettering";
 
 const models = {
@@ -64,7 +65,7 @@ export async function openFolio(
   camera.up.set(0, 0, -1);
   camera.lookAt(0, 0, 0);
 
-  const restingLight = [-3.8, 8, -3.0] as const;
+  const restingLight = [-2.1, 11.5, -2.4] as const;
   const key = new DirectionalLight(0xffedda, 2.7);
   key.position.set(...restingLight);
   key.castShadow = true;
@@ -74,7 +75,9 @@ export async function openFolio(
   key.shadow.camera.bottom = -7;
   key.shadow.normalBias = 0.017;
   key.shadow.mapSize.set(1024, 1024);
-  scene.add(model.scene, key, new AmbientLight(0xfff0db, 1.45));
+  const fill = new DirectionalLight(0xfff5e7, 0.9);
+  fill.position.set(3.8, 5.5, 4);
+  scene.add(model.scene, key, fill, new AmbientLight(0xfff0db, 1.42));
   model.scene.traverse((object) => {
     object.castShadow = true;
     object.receiveShadow = true;
@@ -211,7 +214,24 @@ export async function openFolio(
   motion.addEventListener("change", settle);
   document.addEventListener("visibilitychange", settle);
 
-  return () => {
+  let disposed = false;
+  return {
+    attachStudy(stage: HTMLElement, study: WorkingModel) {
+      return mountSharedStudy({
+        stage,
+        host,
+        model: study,
+        scene,
+        camera,
+        width,
+        height,
+        ground: wide ? 0.56 : 0.43,
+        paint: () => { if (!disposed && !document.hidden) render(); },
+      });
+    },
+    dispose() {
+      disposed = true;
+
     cancelAnimationFrame(frame);
     resize.disconnect();
     intersection.disconnect();
@@ -226,6 +246,7 @@ export async function openFolio(
     key.shadow.dispose();
     releaseModel(model.scene);
     renderer.dispose();
-    renderer.forceContextLoss();
+      renderer.forceContextLoss();
+    },
   };
 }
