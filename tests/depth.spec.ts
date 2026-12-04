@@ -174,6 +174,31 @@ test("with motion on the loops play in view and pause away", async ({
   await context.close();
 });
 
+test("a review session stills the page: no field, no loop playback", async ({
+  browser,
+}) => {
+  // Reviewers point at exact targets; the depth layer stands down entirely
+  // under ?review (it starved the review UI on loaded machines — #194).
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
+  const page = await context.newPage();
+  await page.goto("/?review");
+  const hero = page.locator(".hero-depth");
+  await expect(hero).toBeAttached();
+  await expect(hero.locator("canvas")).toHaveCount(0);
+  // Review mode rides on sessionStorage, so it follows to the resources page
+  // where the rendered loop lives: it must stay paused there too.
+  await page.goto("/resources/");
+  const closing = page.locator(".closing-band");
+  await closing.scrollIntoViewIfNeeded();
+  await expect(closing.locator("video[data-loop]")).toHaveJSProperty(
+    "paused",
+    true,
+  );
+  await context.close();
+});
+
 test("the hero field mounts when WebGL is available and stays behind the copy", async ({
   page,
 }) => {
