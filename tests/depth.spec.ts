@@ -99,13 +99,21 @@ test("with motion on the loops play in view and pause away", async ({
   const closing = page.locator(".closing-band");
   await closing.scrollIntoViewIfNeeded();
   const loop = closing.locator("video[data-loop]");
-  // The loop loads on first sight; muted inline playback is allowed.
+  // The loop loads on first sight; muted inline playback is allowed. Poll
+  // for real advancement rather than just an unpaused element — engines
+  // accept play() before the first frame decodes.
   await expect
     .poll(
       async () => loop.evaluate((video: HTMLVideoElement) => video.paused),
       { timeout: 8000 },
     )
     .toBe(false);
+  await expect
+    .poll(
+      async () => loop.evaluate((video: HTMLVideoElement) => video.currentTime),
+      { timeout: 8000 },
+    )
+    .toBeGreaterThan(0);
   // Leaving and returning resumes the loop — it continues past where it
   // paused instead of restarting from the first frame. (Engines differ in
   // how they fetch on resume — WebKit issues range requests — so the
