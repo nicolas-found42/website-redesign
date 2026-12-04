@@ -99,44 +99,74 @@ test("with motion on the loops play in view and pause away", async ({
   const closing = page.locator(".closing-band");
   await closing.scrollIntoViewIfNeeded();
   const loop = closing.locator("video[data-loop]");
-  // The loop loads on first sight; muted inline playback is allowed. Poll
-  // for real advancement rather than just an unpaused element — engines
-  // accept play() before the first frame decodes.
-  await expect
-    .poll(
-      async () => loop.evaluate((video: HTMLVideoElement) => video.paused),
-      { timeout: 8000 },
-    )
-    .toBe(false);
-  await expect
-    .poll(
-      async () => loop.evaluate((video: HTMLVideoElement) => video.currentTime),
-      { timeout: 8000 },
-    )
-    .toBeGreaterThan(0);
-  // Leaving and returning resumes the loop — it continues past where it
-  // paused instead of restarting from the first frame. (Engines differ in
-  // how they fetch on resume — WebKit issues range requests — so the
-  // network request count is not part of the contract; continuity is.
-  // Playback may need a moment to spin up again, so poll for advancement.)
-  const seen = await loop.evaluate(
-    (video: HTMLVideoElement) => video.currentTime,
-  );
-  expect(seen).toBeGreaterThan(0);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForTimeout(300);
-  await closing.scrollIntoViewIfNeeded();
-  await expect
-    .poll(
-      async () =>
-        loop.evaluate(
-          (video: HTMLVideoElement, s: number) =>
-            !video.paused && video.currentTime > s,
-          seen,
-        ),
-      { timeout: 8000 },
-    )
-    .toBe(true);
+  // If this test fails on a loaded CI runner, attach the video's full state
+  // so the failure carries its own diagnosis: which poll starved, whether
+  // the media stack ever started, and whether the element errored.
+  const dump = async (label: string) => {
+    const state = await loop
+      .evaluate((video: HTMLVideoElement) => ({
+        paused: video.paused,
+        t: video.currentTime,
+        readyState: video.readyState,
+        networkState: video.networkState,
+        buffered:
+          video.buffered.length > 0
+            ? [video.buffered.start(0), video.buffered.end(0)]
+            : [],
+        error: video.error ? video.error.message : null,
+        src: video.currentSrc,
+      }))
+      .catch((error: Error) => ({ dumpError: error.message }));
+    test.info().attach(`video-state-${label}`, {
+      body: JSON.stringify(state, null, 2),
+      contentType: "application/json",
+    });
+    return state;
+  };
+  try {
+    // The loop loads on first sight; muted inline playback is allowed. Poll
+    // for real advancement rather than just an unpaused element — engines
+    // accept play() before the first frame decodes.
+    await expect
+      .poll(
+        async () => loop.evaluate((video: HTMLVideoElement) => video.paused),
+        { timeout: 8000 },
+      )
+      .toBe(false);
+    await expect
+      .poll(
+        async () =>
+          loop.evaluate((video: HTMLVideoElement) => video.currentTime),
+        { timeout: 8000 },
+      )
+      .toBeGreaterThan(0);
+    // Leaving and returning resumes the loop — it continues past where it
+    // paused instead of restarting from the first frame. (Engines differ in
+    // how they fetch on resume — WebKit issues range requests — so the
+    // network request count is not part of the contract; continuity is.
+    // Playback may need a moment to spin up again, so poll for advancement.)
+    const seen = await loop.evaluate(
+      (video: HTMLVideoElement) => video.currentTime,
+    );
+    expect(seen).toBeGreaterThan(0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(300);
+    await closing.scrollIntoViewIfNeeded();
+    await expect
+      .poll(
+        async () =>
+          loop.evaluate(
+            (video: HTMLVideoElement, s: number) =>
+              !video.paused && video.currentTime > s,
+            seen,
+          ),
+        { timeout: 8000 },
+      )
+      .toBe(true);
+  } catch (error) {
+    await dump("failure");
+    throw error;
+  }
   await page.goto("/");
   // Navigating away disposes the mount; a fresh page starts paused by markup.
   const hero = page.locator(".hero-depth");
