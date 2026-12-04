@@ -147,7 +147,12 @@ for (const [name, id] of [
       const field =
         width <= 960 ? portrait : page.locator(".services-art .system-field");
       if (width <= 960) {
-        await field.scrollIntoViewIfNeeded();
+        // Move the viewport during the transition, then assert the rendered
+        // layout below. Waiting for the moving field to be stable can deadlock
+        // the test on engines that pause its offscreen animation.
+        await field.evaluate((element) =>
+          element.scrollIntoView({ block: "center", behavior: "instant" }),
+        );
       } else {
         // The rail already scrolls to the selected article. Scrolling the
         // shared sticky drawing instead can select a different article, or
