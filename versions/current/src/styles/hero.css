@@ -1,9 +1,8 @@
 /**
  * The opening spread.
  *
- * Text alone. The headline, lead and actions take the wide column and the
- * participant's words sit beside them; on a narrow screen the words follow the
- * actions in one column. No space is held for a drawing.
+ * The offer and the participant's words share one column. The tabletop
+ * exhibit has a separate column so the art never crosses the text.
  */
 .hero {
   position: relative;
@@ -17,11 +16,11 @@
 .hero-inner {
   display: grid;
   flex: 1;
-  grid-template-areas: "copy proof";
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-areas: "copy exhibit" "proof exhibit";
+  grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr);
   gap: 0 clamp(36px, 4.4vw, 84px);
   align-content: center;
-  align-items: center;
+  align-items: start;
   padding-block: clamp(16px, 2.4vh, 40px);
 }
 .hero-copy {
@@ -65,13 +64,12 @@
   gap: 14px;
 }
 
-/* ── The participant's words: beside the copy, below it on a narrow screen ── */
+/* ── The participant’s words below the opening actions ── */
 .hero-proof {
   grid-area: proof;
-  align-self: center;
   max-width: 46ch;
   padding-top: 18px;
-  margin-top: 0;
+  margin-top: clamp(24px, 4vh, 48px);
   border-top: 1px solid var(--line);
 }
 .hero-proof .note {
@@ -180,8 +178,10 @@
   .hero-inner {
     grid-template-areas:
       "copy"
+      "exhibit"
       "proof";
     grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
     padding-block: clamp(24px, 5vh, 56px) 0;
   }
   .hero h1 {
@@ -200,4 +200,8 @@
   .hero-actions .action {
     flex: 1 1 100%;
   }
+}
+
+.hero-inner > .exhibit {
+  grid-area: exhibit;
 }

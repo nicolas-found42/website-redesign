@@ -1,316 +1,363 @@
-import { test, expect } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-/**
- * The depth layer: the hero's WebGL field, the rendered band loops and the
- * pointer tilt. Everything here is enhancement, so the contract it must hold
- * is the page's own: content never depends on it, a reduced-motion visitor
- * gets settled stills instead of movement, and nothing plays or leans unless
- * the page may move.
- */
-
-// The no-script page is the prerendered one, so this case reads the built
-// Pages preview, exactly like the version contract does.
-const previewOrigin = "http://127.0.0.1:4179";
-
-test("the hero reads as text with scripts off, with no depth canvas [production]", async ({
-  browser,
-}) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
-  await page.goto(`${previewOrigin}/website-redesign/current/`);
-  await expect(page.locator(".hero h1")).toContainText("Train teams.");
-  await expect(page.locator(".hero-depth")).toBeEmpty();
-  await context.close();
-});
-
-test("the band loop ships as a still poster that never autoplays in markup", async ({
-  page,
-}) => {
-  await page.goto("/resources/");
-  const loop = page.locator(".closing-band video[data-loop]");
-  await expect(loop).toHaveCount(1);
-  await expect(loop).toHaveAttribute("muted", "");
-  await expect(loop).toHaveAttribute("loop", "");
-  // The attribute is what matters: the poster still is the no-script picture,
-  // so the video must not carry autoplay for the page to start it itself.
-  await expect(loop).not.toHaveAttribute("autoplay");
-  await expect(loop).toHaveAttribute(
-    "poster",
-    /\/assets\/3d\/packets-poster\.jpg$/,
-  );
-});
-
-test("the rendered loop assets resolve for the band that references them", async ({
-  page,
-  request,
-}) => {
-  await page.goto("/resources/");
-  const poster = "/assets/3d/packets-poster.jpg";
-  const video = "/assets/3d/packets-loop.mp4";
-  const referenced = await page
-    .locator(`video[data-loop]`)
-    .evaluate((element) =>
-      [
-        element.getAttribute("poster") ?? "",
-        element.querySelector("source")?.getAttribute("src") ?? "",
-      ].some((value) => value.includes("/assets/3d/")),
-    );
-  expect(referenced, "resources closing band references its loop").toBe(true);
-  for (const asset of [poster, video]) {
-    const response = await request.get(asset);
-    expect(asset, `${asset} resolves (${response.status()})`).toBeTruthy();
-    expect(response.ok(), `${asset} is ok`).toBeTruthy();
-  }
-});
-
-test("a reduced-motion page keeps the loops still and the field unlooped", async ({
-  browser,
-}) => {
-  const context = await browser.newContext({ reducedMotion: "reduce" });
-  const page = await context.newPage();
-  await page.goto("/resources/");
-  const closing = page.locator(".closing-band");
-  await closing.scrollIntoViewIfNeeded();
-  const loop = closing.locator("video[data-loop]");
-  await expect(loop).toHaveJSProperty("paused", true);
-
-  await page.goto("/");
-  const heroText = page.locator(".hero-lead");
-  await expect(heroText).toBeVisible();
-  // WebGL support varies by engine; the field must either settle to one
-  // still frame or leave the opening empty, and never run its loop.
-  const canvases = page.locator(".hero-depth canvas");
-  if ((await canvases.count()) > 0) {
-    const supported = await page.evaluate(() =>
-      Boolean(document.createElement("canvas").getContext("webgl2")),
-    );
-    if (supported) await expect(canvases).toHaveCount(1);
-    else await expect(page.locator(".hero-depth")).toBeEmpty();
-  }
-  await context.close();
-});
-
-test("with motion on the loops play in view and pause away", async ({
-  browser,
-}) => {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  await page.goto("/resources/");
-  const closing = page.locator(".closing-band");
-  await closing.scrollIntoViewIfNeeded();
-  const loop = closing.locator("video[data-loop]");
-  // If this test fails on a loaded CI runner, attach the video's full state
-  // so the failure carries its own diagnosis: which poll starved, whether
-  // the media stack ever started, and whether the element errored.
-  const dump = async (label: string) => {
-    const state = await loop
-      .evaluate((video: HTMLVideoElement) => ({
-        paused: video.paused,
-        t: video.currentTime,
-        readyState: video.readyState,
-        networkState: video.networkState,
-        buffered:
-          video.buffered.length > 0
-            ? [video.buffered.start(0), video.buffered.end(0)]
-            : [],
-        error: video.error ? video.error.message : null,
-        src: video.currentSrc,
-      }))
-      .catch((error: Error) => ({ dumpError: error.message }));
-    test.info().attach(`video-state-${label}`, {
-      body: JSON.stringify(state, null, 2),
-      contentType: "application/json",
-    });
-    return state;
-  };
-  try {
-    // The loop loads on first sight; muted inline playback is allowed. Poll
-    // for real advancement rather than just an unpaused element — engines
-    // accept play() before the first frame decodes.
-    await expect
-      .poll(
-        async () => loop.evaluate((video: HTMLVideoElement) => video.paused),
-        { timeout: 8000 },
-      )
-      .toBe(false);
-    await expect
-      .poll(
-        async () =>
-          loop.evaluate((video: HTMLVideoElement) => video.currentTime),
-        { timeout: 8000 },
-      )
-      .toBeGreaterThan(0);
-    // Leaving and returning resumes the loop — it continues past where it
-    // paused instead of restarting from the first frame. (Engines differ in
-    // how they fetch on resume — WebKit issues range requests — so the
-    // network request count is not part of the contract; continuity is.
-    // Playback may need a moment to spin up again, so poll for advancement.)
-    const seen = await loop.evaluate(
-      (video: HTMLVideoElement) => video.currentTime,
-    );
-    expect(seen).toBeGreaterThan(0);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(300);
-    await closing.scrollIntoViewIfNeeded();
-    await expect
-      .poll(
-        async () =>
-          loop.evaluate(
-            (video: HTMLVideoElement, s: number) =>
-              !video.paused && video.currentTime > s,
-            seen,
-          ),
-        { timeout: 8000 },
-      )
-      .toBe(true);
-  } catch (error) {
-    await dump("failure");
-    throw error;
-  }
-  await page.goto("/");
-  // Navigating away disposes the mount; a fresh page starts paused by markup.
-  const hero = page.locator(".hero-depth");
-  await expect(hero).toBeAttached();
-  await context.close();
-});
-
-test("a review session stills the page: no field, no loop playback", async ({
-  browser,
-}) => {
-  // Reviewers point at exact targets; the depth layer stands down entirely
-  // under ?review (it starved the review UI on loaded machines — #194).
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-  });
-  const page = await context.newPage();
-  await page.goto("/?review");
-  const hero = page.locator(".hero-depth");
-  await expect(hero).toBeAttached();
-  await expect(hero.locator("canvas")).toHaveCount(0);
-  // Review mode rides on sessionStorage, so it follows to the resources page
-  // where the rendered loop lives: it must stay paused there too.
-  await page.goto("/resources/");
-  const closing = page.locator(".closing-band");
-  await closing.scrollIntoViewIfNeeded();
-  await expect(closing.locator("video[data-loop]")).toHaveJSProperty(
-    "paused",
-    true,
-  );
-  await context.close();
-});
-
-test("the hero field mounts when WebGL is available and stays behind the copy", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const host = page.locator(".hero-depth");
-  await expect(host).toBeAttached();
-  const supported = await page.evaluate(() =>
+const preview = "http://127.0.0.1:4179/website-redesign/current/";
+const artPath = /\/assets\/3d\/(?!folio|leaf|chapter)[^/]+\.glb$/;
+const exhibit = (page: Page) => page.locator("[data-exhibit]");
+const turn = (page: Page) =>
+  page.getByRole("button", { name: "Turn object 45 degrees" });
+const hasWebGL = (page: Page) =>
+  page.evaluate(() =>
     Boolean(document.createElement("canvas").getContext("webgl2")),
   );
-  if (!supported) {
-    // Engines without WebGL keep the text-led opening; nothing else changes.
-    await expect(page.locator(".hero-depth canvas")).toHaveCount(0);
-    return;
-  }
-  await expect(page.locator(".hero-depth canvas")).toHaveCount(1);
-  const canvas = page.locator(".hero-depth canvas");
-  const sized = await canvas.evaluate(
-    (element) =>
-      (element as HTMLCanvasElement).width > 0 &&
-      (element as HTMLCanvasElement).height > 0,
-  );
-  expect(sized).toBe(true);
-  const copy = page.locator(".hero h1");
-  await expect(copy).toBeVisible();
-  const layering = await page.evaluate(() => {
-    const field = document.querySelector<HTMLElement>(".hero-depth");
-    const inner = document.querySelector<HTMLElement>(".hero-inner");
-    if (!field || !inner) return null;
-    return {
-      fieldIndex: Number(getComputedStyle(field).zIndex),
-      innerPosition: getComputedStyle(inner).position,
-      innerIndex: Number(getComputedStyle(inner).zIndex),
-    };
-  });
-  expect(layering).not.toBeNull();
-  expect(layering!.innerPosition).toBe("relative");
-  expect(layering!.innerIndex).toBeGreaterThan(layering!.fieldIndex);
-});
 
-test("pointer tilt leans cards only while the page may move", async ({
-  browser,
-}) => {
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-  });
-  const page = await context.newPage();
-  await page.goto("/services/");
-  const grid = page.locator(".engagement-grid");
-  await grid.scrollIntoViewIfNeeded();
-  const card = grid.locator("article").first();
-  await card.waitFor();
-  const box = await card.boundingBox();
-  if (!box) throw new Error("engagement card has no box");
-  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.25, {
-    steps: 4,
-  });
-  await page.waitForTimeout(160);
-  const tiltX = await card.evaluate((element) =>
-    element.style.getPropertyValue("--tilt-x"),
-  );
-  expect(tiltX).not.toBe("");
-  // Leaving the grid returns every card to rest.
-  await page.mouse.move(10, 10, { steps: 4 });
-  await page.waitForTimeout(400);
-  const rested = await card.evaluate((element) =>
-    element.style.getPropertyValue("--tilt-x"),
-  );
-  expect(rested).toBe("0deg");
-  await context.close();
-});
+test.describe("no-script studies [production]", () => {
+  test.use({ javaScriptEnabled: false });
 
-test("reduced motion leaves no tilt and the depth reveals settle fully", async ({
-  browser,
-}) => {
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-    reducedMotion: "reduce",
-  });
-  const page = await context.newPage();
-  await page.goto("/services/");
-  const grid = page.locator(".engagement-grid");
-  await grid.scrollIntoViewIfNeeded();
-  const card = grid.locator("article").first();
-  const box = await card.boundingBox();
-  if (box)
-    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.25, {
-      steps: 4,
+  for (const [route, study] of [
+    ["", "workshops"],
+    ["services/", "workflows"],
+    ["resources/", "resources"],
+    ["industries/private-equity/", "diligence"],
+    ["industries/portfolio-companies/", "portfolio"],
+    ["industries/b2b-saas/", "software"],
+    ["about/", "about"],
+    ["blog/", "blog"],
+  ]) {
+    test(`${study} has a still and an ordinary heading`, async ({ page }) => {
+      await page.goto(preview + route, { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      const poster = exhibit(page).locator("img");
+      await expect(poster).toHaveAttribute(
+        "src",
+        new RegExp(`current/assets/3d/${study}\\.webp$`),
+      );
+      await expect
+        .poll(() =>
+          poster.evaluate((img: HTMLImageElement) => img.naturalWidth),
+        )
+        .toBe(840);
+      await expect(exhibit(page).locator("canvas")).toHaveCount(0);
+      await expect(exhibit(page).getByRole("button")).toHaveCount(0);
     });
-  await page.waitForTimeout(200);
-  expect(
-    await card.evaluate((element) =>
-      element.style.getPropertyValue("--tilt-x"),
-    ),
-  ).toBe("");
-  await expect(card).toHaveCSS("opacity", "1");
-  await context.close();
+  }
 });
 
-test("depth reveals land on full opacity in every band that carries them", async ({
+test("opening text, proof and art occupy separate planes at desktop and phone widths", async ({
   page,
 }) => {
-  for (const [route, grid] of [
-    ["/services/", ".engagement-grid"],
-    ["/resources/", ".starter-grid"],
-    ["/about/", ".principles"],
-  ] as const) {
-    await page.goto(route);
-    const section = page.locator(`${grid}`);
-    await section.scrollIntoViewIfNeeded();
-    for (const article of await section.locator("article").all()) {
-      await expect(article).toHaveClass(/is-in/, { timeout: 5000 });
-      await expect(article).toHaveCSS("opacity", "1");
-    }
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const composition = await page.evaluate(() => {
+      const copy = document
+        .querySelector(".hero-copy")!
+        .getBoundingClientRect();
+      const art = document
+        .querySelector(".exhibit-ground")!
+        .getBoundingClientRect();
+      const stage = document
+        .querySelector(".exhibit-stage")!
+        .getBoundingClientRect();
+      return {
+        disjoint: copy.right <= art.left || copy.bottom <= art.top,
+        centered:
+          Math.abs((art.top + art.bottom - stage.top - stage.bottom) / 2) < 1,
+        overflow: document.documentElement.scrollWidth > innerWidth,
+      };
+    });
+    expect(composition).toEqual({
+      disjoint: true,
+      centered: true,
+      overflow: false,
+    });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator(".hero-proof")).toContainText("Paul Keely");
   }
+});
+
+test("the collection switches by keyboard and fetches no model on selection", async ({
+  page,
+}) => {
+  const modelRequests: string[] = [];
+  page.on("request", (request) => {
+    if (artPath.test(new URL(request.url()).pathname))
+      modelRequests.push(request.url());
+  });
+  await page.goto("/");
+  const jig = exhibit(page).getByRole("button", {
+    name: "Show Workflows study",
+  });
+  await jig.focus();
+  await jig.press("Enter");
+  await expect(jig).toBeFocused();
+  await expect(jig).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    exhibit(page).getByRole("button", { pressed: true }),
+  ).toHaveCount(1);
+  await expect(exhibit(page).locator("figcaption")).toContainText(
+    "The alignment jig",
+  );
+  await expect(exhibit(page).locator("img")).toHaveAttribute(
+    "src",
+    /workflows\.webp$/,
+  );
+  expect(modelRequests).toEqual([]);
+});
+
+test("review mode offers static study choices and retains stills across pages", async ({
+  page,
+}) => {
+  await page.goto("/?review");
+  await exhibit(page)
+    .getByRole("button", { name: "Show Automations study" })
+    .click();
+  await expect(exhibit(page)).toHaveAttribute("data-study", "automations");
+  await expect(turn(page)).toHaveCount(0);
+  await expect(exhibit(page).locator("canvas")).toHaveCount(0);
+  expect(
+    await exhibit(page)
+      .locator("img")
+      .evaluate((img) => img.getAnimations().length),
+  ).toBe(0);
+  await page.goto("/industries/private-equity/");
+  await expect(exhibit(page)).toHaveAttribute("data-study", "diligence");
+  await expect(turn(page)).toHaveCount(0);
+});
+
+test("the red mechanism changes actual rendered pixels, and the model turns", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const supported = await hasWebGL(page);
+  const station = exhibit(page);
+  await station.getByRole("button", { name: "Show Automations study" }).click();
+  // Reduced motion applies deliberate input in one frame, making two views
+  // comparable without grabbing the intentionally intermediate poses.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const action = station.getByRole("button", { name: "Press to review" });
+  await action.click();
+  if (!supported) {
+    await expect(station.getByRole("status")).toContainText(
+      "The still is available.",
+    );
+    await expect(station.locator("img")).toBeVisible();
+    return;
+  }
+  await expect(station.getByRole("status")).toHaveText(
+    "Interactive view ready.",
+  );
+  const canvas = station.locator("canvas");
+  await expect(canvas).toBeVisible();
+  const lowered = await canvas.screenshot();
+  await action.click();
+  await expect(action).toHaveAttribute("aria-pressed", "false");
+  expect((await canvas.screenshot()).equals(lowered)).toBe(false);
+  const resting = await canvas.screenshot();
+  await turn(page).click();
+  expect((await canvas.screenshot()).equals(resting)).toBe(false);
+  await station.getByRole("button", { name: "Show Workshops study" }).click();
+  await expect(canvas).toHaveCount(0);
+  await expect(station.locator("img")).toHaveCSS("opacity", "1");
+});
+
+test("a failed model preserves the still and leaves the control available for retry", async ({
+  page,
+}) => {
+  await page.route(artPath, (route) => route.abort());
+  await page.goto("/blog/");
+  await turn(page).click();
+  await expect(exhibit(page).getByRole("status")).toContainText(
+    "The still is available.",
+  );
+  await expect(exhibit(page).locator("img")).toHaveCSS("opacity", "1");
+  await expect(turn(page)).toBeEnabled();
+  await expect(exhibit(page).locator("canvas")).toHaveCount(0);
+});
+
+test("a late model cannot replace a study selected during download", async ({
+  page,
+}) => {
+  await page.goto("/");
+  let release!: () => void;
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/workshops.glb", async (route) => {
+    await delayed;
+    await route.continue().catch(() => undefined);
+  });
+  const request = page.waitForRequest("**/workshops.glb");
+  await turn(page).click();
+  await request;
+  await exhibit(page)
+    .getByRole("button", { name: "Show Workflows study" })
+    .click();
+  release();
+  await expect(exhibit(page)).toHaveAttribute("data-study", "workflows");
+  await expect(exhibit(page).locator("canvas")).toHaveCount(0);
+  await expect(exhibit(page).locator(".exhibit-tools")).not.toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+});
+
+test("the folio uses a live model with solid lettering and changes model at the portrait breakpoint", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Live folio" }).click();
+  const spread = page.locator("[data-folio]");
+  const model = spread.locator(".folio-surface canvas");
+  const supported = await hasWebGL(page);
+  if (!supported) {
+    await expect(model).toHaveCount(0);
+    await expect(spread).toHaveCSS("background-image", /folio\.webp/);
+    return;
+  }
+  await expect(spread).toHaveClass(/has-solid-lettering/);
+  await expect(model).toHaveCount(1);
+  await expect(spread.getByRole("heading", { level: 1 })).toHaveText(
+    "Train teams. Build useful skills. Automate the work.",
+  );
+  const portrait = page.waitForResponse("**/assets/3d/leaf.glb");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await portrait).ok()).toBe(true);
+  await expect(spread).toHaveClass(/has-solid-lettering/);
+  await expect(model).toHaveCount(1);
+});
+
+test("a failed folio model keeps the photographed leaf and native headline", async ({
+  page,
+}) => {
+  await page.route("**/assets/3d/folio.glb", (route) => route.abort());
+  await page.route("**/assets/3d/leaf.glb", (route) => route.abort());
+  await page.goto("/resources/");
+  await page.getByRole("button", { name: "Live folio" }).click();
+  const spread = page.locator("[data-folio]");
+  await expect(spread).not.toHaveClass(/has-solid-lettering/);
+  await expect(spread.locator("canvas")).toHaveCount(0);
+  await expect(spread).toHaveCSS("background-image", /(?:folio|leaf)\.webp/);
+  await expect(spread.getByRole("heading", { level: 1 })).toHaveText(
+    "Start with the work.",
+  );
+  await expect(
+    spread.getByRole("link", { name: /Take the AI Readiness Scorecard/ }),
+  ).toHaveAttribute("href", "#scorecard");
+});
+
+test("a chapter cut waits for the decoded study and ignores the stale response", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const station = exhibit(page);
+  let release!: () => void;
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/workflows.webp", async (route) => {
+    await delayed;
+    await route.continue().catch(() => undefined);
+  });
+  const held = page.waitForRequest("**/workflows.webp");
+  await station.getByRole("button", { name: "Show Workflows study" }).click();
+  await held;
+  await expect(station.locator("figcaption")).toContainText(
+    "The composing square",
+  );
+  await expect(station.locator("img")).toHaveAttribute(
+    "src",
+    /workshops\.webp$/,
+  );
+  await station.getByRole("button", { name: "Show Automations study" }).click();
+  await expect(station).toHaveAttribute("data-study", "automations");
+  release();
+  await expect(station.locator("img")).toHaveAttribute(
+    "src",
+    /automations\.webp$/,
+  );
+});
+
+test("bad lettering keeps the native heading and leaves no WebGL in forced colors", async ({
+  page,
+}) => {
+  await page.route("**/space-grotesk-outline.json", (route) =>
+    route.fulfill({ json: {} }),
+  );
+  const outline = page.waitForResponse("**/space-grotesk-outline.json");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Live folio" }).click();
+  await outline;
+  const spread = page.locator("[data-folio]");
+  if (await hasWebGL(page)) await expect(spread).toHaveClass(/has-folio-world/);
+  await expect(spread).not.toHaveClass(/has-solid-lettering/);
+  await expect(spread.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(spread.locator(".folio-surface canvas")).toHaveCount(0);
+});
+
+test("a valid but empty object cannot replace the working still", async ({
+  page,
+}) => {
+  await page.route("**/workshops.glb", (route) =>
+    route.fulfill({
+      json: { asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [] }] },
+    }),
+  );
+  await page.goto("/");
+  await turn(page).click();
+  const station = exhibit(page);
+  await expect(station.getByRole("status")).toContainText(
+    "The still is available.",
+  );
+  await expect(station.locator("canvas")).toHaveCount(0);
+  await expect(station.locator("img")).toHaveCSS("opacity", "1");
+});
+
+test("a held wide build cannot clear the narrow folio after the breakpoint changes", async ({
+  page,
+}) => {
+  const supported = await hasWebGL(page);
+  await page.setViewportSize({ width: 1150, height: 840 });
+  await page.addInitScript(() => {
+    const getter = Object.getOwnPropertyDescriptor(
+      FontFaceSet.prototype,
+      "ready",
+    )!.get!;
+    let held = false;
+    const wait = new Promise<void>((resolve) => {
+      window.addEventListener("release-test-folio", () => resolve(), {
+        once: true,
+      });
+    });
+    Object.defineProperty(document.fonts, "ready", {
+      configurable: true,
+      get() {
+        if (!held && new Error().stack?.includes("folio-world")) {
+          held = true;
+          document.documentElement.dataset.testWideHeld = "true";
+          return wait;
+        }
+        return getter.call(document.fonts) as Promise<FontFaceSet>;
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Live folio" }).click();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-test-wide-held",
+    "true",
+  );
+  const host = page.locator("[data-folio]");
+  await expect(host.locator(".folio-surface")).toHaveCount(0);
+  await page.setViewportSize({ width: 930, height: 840 });
+  if (supported) await expect(host).toHaveClass(/has-solid-lettering/);
+  await page.evaluate(async () => {
+    dispatchEvent(new Event("release-test-folio"));
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  });
+  await expect(host.locator(".folio-surface")).toHaveCount(supported ? 1 : 0);
+  if (supported) await expect(host).toHaveClass(/has-solid-lettering/);
 });

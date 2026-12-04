@@ -24,4 +24,6 @@
 /* The depth layer is enhancement; motion stays last so a reduced-motion
    preference still wins over everything above it. */
 @import "./styles/depth.css";
+@import "./styles/paper-planes.css";
+@import "./styles/folio.css";
 @import "./styles/motion.css";
