@@ -1,8 +1,16 @@
-import { Group, InstancedMesh, Matrix4, MeshStandardMaterial } from "three";
+import {
+  Group,
+  InstancedMesh,
+  Matrix4,
+  MeshStandardMaterial,
+  type ExtrudeGeometry,
+} from "three";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { loadLettering } from "./solid-lettering";
+import { castNativeLettering } from "./native-lettering";
 
 const individual = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const words = new Intl.Segmenter(undefined, { granularity: "word" });
 type GlyphPose = {
   x: number;
   y: number;
@@ -20,7 +28,10 @@ export async function openProofType() {
     x_max: 710,
     o: "m 80 322 l 565 322 l 420 467 l 480 527 l 710 297 l 480 67 l 420 127 l 565 272 l 80 272 l 80 322",
   };
-  const geometry = new Map<string, TextGeometry>();
+  const dies = new Map<
+    string,
+    { geometry: ExtrudeGeometry; advance: number }
+  >();
   const ink = new MeshStandardMaterial({
     color: 0x222123,
     roughness: 0.75,
@@ -31,14 +42,41 @@ export async function openProofType() {
   const metrics = document.createElement("canvas").getContext("2d");
   if (!metrics) throw new Error("Font metrics unavailable.");
 
+  function die(value: string, style: CSSStyleDeclaration) {
+    const glyph = value.normalize("NFC");
+    const outline = font.data.glyphs[glyph];
+    const key = outline
+      ? glyph
+      : `${style.fontStyle} ${style.fontWeight} ${style.fontFamily} ${style.direction} ${glyph}`;
+    const previous = dies.get(key);
+    if (previous) return previous;
+    const result = outline
+      ? {
+          geometry: new TextGeometry(glyph, {
+            font,
+            size: 1,
+            depth: 0.08,
+            curveSegments: 5,
+            bevelEnabled: true,
+            bevelThickness: 0.007,
+            bevelSize: 0.006,
+            bevelSegments: 1,
+          }),
+          advance: outline.ha / font.data.resolution,
+        }
+      : castNativeLettering(glyph, style);
+    if (result) dies.set(key, result);
+    return result;
+  }
+
   function layOut(
     nodes: Iterable<HTMLElement>,
     frame: DOMRect,
     accents: string,
   ) {
     const glyphs = new Map<
-      string,
-      { glyph: string; accent: boolean; instances: GlyphPose[] }
+      ExtrudeGeometry,
+      { ink: GlyphPose[]; accent: GlyphPose[] }
     >();
     for (const element of nodes) {
       const style = getComputedStyle(element);
@@ -47,32 +85,46 @@ export async function openProofType() {
       const height = metrics!.measureText("Hp");
       const baseline =
         (height.fontBoundingBoxAscent - height.fontBoundingBoxDescent) / 2;
-      const accent = element.matches(accents);
+      const ink = element.matches(accents) ? "accent" : "ink";
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-        for (const { segment, index } of individual.segment(
-          text.textContent ?? "",
-        )) {
-          if (!segment.trim()) continue;
-          const glyph = font.data.glyphs[segment] ? segment : "?";
-          const key = (accent ? "accent" : "ink") + glyph;
-          let record = glyphs.get(key);
-          if (!record) {
-            record = { glyph, accent, instances: [] };
-            glyphs.set(key, record);
-          }
+        function place(segment: string, index: number) {
+          if (!segment.trim() || !text) return;
           range.setStart(text, index);
           range.setEnd(text, index + segment.length);
           const box = range.getBoundingClientRect();
-          if (!box.width || !box.height) continue;
-          record.instances.push({
+          if (!box.width || !box.height) return;
+          const letter = die(segment, style);
+          if (!letter?.advance) return;
+          let record = glyphs.get(letter.geometry);
+          if (!record) {
+            record = { ink: [], accent: [] };
+            glyphs.set(letter.geometry, record);
+          }
+          record[ink].push({
             x: box.left - frame.left,
             y: frame.top - (box.top + box.height / 2 + baseline),
             z: 0.8,
             size,
-            width:
-              (box.width * font.data.resolution) / font.data.glyphs[glyph].ha,
+            width: box.width / letter.advance,
           });
+        }
+        for (const word of words.segment(text.textContent ?? "")) {
+          const glyphs = [...individual.segment(word.segment)];
+          const needsNative = glyphs.some(
+            ({ segment }) =>
+              segment.trim() && !font.data.glyphs[segment.normalize("NFC")],
+          );
+          if (word.isWordLike && needsNative && glyphs.length > 1) {
+            range.setStart(text, word.index);
+            range.setEnd(text, word.index + word.segment.length);
+            if (range.getClientRects().length === 1) {
+              place(word.segment, word.index);
+              continue;
+            }
+          }
+          for (const fragment of glyphs)
+            place(fragment.segment, word.index + fragment.index);
         }
       }
     }
@@ -86,39 +138,22 @@ export async function openProofType() {
       accents = "a, .service-label",
     ) {
       const group = new Group();
-      for (const { glyph, accent, instances } of layOut(
-        nodes,
-        frame,
-        accents,
-      ).values()) {
-        if (instances.length === 0) continue;
-        let letter = geometry.get(glyph);
-        if (!letter) {
-          letter = new TextGeometry(glyph, {
-            font,
-            size: 1,
-            depth: 0.08,
-            curveSegments: 5,
-            bevelEnabled: true,
-            bevelThickness: 0.007,
-            bevelSize: 0.006,
-            bevelSegments: 1,
-          });
-          geometry.set(glyph, letter);
+      for (const [letter, poses] of layOut(nodes, frame, accents)) {
+        for (const [material, instances] of [
+          [ink, poses.ink],
+          [red, poses.accent],
+        ] as const) {
+          if (!instances.length) continue;
+          const casting = new InstancedMesh(letter, material, instances.length);
+          for (const [index, pose] of instances.entries())
+            casting.setMatrixAt(
+              index,
+              matrix
+                .makeScale(pose.width, pose.size, pose.size)
+                .setPosition(pose.x, pose.y, pose.z),
+            );
+          group.add(casting);
         }
-        const casting = new InstancedMesh(
-          letter,
-          accent ? red : ink,
-          instances.length,
-        );
-        for (const [index, pose] of instances.entries())
-          casting.setMatrixAt(
-            index,
-            matrix
-              .makeScale(pose.width, pose.size, pose.size)
-              .setPosition(pose.x, pose.y, pose.z),
-          );
-        group.add(casting);
       }
       return {
         group,
@@ -130,7 +165,7 @@ export async function openProofType() {
       };
     },
     dispose() {
-      for (const letter of geometry.values()) letter.dispose();
+      for (const letter of dies.values()) letter.geometry.dispose();
       ink.dispose();
       red.dispose();
     },

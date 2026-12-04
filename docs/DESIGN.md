@@ -32,10 +32,18 @@ Services uses an assembly workshop. About and Blog share an editorial
 press, and each industry opens at a distinct station. Portrait scenes have
 their own arrangement and camera.
 
+Static factory walls and floors use baked light. The moving carrier casts
+its own real-time shadow, and a separate soft environment gives brass and
+enamel their reflections. About and Blog share a single running camera and
+canvas across the two real routes. Native links and fragment history
+stay attached to the changing room.
+
 The opening headings and keys are beveled meshes. Selected long-form
 sections use the native text's measured lines to place reusable glyph
-geometry on a reading plate. The scorecard uses the native questions and
-answers with modeled lettering and keys. All corresponding text, form
+geometry on a reading plate. The scorecard uses the native questions, answers, report fields, and PDF
+actions. Its numerical output, warnings and breakdown are cast on a set of
+physical leaves. Font contours provide the letters and marks missing from
+the bundled display face. All corresponding text, form
 state, semantics and destinations come from the ordinary page. Headings,
 links, and forms remain available with scripts disabled, with forced
 colors, or when graphics fail.

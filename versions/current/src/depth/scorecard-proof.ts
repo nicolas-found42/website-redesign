@@ -10,6 +10,7 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { openProofType } from "./proof-type";
+import { prepareReportCast } from "./report-cast";
 
 export async function prepareScorecardProof(
   host: HTMLElement,
@@ -38,6 +39,7 @@ export async function prepareScorecardProof(
   camera.position.z = 420;
   const scene = new Scene();
   const keys = new Group();
+  const fieldMeters: HTMLSpanElement[] = [];
   const shapes: RoundedBoxGeometry[] = [];
   const side = new DirectionalLight(0xffe6be, 2.6);
   side.position.set(210, 300, 219);
@@ -54,9 +56,12 @@ export async function prepareScorecardProof(
   });
   let lettering: ReturnType<typeof type.make> | undefined;
   let shot = 0;
+  let reportSurface: ReturnType<typeof prepareReportCast> | undefined;
   let closed = false;
 
   function clear() {
+    for (const meter of fieldMeters) meter.remove();
+    fieldMeters.length = 0;
     lettering?.group.removeFromParent();
     lettering?.dispose();
     lettering = undefined;
@@ -69,23 +74,44 @@ export async function prepareScorecardProof(
     shot = 0;
     if (closed) return;
     clear();
-    const buttons = Array.from(
-      host.querySelectorAll<HTMLButtonElement>(".answer"),
+    const report = host.querySelector<HTMLElement>(".scorecard-result");
+    if (report) {
+      delete host.dataset.scorecardProof;
+      reportSurface ??= prepareReportCast(report, renderer, type);
+      return;
+    }
+    const form = host.querySelector<HTMLFormElement>(
+      "[data-readiness-personalize]",
     );
-    if (!buttons.length) {
+    const controls = Array.from(
+      host.querySelectorAll<HTMLElement>(
+        form
+          ? ".scorecard-open :is(input, select, button)"
+          : ".assessment-body button",
+      ),
+    );
+    reportSurface?.();
+    reportSurface = undefined;
+    if (!controls.length) {
       delete host.dataset.scorecardProof;
       canvas.remove();
       return;
     }
-    const title = host.querySelector<HTMLElement>(".assessment-body h3");
+    const copy = Array.from(
+      host.querySelectorAll<HTMLElement>(
+        ".assessment-rail, .assessment-body :is(h3, p, label, button)",
+      ),
+    );
     const bounds = host.getBoundingClientRect();
     const { width, height } = bounds;
-    if (!title || !width || !height) return;
-    for (const button of buttons) {
-      const box = button.getBoundingClientRect();
+    if (!width || !height) return;
+    for (const control of controls) {
+      const box = control.getBoundingClientRect();
       const x = box.left - bounds.left + box.width / 2;
       const y = bounds.top - box.top - box.height / 2;
-      const pressed = button.getAttribute("aria-pressed") === "true";
+      const focused = control === document.activeElement;
+      const pressed =
+        focused || control.getAttribute("aria-pressed") === "true";
       const frame = new RoundedBoxGeometry(box.width, box.height, 8, 3, 7);
       const panel = new RoundedBoxGeometry(
         Math.max(1, box.width - 7),
@@ -100,8 +126,38 @@ export async function prepareScorecardProof(
       const cap = new Mesh(panel, pressed ? selected : face);
       cap.position.set(x, y, -2.8);
       keys.add(base, cap);
+      if (!(
+        control instanceof HTMLInputElement ||
+        control instanceof HTMLSelectElement
+      ))
+        continue;
+      delete control.dataset.castValue;
+      if (focused && control instanceof HTMLInputElement) continue;
+      const value =
+        control instanceof HTMLSelectElement
+          ? control.selectedOptions[0]?.label
+          : control.value;
+      if (!value) continue;
+      const style = getComputedStyle(control);
+      const meter = document.createElement("span");
+      meter.className = "field-lettering";
+      meter.setAttribute("aria-hidden", "true");
+      meter.textContent = value;
+      Object.assign(meter.style, {
+        font: style.font,
+        left: `${box.left - bounds.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth)}px`,
+        top: `${box.top - bounds.top + box.height / 2}px`,
+      });
+      host.append(meter);
+      if (meter.getBoundingClientRect().width > box.width - 34) {
+        meter.remove();
+        continue;
+      }
+      fieldMeters.push(meter);
+      control.dataset.castValue = "";
+      copy.push(meter);
     }
-    lettering = type.make([title, ...buttons], bounds);
+    lettering = type.make(copy, bounds);
     scene.add(lettering.group);
     if (!canvas.isConnected) host.prepend(canvas);
     renderer.setPixelRatio(
@@ -125,7 +181,9 @@ export async function prepareScorecardProof(
     if (
       !mutations.some((mutation) =>
         [...mutation.addedNodes, ...mutation.removedNodes].some(
-          (node) => node !== canvas,
+          (node) =>
+            node !== canvas &&
+            !(node instanceof HTMLElement && node.matches(".field-lettering")),
         ),
       )
     )
@@ -134,7 +192,8 @@ export async function prepareScorecardProof(
     schedule();
   });
   update.observe(host, { childList: true });
-  host.addEventListener("focusin", schedule, { signal });
+  for (const event of ["focusin", "focusout", "input", "change"])
+    host.addEventListener(event, schedule, { signal });
 
   function close() {
     if (closed) return;
@@ -143,6 +202,7 @@ export async function prepareScorecardProof(
     resize.disconnect();
     update.disconnect();
     delete host.dataset.scorecardProof;
+    reportSurface?.();
     canvas.remove();
     clear();
     body.dispose();

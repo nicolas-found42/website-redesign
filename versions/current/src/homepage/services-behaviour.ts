@@ -88,7 +88,14 @@ export function mountServices(
         if (!figureDrawing || arrived.has(index)) continue;
         if (!entry.isIntersecting || motionPreference.matches) {
           rest(index);
-        } else if (entry.intersectionRatio >= ARRIVAL) {
+        } else if (
+          entry.intersectionRect.height >=
+          ARRIVAL *
+            Math.min(
+              entry.boundingClientRect.height,
+              entry.rootBounds?.height ?? innerHeight,
+            )
+        ) {
           // First seen already in view — opened at an anchor, or back from a
           // pause — it still arrives rather than simply appearing.
           if (figureDrawing.active === index) figureDrawing.settle(index - 1);
@@ -101,7 +108,7 @@ export function mountServices(
         }
       }
     },
-    { threshold: [0, ARRIVAL] },
+    { threshold: [0, 0.25, 0.4, ARRIVAL] },
   );
   figures.forEach((figure) => figure && arrival.observe(figure));
 
