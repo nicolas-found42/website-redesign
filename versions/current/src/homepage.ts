@@ -15,6 +15,7 @@ import { mountServices } from "./homepage/services-behaviour";
 import { mountAudiences } from "./homepage/audiences-behaviour";
 import { mountFolio } from "./depth/folio";
 import { mountPress } from "./depth/press";
+import { mountReadingSurface } from "./depth/reading";
 import { mountExhibits } from "./depth/exhibit";
 import { reviewRequested } from "@shared/review/activation";
 import { mountReveals } from "./reveal";
@@ -261,29 +262,43 @@ export function mountPage(
         ? mountPress(root, motionPreference)
         : mountFolio(root, motionPreference),
     );
-  const proofs = root.querySelector<HTMLElement>("[data-service-proofs]");
-  if (proofs && !review) {
-    const contrast = matchMedia("(forced-colors: active)");
-    let controller: AbortController | undefined;
-    const sync = () => {
-      controller?.abort();
-      if (contrast.matches) return;
-      controller = new AbortController();
-      const { signal } = controller;
-      void import("./depth/service-proofs")
-        .then(({ prepareServiceProofs }) =>
-          signal.aborted ? undefined : prepareServiceProofs(proofs, signal),
-        )
-        .catch(() => {
-          // Native article typography remains the readable first paint.
-        });
-    };
-    sync();
-    contrast.addEventListener("change", sync);
-    disposers.push(() => {
-      controller?.abort();
-      contrast.removeEventListener("change", sync);
+  const press = root.querySelector<HTMLElement>("[data-press]");
+  if (press && !review) {
+    let disposeMasthead: (() => void) | undefined;
+    const masthead = new MutationObserver(() => {
+      if (disposeMasthead || !press.hasAttribute("data-press-live")) return;
+      disposeMasthead = mountReadingSurface(root, [header], async (signal) => {
+        const { modelMasthead } = await import("./depth/press-masthead");
+        if (!signal.aborted) await modelMasthead(header, signal);
+      });
     });
+    masthead.observe(press, {
+      attributes: true,
+      attributeFilter: ["data-press-live"],
+    });
+    disposers.push(() => {
+      masthead.disconnect();
+      disposeMasthead?.();
+    });
+  }
+  const proofs = root.querySelectorAll<HTMLElement>("[data-proof-panel]");
+  if (proofs.length && !review) {
+    disposers.push(
+      mountReadingSurface(root, proofs, async (signal) => {
+        const { prepareProofPages } = await import("./depth/proof-pages");
+        if (!signal.aborted) await prepareProofPages(root, signal);
+      }),
+    );
+  }
+  const scorecard = root.querySelector<HTMLElement>("#scorecard-app");
+  if (scorecard && !review) {
+    disposers.push(
+      mountReadingSurface(root, [scorecard], async (signal) => {
+        const { prepareScorecardProof } =
+          await import("./depth/scorecard-proof");
+        if (!signal.aborted) await prepareScorecardProof(scorecard, signal);
+      }),
+    );
   }
 
   return () => disposers.forEach((dispose) => dispose());

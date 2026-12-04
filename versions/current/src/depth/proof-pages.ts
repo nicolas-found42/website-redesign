@@ -10,8 +10,8 @@ import {
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { openProofType } from "./proof-type";
 
-export async function prepareServiceProofs(
-  section: HTMLElement,
+export async function prepareProofPages(
+  root: HTMLElement,
   signal: AbortSignal,
 ) {
   const type = await openProofType();
@@ -45,9 +45,11 @@ export async function prepareServiceProofs(
   });
   const paper = new MeshStandardMaterial({ color: 0xffe4b2, roughness: 0.82 });
 
+  renderer.domElement.className = "reading-plate-canvas";
   const articles = Array.from(
-    section.querySelectorAll<HTMLElement>(".service"),
+    root.querySelectorAll<HTMLElement>("[data-proof-panel]"),
   );
+  const copy = "h2, h3, h4, h5, p, li, a, summary";
   const visible = new Set<HTMLElement>();
   let active: HTMLElement | undefined;
   let letters: ReturnType<typeof type.make> | undefined;
@@ -55,6 +57,10 @@ export async function prepareServiceProofs(
   let trim: Mesh | undefined;
   let frame = 0;
   let closed = false;
+  const content = new MutationObserver((record) => {
+    if (record.some((entry) => entry.target !== renderer.domElement))
+      requestDraw();
+  });
   const resize = new ResizeObserver(() => requestDraw());
 
   function clear() {
@@ -83,12 +89,13 @@ export async function prepareServiceProofs(
       paper,
     );
     plate.position.set(width / 2, -height / 2, -7);
-    letters = type.make(
-      active.querySelectorAll<HTMLElement>(
-        ".service-label, h3, .body, .scope-list li, .link",
-      ),
-      frameRect,
-    );
+    const paragraphs = Array.from(
+      active.querySelectorAll<HTMLElement>(copy),
+    ).filter((node) => {
+      const parent = node.parentElement?.closest(copy);
+      return !parent || !active!.contains(parent);
+    });
+    letters = type.make(paragraphs, frameRect);
     scene.add(trim, plate, letters.group);
     renderer.setPixelRatio(
       Math.min(devicePixelRatio, 1.5, Math.sqrt(1_200_000 / (width * height))),
@@ -109,6 +116,8 @@ export async function prepareServiceProofs(
     if (active === next) return;
     if (active) {
       resize.unobserve(active);
+      content.disconnect();
+      active.removeEventListener("toggle", requestDraw, true);
       delete active.dataset.proofLive;
     }
     active = next;
@@ -119,6 +128,13 @@ export async function prepareServiceProofs(
     }
     active.prepend(renderer.domElement);
     resize.observe(active);
+    active.addEventListener("toggle", requestDraw, true);
+    content.observe(active, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+
     requestDraw();
   }
 

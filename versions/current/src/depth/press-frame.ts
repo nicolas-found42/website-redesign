@@ -1,4 +1,9 @@
-import type { preparePress, PressDimensions, PressKey } from "./press-view";
+import type {
+  preparePress,
+  PressAsset,
+  PressDimensions,
+  PressKey,
+} from "./press-view";
 
 export type PressShot = {
   frame: PressDimensions;
@@ -14,7 +19,12 @@ export type PressScreen = {
 };
 
 export type PressInput =
-  | { type: "open"; canvas: OffscreenCanvas; portrait: boolean }
+  | {
+      type: "open";
+      asset: PressAsset;
+      canvas: OffscreenCanvas;
+      portrait: boolean;
+    }
   | { type: "draw"; shot: PressShot };
 
 export type PressOutput =

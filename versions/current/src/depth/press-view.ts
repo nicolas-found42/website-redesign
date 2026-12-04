@@ -23,14 +23,16 @@ import { sitePath } from "../paths";
 
 export type PressDimensions = { width: number; height: number; ratio: number };
 export type PressKey = Pick<DOMRect, "left" | "top" | "width" | "height">;
+export type PressAsset = "foundry" | "editorial" | "industries" | "services";
 
 export async function preparePress(
+  asset: PressAsset,
   portrait: boolean,
   signal: AbortSignal,
   canvas?: HTMLCanvasElement | OffscreenCanvas,
 ) {
   const url = sitePath(
-    `assets/3d/foundry-${portrait ? "portrait" : "landscape"}.glb`,
+    `assets/3d/${asset}-${portrait ? "portrait" : "landscape"}.glb`,
   );
   const response = await fetch(url, { signal });
   if (!response.ok) throw new Error("The press model could not be read.");
@@ -55,7 +57,9 @@ export async function preparePress(
     for (const finish of [partMaterials].flat()) {
       if (finish instanceof Material) materials.add(finish);
     }
-    part.castShadow = !part.name.startsWith("Room");
+    part.castShadow = !/^(Ground|Room|Long_foundation|Back_wall)/.test(
+      part.name,
+    );
     part.receiveShadow = true;
   });
   const closeScene = () => {
@@ -110,7 +114,7 @@ export async function preparePress(
   });
   const edge = new DirectionalLight(0xb0c9ff, 1.9);
   edge.position.set(11, 6, -4);
-  const bench = new DirectionalLight(0xffe5c3, 2.8);
+  const bench = new DirectionalLight(0xffe5c3, 2.4);
   bench.position.set(9, 8, 7);
   scene.add(
     new HemisphereLight(0xe7edfd, 0xa77e64, 1.2),
@@ -127,6 +131,18 @@ export async function preparePress(
   let width = 0;
   let height = 0;
   let ratio = 0;
+  let baseZoom = 1;
+
+  function measure(object: Object3D) {
+    bounds.setFromObject(object);
+    const projected = new Box3();
+    if (bounds.isEmpty()) return projected;
+    for (const x of [bounds.min.x, bounds.max.x])
+      for (const y of [bounds.min.y, bounds.max.y])
+        for (const z of [bounds.min.z, bounds.max.z])
+          projected.expandByPoint(corner.set(x, y, z).project(camera));
+    return projected;
+  }
 
   return {
     canvas: renderer.domElement,
@@ -145,30 +161,46 @@ export async function preparePress(
       );
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
-      camera.zoom = portrait
+      baseZoom = portrait
         ? Math.min(1, camera.aspect * 1.9)
         : Math.min(1, camera.aspect / 1.4);
       camera.updateProjectionMatrix();
     },
     draw(position: number) {
+      const dispatch = Math.max(0, (position - 0.7) / 0.3);
+      const narrow =
+        portrait && asset === "foundry"
+          ? Math.max(
+              0,
+              Math.min(
+                0.21,
+                (378 - width) / 400 + Math.max(0, 540 - height) / 900,
+              ),
+            )
+          : 0;
+      camera.zoom = baseZoom * (1 + dispatch * narrow);
+      camera.updateProjectionMatrix();
       action.time = Math.min(shot.duration - 1e-6, shot.duration * position);
       mixer.update(0);
       scene.updateMatrixWorld(true);
       camera.updateMatrixWorld(true);
-      spotlight.target.position.x = position * (portrait ? 8.6 : 11.8);
+      spotlight.target.position.x = position * 18;
       spotlight.target.updateMatrixWorld();
       renderer.render(scene, camera);
     },
     locate(name: string): PressKey | undefined {
       const object = keys.get(name);
       if (!object) return;
-      bounds.setFromObject(object);
-      if (bounds.isEmpty()) return;
-      const projected = new Box3();
-      for (const x of [bounds.min.x, bounds.max.x])
-        for (const y of [bounds.min.y, bounds.max.y])
-          for (const z of [bounds.min.z, bounds.max.z])
-            projected.expandByPoint(corner.set(x, y, z).project(camera));
+      const surface = object.children.find(
+        (child) => child.userData.hitSurface === true,
+      );
+      const projected = measure(surface ?? object);
+      if (projected.isEmpty()) return;
+      if (surface) {
+        const whole = measure(object);
+        projected.min.x = whole.min.x;
+        projected.max.x = whole.max.x;
+      }
       const center = projected.getCenter(corner);
       const keyWidth = Math.max(
         44,

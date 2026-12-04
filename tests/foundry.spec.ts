@@ -60,4 +60,27 @@ test("the modeled press follows back, restores focus and opens the work [product
   await expect(
     workflows.getByRole("heading", { name: "Workflows", exact: true }),
   ).toBeVisible();
+
+  await page.goto(version + "#press-workflows");
+  const dispatch = live.getByRole("link", {
+    name: "Free resources",
+    exact: true,
+  });
+  await dispatch.click();
+  const scorecard = live.getByRole("link", {
+    name: "AI Readiness Scorecard",
+    exact: true,
+  });
+  await expect(scorecard).toBeFocused();
+  await page.goBack();
+  await expect(next).toBeFocused();
+  await dispatch.click();
+  await expect(scorecard).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(version + "resources/#scorecard");
+  await expect(
+    page.getByRole("heading", {
+      name: "How ready are you to get real work done with AI?",
+    }),
+  ).toBeVisible();
 });

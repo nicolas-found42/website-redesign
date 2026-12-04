@@ -10,6 +10,7 @@ async function receive(message: PressInput) {
       output({ type: "lost" }),
     );
     press = await preparePress(
+      message.asset,
       message.portrait,
       new AbortController().signal,
       message.canvas,

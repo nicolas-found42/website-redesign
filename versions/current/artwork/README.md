@@ -43,20 +43,21 @@ under the [SIL Open Font License](SPACE-GROTESK-OFL.txt).
 
 ## Working press
 
-The landscape and portrait press sources live in `foundry/`. Both open on
-the three headline carriages. The Workflows key sends the same red-clipped
-proof along its track to the reading station. The camera, the carriage, and
-mechanical timing are authored together. Text faces and native action targets
-share the keyed model nodes. Narrow browsers load the separately staged
-portrait instrument.
+The factory source lives in `foundry/factory.py`. Both orientations open
+on the strike bay. The Workflows lever sends the red case through an arch
+to the assembly table. Free Resources continues to dispatch. The three
+rooms share the same floor, rails and carrier. Headings, page keys, service
+tabs and drawer labels are beveled meshes. The same native links provide
+focus and real destinations.
 
-Queue the scene in 3D Agent Studio with a four-second, 24 fps brief. Use
-1344 × 756 for landscape and 1080 × 1920 for portrait. Render and inspect both
-drafts. The first and final draft frames supply the two stills for each
-orientation. Convert each to WebP for the browser's first paint.
+Queue a six-second, 24 fps Studio brief. Use 1440 × 810 for landscape and
+1080 × 1920 for portrait. The source selects a camera layout and cabinet
+proportions from the brief's orientation. Inspect the opening, assembly
+and dispatch poses in the draft. Convert the corresponding stills to WebP
+for the frames that can precede the live worker canvas.
 
-Export the corresponding saved Blender scene, then pack the geometry while
-retaining the action nodes, metadata, and the named camera animation:
+Export each saved Blender scene, then pack the geometry while retaining the
+action nodes, metadata and the named camera animation:
 
 ```sh
 blender -b /path/to/studio/scene.blend --python-exit-code 1 \
@@ -68,8 +69,7 @@ npx --yes --package=gltfpack@1.3.0 gltfpack \
   -c -ce ext -kn -km -ke -vpf -vp 18
 ```
 
-The same commands produce the landscape asset from the landscape scene.
-Preserve the `opening-to-workflows` animation and `actionId` extras when
-exporting. Their projected bounds register the modeled controls to the live
-links. Use the built Pages preview for acceptance because the worker and
-scene assets both use version-scoped URLs.
+Use the same commands for landscape. Keep the named Blender clip and
+`actionId` extras. Their projected bounds register physical controls to
+their links. Verify the build with the static Pages preview because the
+worker and scene assets use version-scoped URLs.

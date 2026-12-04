@@ -35,7 +35,7 @@ export function servicesSection({ allServicesLink = false } = {}) {
   const articles = services
     .map((service, index) => {
       const schematic = schematics[index];
-      return `<article class="service" data-reveal id="service-${schematic.id}" data-service-article="${index}" aria-labelledby="service-${schematic.id}-title">
+      return `<article class="service" data-proof-panel data-reveal id="service-${schematic.id}" data-service-article="${index}" aria-labelledby="service-${schematic.id}-title">
   <div class="service-figure">${schematicFigure(schematic, "portrait")}</div>
   <p class="service-label note">${service.label}</p>
   <h3 id="service-${schematic.id}-title">${service.title}</h3>

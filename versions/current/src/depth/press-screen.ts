@@ -5,9 +5,11 @@ import {
   type PressOutput,
   type PressScreen,
 } from "./press-frame";
+import type { PressAsset } from "./press-view";
 
 async function openWorker(
   canvas: HTMLCanvasElement,
+  asset: PressAsset,
   portrait: boolean,
   signal: AbortSignal,
   onLost: () => void,
@@ -18,6 +20,8 @@ async function openWorker(
   );
   let response: ((positions: PressFrame) => void) | undefined;
   let rejectFrame: ((error: Error) => void) | undefined;
+  let deadline = 0;
+  let finished = false;
   const send = (event: PressInput, transfers: Transferable[] = []) =>
     worker.postMessage(event, transfers);
   let resolve!: () => void;
@@ -27,6 +31,9 @@ async function openWorker(
     reject = fail;
   });
   const close = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(deadline);
     worker.terminate();
     const reason = new Error("The press screen stopped.");
     reject(reason);
@@ -38,9 +45,11 @@ async function openWorker(
     const result = event.data;
     switch (result.type) {
       case "opened":
+        clearTimeout(deadline);
         resolve();
         break;
       case "frame":
+        clearTimeout(deadline);
         response?.(result.positions);
         response = undefined;
         rejectFrame = undefined;
@@ -55,9 +64,12 @@ async function openWorker(
   };
   try {
     const target = canvas.transferControlToOffscreen();
-    send({ type: "open", portrait, canvas: target }, [target]);
+    send({ type: "open", asset, portrait, canvas: target }, [target]);
+    deadline = window.setTimeout(close, 12000);
     await promise;
   } catch (error) {
+    signal.removeEventListener("abort", close);
+    clearTimeout(deadline);
     worker.terminate();
     throw error;
   }
@@ -65,8 +77,13 @@ async function openWorker(
     canvas,
     render(shot) {
       return new Promise((accept, fail) => {
+        if (finished) {
+          fail(new Error("The press screen stopped."));
+          return;
+        }
         response = accept;
         rejectFrame = fail;
+        deadline = window.setTimeout(close, 2500);
         send({ type: "draw", shot });
       });
     },
@@ -75,6 +92,7 @@ async function openWorker(
 }
 
 export async function openPressScreen(
+  asset: PressAsset,
   portrait: boolean,
   signal: AbortSignal,
   onLost: () => void,
@@ -85,10 +103,10 @@ export async function openPressScreen(
     typeof Worker !== "undefined" &&
     typeof canvas.transferControlToOffscreen === "function"
   ) {
-    return openWorker(canvas, portrait, signal, onLost);
+    return openWorker(canvas, asset, portrait, signal, onLost);
   }
   const { preparePress } = await import("./press-view");
-  const view = await preparePress(portrait, signal, canvas);
+  const view = await preparePress(asset, portrait, signal, canvas);
   canvas.addEventListener("webglcontextlost", onLost, { once: true });
   return {
     canvas,

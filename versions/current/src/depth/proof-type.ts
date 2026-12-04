@@ -31,7 +31,11 @@ export async function openProofType() {
   const metrics = document.createElement("canvas").getContext("2d");
   if (!metrics) throw new Error("Font metrics unavailable.");
 
-  function layOut(nodes: Iterable<HTMLElement>, frame: DOMRect) {
+  function layOut(
+    nodes: Iterable<HTMLElement>,
+    frame: DOMRect,
+    accents: string,
+  ) {
     const glyphs = new Map<
       string,
       { glyph: string; accent: boolean; instances: GlyphPose[] }
@@ -43,7 +47,7 @@ export async function openProofType() {
       const height = metrics!.measureText("Hp");
       const baseline =
         (height.fontBoundingBoxAscent - height.fontBoundingBoxDescent) / 2;
-      const accent = element.matches("a, .service-label");
+      const accent = element.matches(accents);
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       for (let text = walker.nextNode(); text; text = walker.nextNode()) {
         for (const { segment, index } of individual.segment(
@@ -76,11 +80,16 @@ export async function openProofType() {
   }
 
   return {
-    make(nodes: Iterable<HTMLElement>, frame: DOMRect) {
+    make(
+      nodes: Iterable<HTMLElement>,
+      frame: DOMRect,
+      accents = "a, .service-label",
+    ) {
       const group = new Group();
       for (const { glyph, accent, instances } of layOut(
         nodes,
         frame,
+        accents,
       ).values()) {
         if (instances.length === 0) continue;
         let letter = geometry.get(glyph);
