@@ -181,6 +181,35 @@ export function mountPage(
     document.documentElement.style.removeProperty("--header-height");
   });
 
+  // Firefox can leave a backward-tabbed element partially under the sticky
+  // header. Let native focus scroll first and correct only a covered target.
+  let focusFrame = 0;
+  const revealFocus = (event: Event) => {
+    const target = event.target;
+    if (
+      !(target instanceof HTMLElement) ||
+      target.closest("header, dialog, .skip-link")
+    )
+      return;
+    cancelAnimationFrame(focusFrame);
+    focusFrame = requestAnimationFrame(() => {
+      if (
+        document.activeElement !== target ||
+        !target.matches(":focus-visible")
+      )
+        return;
+      const box = target.getBoundingClientRect();
+      const edge = header.getBoundingClientRect().bottom;
+      if (box.top < edge && box.bottom > 0)
+        window.scrollBy({ top: box.top - edge - 8, behavior: "instant" });
+    });
+  };
+  root.addEventListener("focusin", revealFocus);
+  disposers.push(() => {
+    root.removeEventListener("focusin", revealFocus);
+    cancelAnimationFrame(focusFrame);
+  });
+
   /**
    * The header takes the ground of whichever band is behind it. Measured on
    * scroll against the header's own box, because the bands change height with

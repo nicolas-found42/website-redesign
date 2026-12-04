@@ -385,9 +385,8 @@ test("every route removes the manual motion toggle while keeping drawing content
 test("a slow font does not hold the opening headline back", async ({
   page,
 }) => {
-  // The split waits for the fonts so it can measure real line boxes. If that
-  // wait also gated the entrance, a slow font would leave the headline hidden
-  // for as long as it took — so the entrance must not wait for it.
+  // The solid lettering waits for measurement. The native title must stay
+  // readable while the font request is held.
   let releaseFonts = () => {};
   const fontsHeld = new Promise<void>((resolve) => {
     releaseFonts = resolve;
@@ -401,21 +400,9 @@ test("a slow font does not hold the opening headline back", async ({
     await page.goto("/", { waitUntil: "commit" });
 
     const headline = page.getByRole("heading", { level: 1 });
-    await expect(headline).toHaveClass(/is-in/, { timeout: 5000 });
-    await expect
-      .poll(
-        () =>
-          headline.evaluate((element) =>
-            [...element.querySelectorAll(".line-move, .word")].every((part) => {
-              const transform = getComputedStyle(part).transform;
-              return (
-                transform === "none" || transform === "matrix(1, 0, 0, 1, 0, 0)"
-              );
-            }),
-          ),
-        { timeout: 2000 },
-      )
-      .toBe(true);
+    await expect(headline).toBeVisible();
+    await expect(headline).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
+    await expect(page.locator(".folio-surface canvas")).toHaveCount(0);
     await expect(headline).toHaveText(
       "Train teams. Build useful skills. Automate the work.",
     );

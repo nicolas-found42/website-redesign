@@ -86,7 +86,7 @@ export async function openFolio(
   const canvas = renderer.domElement;
   canvas.addEventListener("webglcontextlost", onLost);
   surface.append(canvas);
-  host.prepend(surface);
+  host.append(surface);
 
   let lettering: ReturnType<typeof buildLettering> | undefined;
   let frame = 0;

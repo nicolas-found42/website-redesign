@@ -130,11 +130,21 @@ function mountExhibit(
     }
     resetView();
     const info = studyInfo(next);
-    const replacement = poster.cloneNode() as HTMLImageElement;
-    replacement.src = studyAsset(next, "webp");
+    const replacement = new Image(
+      Number(poster.getAttribute("width")),
+      Number(poster.getAttribute("height")),
+    );
+    replacement.dataset.exhibitPoster = "";
+    replacement.decoding = "async";
     replacement.alt = info.description;
+    const loaded = new Promise<void>((resolve, reject) => {
+      replacement.addEventListener("load", () => resolve(), { once: true });
+      replacement.addEventListener("error", reject, { once: true });
+    });
+    replacement.src = studyAsset(next, "webp");
     announce(`Opening ${info.label.toLowerCase()} study.`, true);
     try {
+      await loaded;
       await replacement.decode();
     } catch {
       if (ticket === selection)

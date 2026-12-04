@@ -27,6 +27,7 @@
 .preview-note {
   color: var(--folio-light);
   border-bottom-color: #806649;
+  background-color: #3b2b24;
 }
 .preview-note span::before {
   background: #ff7464;
@@ -103,10 +104,13 @@
   background: #923534;
 }
 .folio-spread[data-folio] .exhibit-caption {
+  padding-inline: 7px;
+  background-color: #4f3530;
   border: 0;
 }
 .folio-spread[data-folio] .page-aside {
   color: var(--folio-light);
+  background-color: #4f3530;
 }
 .folio-spread[data-folio] .page-stat {
   color: #ff7969;
@@ -244,6 +248,7 @@
   }
   .folio-spread[data-folio] .page-aside {
     color: var(--ink);
+    background-color: transparent;
   }
   .folio-spread[data-folio] .page-stat {
     color: var(--red);
