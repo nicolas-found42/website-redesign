@@ -30,7 +30,7 @@ test("homepage renders using local assets without contacting an external content
   await expect
     .poll(() =>
       page
-        .locator("img")
+        .locator("img:visible")
         .evaluateAll((images) =>
           images.every(
             (image) =>

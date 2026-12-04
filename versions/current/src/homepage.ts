@@ -13,7 +13,8 @@ import {
 import { inquirySection } from "./homepage/inquiry";
 import { mountServices } from "./homepage/services-behaviour";
 import { mountAudiences } from "./homepage/audiences-behaviour";
-import { mountFolio } from "./depth/folio";
+import { mountPress } from "./depth/press";
+import { mountModeledSurface } from "./depth/modeled-surface";
 import { mountExhibits } from "./depth/exhibit";
 import { reviewRequested } from "@shared/review/activation";
 import { mountReveals } from "./reveal";
@@ -254,7 +255,45 @@ export function mountPage(
 
   const review = reviewRequested();
   disposers.push(mountExhibits(root, motionPreference, review));
-  if (!review) disposers.push(mountFolio(root, motionPreference));
+  const press = root.querySelector<HTMLElement>("[data-press]");
+  if (press && !review) {
+    disposers.push(mountPress(root, motionPreference));
+    let disposeMasthead: (() => void) | undefined;
+    const masthead = new MutationObserver(() => {
+      if (disposeMasthead || !press.hasAttribute("data-press-live")) return;
+      disposeMasthead = mountModeledSurface([header], async (signal) => {
+        const { modelMasthead } = await import("./depth/press-masthead");
+        if (!signal.aborted) await modelMasthead(header, signal);
+      });
+    });
+    masthead.observe(press, {
+      attributes: true,
+      attributeFilter: ["data-press-live"],
+    });
+    disposers.push(() => {
+      masthead.disconnect();
+      disposeMasthead?.();
+    });
+  }
+  const proofs = root.querySelectorAll<HTMLElement>("[data-proof-panel]");
+  if (proofs.length && !review) {
+    disposers.push(
+      mountModeledSurface(proofs, async (signal) => {
+        const { prepareProofPages } = await import("./depth/proof-pages");
+        if (!signal.aborted) await prepareProofPages(root, signal);
+      }),
+    );
+  }
+  const scorecard = root.querySelector<HTMLElement>("#scorecard-app");
+  if (scorecard && !review) {
+    disposers.push(
+      mountModeledSurface([scorecard], async (signal) => {
+        const { prepareScorecardProof } =
+          await import("./depth/scorecard-proof");
+        if (!signal.aborted) await prepareScorecardProof(scorecard, signal);
+      }),
+    );
+  }
 
   return () => disposers.forEach((dispose) => dispose());
 }

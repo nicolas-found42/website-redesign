@@ -1,0 +1,313 @@
+.press-stage,
+.press-chapters {
+  display: none;
+}
+
+[data-press-live] {
+  padding-top: 0;
+}
+
+:is([data-press-live], [data-press-sizing]) .press-stage {
+  display: block;
+  width: 100%;
+  position: relative;
+  height: min(74svh, 820px);
+  min-height: 395px;
+  background: #261e20;
+}
+
+[data-press-sizing] .press-stage {
+  position: absolute;
+  visibility: hidden;
+}
+
+.press-stage :is(canvas, picture, img) {
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+
+.press-stage img {
+  object-fit: contain;
+}
+
+.press-stage canvas {
+  z-index: 1;
+}
+
+[data-press-room] .press-stage .press-still,
+.press-stage .press-still--workflows,
+.press-stage .press-still--dispatch {
+  display: none;
+}
+
+[data-press-room="strike"]
+  .press-stage
+  .press-still:not(.press-still--workflows, .press-still--dispatch),
+[data-press-room="assembly"] .press-stage .press-still--workflows,
+[data-press-room="dispatch"] .press-stage .press-still--dispatch,
+[data-press-room="chapter"] .press-stage .press-still--chapter {
+  display: block;
+}
+
+.press-announcement,
+[data-press-live] h1[data-solid-lettering] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+[data-press-live].hero .hero-inner[data-folio] {
+  position: static;
+  isolation: auto;
+  display: grid;
+  grid-template: auto / 1.1fr 1fr;
+  min-height: auto;
+  margin-block: 0;
+  padding: clamp(24px, 6vw, 66px);
+  background: #f0e5d3;
+  border: 1px solid #a17b56;
+  border-bottom-width: 7px;
+  border-radius: 10px;
+}
+
+[data-press-live] .hero-inner > .hero-copy,
+[data-press-live] .hero-inner > .hero-copy .hero-actions,
+[data-press-live] .press-chapters {
+  display: contents;
+}
+
+[data-press-live] .hero-copy > :not(.hero-actions, h1) {
+  grid-column: 1;
+}
+
+[data-press-live] .hero-proof {
+  grid-column: 2;
+  grid-row: 1 / 5;
+  margin-top: 0;
+}
+
+[data-press-live] .hero-inner > [data-exhibit],
+[data-press-live] .hero-inner > .folio-grip {
+  display: none;
+}
+
+.page-opening[data-press-live][data-press-start] {
+  display: block;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  margin-top: 0;
+  min-height: 0;
+  background: var(--desk);
+  color: var(--folio-light);
+}
+
+.page-opening[data-press-live][data-press-start]
+  :is(.opening-companion, .folio-grip) {
+  display: none;
+}
+
+.page-opening[data-press-live][data-press-start] .opening-copy {
+  padding: clamp(1.2rem, 5vw, 4rem);
+  margin-inline: auto;
+  max-width: 70rem;
+  background: #f0e5d3;
+  color: var(--ink);
+}
+
+[data-press-live] [data-press-key] {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  width: min(100%, var(--press-key-width));
+  height: var(--press-key-height);
+  top: var(--press-key-top);
+  left: clamp(
+    0px,
+    var(--press-key-left),
+    max(0px, 100% - var(--press-key-width))
+  );
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-indent: 150%;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+[data-press-live] [data-press-key] svg {
+  display: none;
+}
+
+[data-press-live] [data-press-key]:hover {
+  background: #fff1cf26;
+}
+
+[data-press-live] [data-press-key]:focus-visible {
+  outline: 3px solid #b3e8ff;
+  outline-offset: 2px;
+}
+
+[data-press-moving] [data-press-key] {
+  visibility: hidden;
+}
+
+[data-press-moving] .press-announcement {
+  z-index: 2;
+  inset: 4.5rem auto auto 0.5rem;
+  width: auto;
+  height: auto;
+  padding: 0.45rem 0.72rem;
+  clip-path: none;
+  border-radius: 5px;
+  color: #fff0d4;
+  background: #281e24;
+}
+
+[data-press-room="strike"]
+  [data-press-controls]:not([data-press-controls="strike"]),
+[data-press-room="assembly"]
+  [data-press-controls]:not([data-press-controls="assembly"]),
+[data-press-room="dispatch"]
+  [data-press-controls]:not([data-press-controls="dispatch"]),
+[data-press-room="chapter"]
+  [data-press-controls]:not([data-press-controls="chapter"]) {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  :is([data-press-live], [data-press-sizing]) .press-stage {
+    height: min(75svh, 720px);
+    min-height: 475px;
+  }
+
+  [data-press-live].hero .hero-inner[data-folio] {
+    grid-template: none / minmax(0, 1fr);
+  }
+
+  [data-press-live] .hero-proof {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+[data-proof-panel] {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(1.15rem, 3.25vw, 2.9rem);
+}
+
+[data-service-proofs] .service {
+  padding-inline: clamp(22px, 4.6vw, 62px);
+}
+
+[data-proof-panel] > .reading-plate-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+[data-proof-live] :is(h2, h3, h4, h5, p, li, a, summary) {
+  color: transparent;
+}
+
+[data-proof-live] :is(h2, h3, h4, h5, p, li, a, summary)::selection {
+  color: #fff;
+  background: #173e57;
+}
+
+[data-proof-live] > .link:focus-visible {
+  outline-color: #21688b;
+}
+
+#scorecard-app {
+  position: relative;
+  isolation: isolate;
+}
+
+#scorecard-app > .scorecard-cast {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+[data-scorecard-proof] .assessment-body :is(h3, .answer, .answer span) {
+  color: transparent;
+}
+
+[data-scorecard-proof] :is(h3, .answer):focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid #1e7184;
+  outline-offset: 2px;
+}
+
+.brand-outline {
+  display: none;
+}
+
+[data-masthead-measure] .brand {
+  position: relative;
+}
+
+[data-masthead-measure] .brand-outline {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  color: transparent;
+  font: 700 clamp(1.22rem, 1.85vw, 1.95rem) / 1 var(--font-display);
+}
+
+[data-masthead-measure] .brand-outline > span:first-child {
+  margin-inline-start: 3px;
+}
+
+#app [data-masthead-live].site-header {
+  isolation: isolate;
+  background: transparent;
+  border-bottom-color: transparent;
+}
+
+[data-masthead-measure] .masthead-cast {
+  display: none;
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+[data-masthead-live] .masthead-cast {
+  display: block;
+}
+
+[data-masthead-live] .brand img {
+  opacity: 0;
+}
+
+#app [data-masthead-live] :is(#navigation a, .menu-toggle-label) {
+  color: transparent;
+}
+
+#app [data-masthead-live] :is(.nav-contact, .menu-toggle) {
+  background-color: transparent;
+  border-color: transparent;
+}

@@ -8,11 +8,11 @@ Space Grotesk carries display headings and the words inside drawings; Manrope ca
 
 Drawings use solid paper and card in the site's inks with charcoal outlines — no decorative dots, stripes, ruled texture or dashed stitching. Workshops remains the visual reference: people design at a whiteboard, practise at a keyboard, review together and leave with a reusable skill. The other five scenes now belong to real work settings: Workflows shows a customer engagement around source material and a reusable tool; Automations shows work packets passing between systems under human direction and review; executives use four distinct documents through their working day; Individual Contributors and Teams show four role-specific work artifacts whose function labels sit in open space along independent lanes passing through one neutral human-review icon; AI builders collaboratively design, test, investigate faults and anticipate failures in their own build. People perform reviews and decisions, while other stages can focus on documents or systems. [ADR 0011](adr/0011-owner-specific-work-settings.md) records the owner-confirmed direction and executive study's baseline detail level, superseding the earlier dominant silhouettes while preserving every label and connection, plus the audience marks and beats, from [ADR 0010](adr/0010-october-review-drawings.md).
 
-The original opening carried no drawing. The folio described below now supplies the opening surface while the plait remains beside industry copy. Landscape and portrait layouts are separately authored so words stay at least 13px on narrow screens. The executive's four sample lines, red “You decide” mark and illustrative disclosure remain. [ADR 0012](adr/0012-executive-output-documents.md) replaces the executive stick figures and desks with readable priority, agenda, follow-up and transcript-to-task document layouts. The drawings describe a possible customer journey, not a deployed customer system or measured outcome. [ADR 0006](adr/0006-drawings-made-of-material.md) records the drawing architecture and [ADR 0002](adr/0002-working-system-drawing.md) the engine they keep.
+The working press supplies the opening. The plait remains visible beside industry copy when the model is unavailable. Landscape and portrait layouts are separately authored so words stay at least 13px on narrow screens. The executive's four sample lines, red “You decide” mark and illustrative disclosure remain. [ADR 0012](adr/0012-executive-output-documents.md) replaces the executive stick figures and desks with readable priority, agenda, follow-up and transcript-to-task document layouts. The drawings describe a possible customer journey, not a deployed customer system or measured outcome. [ADR 0006](adr/0006-drawings-made-of-material.md) records the drawing architecture and [ADR 0002](adr/0002-working-system-drawing.md) the engine they keep.
 
 ## Homepage journeys
 
-The opening headline is “Train teams. Build useful skills. Automate the work.” Its supporting copy says Found42 trains people to create and use Claude Skills tailored to their roles and keeps judgment with the customer's team. **Talk to us** opens the inquiry dialog; **Explore free resources** opens the Resources page. An attributed participant quote follows the actions on a wide spread and the working object on a narrow leaf. Fifteen locally bundled official organization marks follow the hero in a continuously rotating strip, in the owner-approved order from Google through Prelude Solutions. Reduced motion presents all fifteen in a still, wrapped row. Each name is announced once; hidden copies complete the visual loop. The numerical proof band remains removed.
+The opening headline is “Train teams. Build useful skills. Automate the work.” Its supporting copy says Found42 trains people to create and use Claude Skills tailored to their roles and keeps judgment with the customer's team. **Talk to us** opens the inquiry dialog. The Workflows key moves from strike to assembly. The Free resources key moves from assembly to dispatch, whose drawers open the existing resource routes. An attributed participant quote follows the opening. Fifteen locally bundled official organization marks follow the hero in a continuously rotating strip, in the owner-approved order from Google through Prelude Solutions. Reduced motion presents all fifteen in a still, wrapped row. Each name is announced once; hidden copies complete the visual loop. The numerical proof band remains removed.
 
 **Find the work that sounds like yours** opens with "Whether you are an executive, an individual contributor, or an AI builder, we have workshops tailored to your role that will put Claude to work and save you 4-8 hours every week." It presents three audience articles — C-level executives, Individual Contributors and Teams, AI builders — beside a pinned scene on wide screens, with a pill rail that follows reading and jumps to an article. Below 960px each article carries its own scene and the rail sits above the articles. Separate links lead to C-Level AI, Customized Role-Based Training and AI Builders entries in the Services catalog. Without script or with reduced motion, every article and its complete still scene remains readable in order. The executive example is illustrative, not a client artifact or a live integration. [ADR 0009](adr/0009-executive-day-and-audience-sequence.md) records the current audience behavior.
 
@@ -22,32 +22,30 @@ The full Resources page owns the five-item inventory and its access and availabi
 
 Each homepage service article has a contextual **Talk to us about…** action. The Services page retains its engagement comparison, audience scenes and animated service sequence, then presents five training tracks, six formats, four beyond-training services, two no-charge sessions, biography, attributed quotes and a starting path. Contextual **Inquire** actions name the offering in the shared handoff. Their underlying links lead to the live form without script; with script, the dialog explains how to carry the offering name into that form. The live form uses its own interest vocabulary. An inquiry requests a conversation; it is not a booked meeting. Paid amounts and client-specific proposal terms are absent.
 
-## The physical folio
+## The working press
 
-The opening is a single Blender-authored object. Its ivory face holds the
-offer and ordinary links. The opposite compartment carries the mechanism and
-its controls. A real link occupies the red index tab and takes the visitor to
-the next chapter. The portrait version has a separate authored leaf and
-binding. The major content sections use the modeled chapter edge.
+The modeled home opening has three rooms. A red proof case travels from
+the strike bay to the assembly floor and the dispatch cabinet. Each room
+has a named camera stop and real destination links registered against the
+projected keys and drawers. Direct Resources entry starts at dispatch.
+Services uses an assembly workshop. About and Blog share an editorial
+press, and each industry opens at a distinct station. Portrait scenes have
+their own arrangement and camera.
 
-The opening first shows the rendered folio and native heading. Select **Live
-folio** to cast the title from Space Grotesk outlines and move the grazing
-light. Three.js uses the native heading's measured lines to place the glyphs.
-The native heading retains its text and reading order. It is visible with
-scripts off, on a failed graphics request and under forced colors. With reduced
-motion, the lit paper and attached glyphs remain still.
+The opening headings and keys are beveled meshes. Selected long-form
+sections use the native text's measured lines to place reusable glyph
+geometry on a reading plate. The scorecard uses the native questions and
+answers with modeled lettering and keys. All corresponding text, form
+state, semantics and destinations come from the ordinary page. Headings,
+links, and forms remain available with scripts disabled, with forced
+colors, or when graphics fail.
 
-Nine tabletop studies depict a composing square, alignment jig, review press,
-diligence frame, operating staircase, feedback sorter, reference deck,
-operator's compass and proof roller. Study selection changes a still only after
-its replacement decodes. The action and turn controls open a manipulable model
-on demand. Dragging leaves vertical touch scrolling intact. Failed or lost
-graphics restore the still and keep the next attempt available. Review mode
-offers stills and skips graphic movement.
+The same site opens directly in the working press. Its original HTML
+provides the links and content while graphics load or if they fail.
+Review mode continues to use stills for editorial feedback.
 
-[Art direction and reference evidence](../research/physical-folio-2026-12-04.md)
-records the studies and their limits. The Studio geometry and export sources
-live in `versions/current/artwork`.
+The Blender source and glTF export instructions live in
+[the current artwork folder](../versions/current/artwork/README.md).
 
 ## Motion and interaction
 

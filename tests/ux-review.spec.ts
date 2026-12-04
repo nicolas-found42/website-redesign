@@ -136,7 +136,9 @@ test("#34: every opening that names Claude says what Claude is, once", async ({
 }) => {
   for (const route of routes) {
     await page.goto(route);
-    const opening = page.locator(".hero-copy, .page-opening > div").first();
+    const opening = page
+      .locator(".hero-copy, .page-opening > .opening-copy")
+      .first();
     const allOpeningText = await opening.innerText();
     const glosses = opening.getByText("Claude is Anthropic’s AI assistant.");
     if (allOpeningText.includes("Claude")) {
@@ -149,7 +151,9 @@ test("#34: every opening that names Claude says what Claude is, once", async ({
   const named: string[] = [];
   for (const route of routes) {
     await page.goto(route);
-    const opening = page.locator(".hero-copy, .page-opening > div").first();
+    const opening = page
+      .locator(".hero-copy, .page-opening > .opening-copy")
+      .first();
     const says = await opening.innerText();
     if (says.includes("Claude")) named.push(route);
   }

@@ -24,6 +24,7 @@ import {
 } from "./depth/exhibit-markup";
 import { catalogSections } from "./catalog";
 import { starterSkills } from "./resource-materials";
+import { dispatchLinks, pressStage } from "./depth/press-markup";
 export const pageMeta: Record<string, { title: string; description: string }> =
   {
     "": {
@@ -81,6 +82,12 @@ const folioDestinations: Partial<Record<Study, string>> = {
   about: "founder",
   blog: "essays",
 };
+interface Chapter {
+  asset: "editorial" | "industries" | "services";
+  still: string;
+  position: number;
+  links: string;
+}
 const opening = (
   label: string,
   title: string,
@@ -88,8 +95,23 @@ const opening = (
   aside: string,
   study?: Study,
   quickLinks = "",
-) =>
-  `<section class="page-opening wrap folio-spread"${study ? " data-folio" : ""}><div class="opening-copy">${sectionLabel(label)}<h1 class="display" data-solid-lettering>${title}</h1>${lead(body)}<a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a>${quickLinks ? `<div class="opening-links">${quickLinks}</div>` : ""}</div><div class="opening-companion">${study ? workingObjects(study, study === "workflows") : ""}${aside ? `<aside class="page-aside">${aside}</aside>` : ""}</div>${study && folioDestinations[study] ? folioGrip(folioDestinations[study]) : ""}</section>`;
+  chapter?: Chapter,
+) => {
+  const dispatch = study === "resources";
+  const press = chapter
+    ? ` data-press data-press-start="chapter" data-press-asset="${chapter.asset}" data-press-position="${chapter.position}" data-press-name="${label}"`
+    : dispatch
+      ? ' data-press data-press-start="dispatch"'
+      : "";
+  const navigation = chapter?.links ?? (dispatch ? dispatchLinks(false) : "");
+  return `<section class="page-opening wrap folio-spread"${study ? " data-folio" : ""}${press}>
+    ${press ? pressStage(chapter?.still) : ""}
+    <div class="opening-copy">${sectionLabel(label)}<h1 class="display" data-solid-lettering>${title}</h1>${lead(body)}<a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a>${quickLinks ? `<div class="opening-links">${quickLinks}</div>` : ""}</div>
+    <div class="opening-companion">${study ? workingObjects(study, study === "workflows") : ""}${aside ? `<aside class="page-aside">${aside}</aside>` : ""}</div>
+    ${study && folioDestinations[study] ? folioGrip(folioDestinations[study]) : ""}
+    ${navigation ? `<nav class="press-chapters" aria-label="${label}">${navigation}</nav>` : ""}
+  </section>`;
+};
 /** Deliver the original skill archives without requiring an email or Drive access. */
 function resourceMaterials(id: string) {
   if (id === "library")
@@ -108,7 +130,7 @@ function resourcesPage() {
       "resources",
       '<a class="link" href="#scorecard">Take the AI Readiness Scorecard&nbsp;→</a>',
     ) +
-    `<section id="scorecard" class="wrap band"><div class="content-split scorecard-split"><div class="scorecard-intro"><p class="note section-label">AI Readiness Scorecard</p><h2 class="display">How ready are you to get real work done with AI?</h2><p>Answer 18 quick questions about how you use AI today. You'll get a personal report showing your readiness stage, what's holding you back, and the changes that would get AI doing more of your work.</p><p>Your report includes an overall score, your readiness stage, five area results and practical next steps. Read it here and download a PDF.</p><p class="note--plain">No email required. Name and role are optional. Answers stay on this page and nothing is sent or saved by the site.</p></div><div id="scorecard-app" class="assessment scorecard" role="group" aria-label="AI Readiness Scorecard"><noscript><p class="assessment-body">Turn on JavaScript to answer the scorecard and generate your personal report and PDF in your browser. You can still explore the free resources below.</p></noscript></div></div><details class="workflow-preview"><summary>Try the four-question workflow preview · No email required</summary><p>From the redesign prototype: test one workflow against repetition, output clarity, review safety and frequency. It is separate from the AI Readiness Scorecard above, which looks at your AI use across five areas rather than one workflow.</p><div id="assessment" class="assessment" aria-label="Workflow discussion preview"></div></details></section>` +
+    `<section id="scorecard" class="wrap band"><div class="content-split scorecard-split"><div class="scorecard-intro" data-proof-panel><p class="note section-label">AI Readiness Scorecard</p><h2 class="display">How ready are you to get real work done with AI?</h2><p>Answer 18 quick questions about how you use AI today. You'll get a personal report showing your readiness stage, what's holding you back, and the changes that would get AI doing more of your work.</p><p>Your report includes an overall score, your readiness stage, five area results and practical next steps. Read it here and download a PDF.</p><p class="note--plain">No email required. Name and role are optional. Answers stay on this page and nothing is sent or saved by the site.</p></div><div id="scorecard-app" class="assessment scorecard" role="group" aria-label="AI Readiness Scorecard"><noscript><p class="assessment-body">Turn on JavaScript to answer the scorecard and generate your personal report and PDF in your browser. You can still explore the free resources below.</p></noscript></div></div><details class="workflow-preview"><summary>Try the four-question workflow preview · No email required</summary><p>From the redesign prototype: test one workflow against repetition, output clarity, review safety and frequency. It is separate from the AI Readiness Scorecard above, which looks at your AI use across five areas rather than one workflow.</p><div id="assessment" class="assessment" aria-label="Workflow discussion preview"></div></details></section>` +
     resources
       .filter((resource) => resource.id !== "scorecard")
       .map((resource) => {
@@ -116,7 +138,7 @@ function resourcesPage() {
           resource.id === "playbook"
             ? `<a class="link" href="${resource.href}">${resource.action}&nbsp;→</a><p class="note--plain">The published playbook is requested on found42.com. Its form asks for your email, LinkedIn profile and a human check.</p>`
             : `<a class="link" href="${resource.href}">${resource.action}&nbsp;→</a>`;
-        return `<section id="${resource.id}" class="resource-detail"><div class="wrap content-split"><div><h2 class="display">${resource.title}</h2><p>${resource.description}</p>${resource.id === "playbook" ? `<figure class="review-figure">${sceneFigure(reviewScene, "landscape", "system review-scene")}<figcaption class="note--plain review-caption">Three failure modes the published playbook is built to catch, and the human review a result passes before it reaches the business. The complete check list is not reproduced here.</figcaption></figure>` : ""}<a class="link" href="${destinationRegister.liveInquiry}" data-dialog="contact" data-interest="${resource.title}">Want this tailored? Talk to us&nbsp;→</a></div><div class="resource-access"><h3>${resource.outcome}</h3><p class="note--plain">${resource.gate}</p>${access}</div></div>${resourceMaterials(resource.id)}</section>`;
+        return `<section id="${resource.id}" class="resource-detail"><div class="wrap content-split"><div><h2 class="display">${resource.title}</h2><p>${resource.description}</p>${resource.id === "playbook" ? `<figure class="review-figure">${sceneFigure(reviewScene, "landscape", "system review-scene")}<figcaption class="note--plain review-caption">Three failure modes the published playbook is built to catch, and the human review a result passes before it reaches the business. The complete check list is not reproduced here.</figcaption></figure>` : ""}<a class="link" href="${destinationRegister.liveInquiry}" data-dialog="contact" data-interest="${resource.title}">Want this tailored? Talk to us&nbsp;→</a></div><div class="resource-access" data-proof-panel><h3>${resource.outcome}</h3><p class="note--plain">${resource.gate}</p>${access}</div></div>${resourceMaterials(resource.id)}</section>`;
       })
       .join("") +
     `<section class="wrap band closing-band"><h2 class="display">A pattern is a starting point.</h2><p>For publicly available workshop materials, explore the <a class="link" href="${destinationRegister.toolkit}">C-Level AI Toolkit&nbsp;→</a>: video, slides, fictional practice cases and custom GPT links. Its practice advisors are custom GPTs, so they need a ChatGPT account. The toolkit’s custom GPT exercises are separate from the Claude skill packages above.</p><p class="lead">Bespoke work adapts it to your responsibilities, source documents and company’s quality standard. Your expertise supplies the context.</p><a class="link" href="${sitePath("services/#tracks")}">Explore training and services&nbsp;→</a></section>` +
@@ -147,6 +169,29 @@ function servicesPage() {
       "",
       "workflows",
       `<p class="note page-aside-label">On this page</p><ul class="page-jumps"><li><a class="link" href="#tracks">Training tracks</a></li><li><a class="link" href="#formats">Delivery formats</a></li><li><a class="link" href="#beyond-training">Beyond training</a></li><li><a class="link" href="#start-free">Start free</a></li></ul>`,
+      {
+        asset: "services",
+        still: "services-catalog",
+        position: 0.54,
+        links:
+          chapterLink("return", sitePath(""), "Return to opening") +
+          chapterLink("dispatch", sitePath("resources/"), "Free resources") +
+          chapterLink(
+            "workshops-service",
+            "#service-training",
+            "Explore workshops",
+          ) +
+          chapterLink(
+            "explore-workflows",
+            "#service-automation",
+            "Explore workflows",
+          ) +
+          chapterLink(
+            "automations-service",
+            "#service-product",
+            "Explore automations",
+          ),
+      },
     ) +
     engagementsBand() +
     audiencesSection() +
@@ -160,11 +205,27 @@ function servicesPage() {
  * whether anyone here has done this before. The About page carries the rest.
  */
 const founderBand = (lines: readonly string[]) =>
-  `<section class="wrap band biography founder-band" aria-labelledby="founder-title"><figure class="portrait"><img src="${sitePath("assets/richard-achee.png")}" alt="Richard Achée, Founder and CEO of Found42" width="750" height="750" loading="lazy"><figcaption class="note">Richard Achée, Founder and CEO</figcaption></figure><div>${sectionLabel("Founder and CEO")}<h2 id="founder-title" class="display">Richard Achée</h2>${lines.map((line) => `<p>${line}</p>`).join("")}<a class="link" href="${sitePath("about/")}">Meet Richard Achée&nbsp;→</a></div></section>`;
+  `<section class="wrap band biography founder-band" aria-labelledby="founder-title"><figure class="portrait"><img src="${sitePath("assets/richard-achee.png")}" alt="Richard Achée, Founder and CEO of Found42" width="750" height="750" loading="lazy"><figcaption class="note">Richard Achée, Founder and CEO</figcaption></figure><div data-proof-panel>${sectionLabel("Founder and CEO")}<h2 id="founder-title" class="display">Richard Achée</h2>${lines.map((line) => `<p>${line}</p>`).join("")}<a class="link" href="${sitePath("about/")}">Meet Richard Achée&nbsp;→</a></div></section>`;
 const industryStudy: Record<keyof typeof industries, Study> = {
   "private-equity": "diligence",
   "portfolio-companies": "portfolio",
   "b2b-saas": "software",
+};
+
+function chapterLink(
+  key: string,
+  target: string,
+  name: string,
+  options: { article?: string; position?: number } = {},
+) {
+  const { article, position } = options;
+  return `<a href="${target}" data-press-key="${key}" data-press-controls="chapter"${article ? ` data-press-article="${article}"` : ""}${position !== undefined ? ` data-press-travel="${position}"` : ""}>${name}</a>`;
+}
+
+const industryPositions: Record<keyof typeof industries, number> = {
+  "private-equity": 0,
+  "portfolio-companies": 83 / 167,
+  "b2b-saas": 1,
 };
 
 function industryPage(key: keyof typeof industries) {
@@ -177,8 +238,26 @@ function industryPage(key: keyof typeof industries) {
       d.intro,
       `<p class="page-stat">${d.aside}</p><h2 class="heading-h3">${d.asideTitle}</h2>${d.asideBody ? `<p>${d.asideBody}</p>` : ""}`,
       industryStudy[key],
+      "",
+      {
+        asset: "industries",
+        still: key,
+        position: industryPositions[key],
+        links:
+          chapterLink(`industry-${key}-contact`, "#contact", d.cta) +
+          chapterLink(
+            `industry-${key}-training-tracks`,
+            sitePath("services/#tracks"),
+            "Explore training tracks",
+          ) +
+          chapterLink(
+            `industry-${key}-scorecard`,
+            sitePath("resources/#scorecard"),
+            "Take the AI Readiness Scorecard",
+          ),
+      },
     ) +
-    `<section id="industry-work" class="band on-ink" data-ground="ink"><div class="wrap"><div class="section-head"><div>${sectionLabel("Where we work")}<h2 class="display">${d.heading}</h2></div><p class="lead">${d.context}</p></div><div class="industry-grid">${d.items.map(([t, b]) => `<article><h3>${t}</h3><p>${b}</p></article>`).join("")}</div></div></section>${founder ? founderBand(founder) : ""}<section class="wrap band content-split"><div>${sectionLabel("Built around your company")}<h2 class="display">Context in.<br>Judgment throughout.</h2><p>Built around your role, your industry, and your company—not a generic AI curriculum.</p><a class="link" href="${sitePath("services/#tracks")}">Explore training tracks&nbsp;→</a><a class="link" href="${sitePath("resources/#scorecard")}">Take the AI Readiness Scorecard&nbsp;→</a></div><div class="page-drawing">${schematicFigure(masterSchematic, "portrait")}</div></section>` +
+    `<section id="industry-work" class="band on-ink" data-ground="ink"><div class="wrap"><div class="section-head"><div>${sectionLabel("Where we work")}<h2 class="display">${d.heading}</h2></div><p class="lead">${d.context}</p></div><div class="industry-grid">${d.items.map(([t, b]) => `<article data-proof-panel><h3>${t}</h3><p>${b}</p></article>`).join("")}</div></div></section>${founder ? founderBand(founder) : ""}<section class="wrap band content-split"><div data-proof-panel>${sectionLabel("Built around your company")}<h2 class="display">Context in.<br>Judgment throughout.</h2><p>Built around your role, your industry, and your company—not a generic AI curriculum.</p><a class="link" href="${sitePath("services/#tracks")}">Explore training tracks&nbsp;→</a><a class="link" href="${sitePath("resources/#scorecard")}">Take the AI Readiness Scorecard&nbsp;→</a></div><div class="page-drawing">${schematicFigure(masterSchematic, "portrait")}</div></section>` +
     inquirySection(d.cta, d.ctaBody)
   );
 }
@@ -190,8 +269,19 @@ function aboutPage() {
       "Found42 helps non-technical teams make Claude useful in the work they already own, without outsourcing judgment or buying into theatre.",
       "<p>The goal is not more AI activity. It is better work, with less drag.</p>",
       "about",
+      "",
+      {
+        asset: "editorial",
+        still: "about",
+        position: 0,
+        links:
+          chapterLink("about-founder", "#founder", "Meet Richard Achée") +
+          chapterLink("about-blog", sitePath("blog/"), "Operator notes", {
+            position: 1,
+          }),
+      },
     ) +
-    `<section id="founder" class="wrap band biography"><figure class="portrait"><img src="${sitePath("assets/richard-achee.png")}" alt="Richard Achée, Founder and CEO of Found42" width="750" height="750"><figcaption class="note">Richard Achée, Founder and CEO</figcaption></figure><div>${sectionLabel("Founder and CEO")}<h2 class="display">Richard Achée</h2><p>${biography[0]}</p><ul class="scope-list">${biography
+    `<section id="founder" class="wrap band biography"><figure class="portrait"><img src="${sitePath("assets/richard-achee.png")}" alt="Richard Achée, Founder and CEO of Found42" width="750" height="750"><figcaption class="note">Richard Achée, Founder and CEO</figcaption></figure><div data-proof-panel>${sectionLabel("Founder and CEO")}<h2 class="display">Richard Achée</h2><p>${biography[0]}</p><ul class="scope-list">${biography
       .slice(1, 4)
       .map((t) => `<li>${t}</li>`)
       .join("")}</ul>${biography
@@ -199,7 +289,7 @@ function aboutPage() {
       .map((t) => `<p>${t}</p>`)
       .join(
         "",
-      )}</div></section><section class="on-ink band" data-ground="ink"><div class="wrap">${sectionLabel("Operating principles")}<h2 class="display">Useful. Testable. Owned.</h2><div class="principles">${principles.map(([t, b]) => `<article><h3>${t}</h3><p>${b}</p></article>`).join("")}</div><p class="lead">That means training and systems shaped around the knowledge owners: their role, industry, company and standards for good work.</p></div></section>` +
+      )}</div></section><section class="on-ink band" data-ground="ink"><div class="wrap">${sectionLabel("Operating principles")}<h2 class="display">Useful. Testable. Owned.</h2><div class="principles">${principles.map(([t, b]) => `<article data-proof-panel><h3>${t}</h3><p>${b}</p></article>`).join("")}</div><p class="lead">That means training and systems shaped around the knowledge owners: their role, industry, company and standards for good work.</p></div></section>` +
     inquirySection()
   );
 }
@@ -211,8 +301,32 @@ function blogPage() {
       "Field notes on training teams, designing Claude skills, and deciding what should, and should not, be automated.",
       '<p class="note">Three method excerpts from Found42’s existing essay drafts.</p><p>No newsletter subscription is available yet.</p>',
       "blog",
+      "",
+      {
+        asset: "editorial",
+        still: "blog",
+        position: 1,
+        links:
+          chapterLink("blog-essays", "#essays", "Read the notes") +
+          chapterLink(
+            "blog-about",
+            sitePath("about/#founder"),
+            "Meet the founder",
+            { position: 0 },
+          ) +
+          essays
+            .map((essay, index) =>
+              chapterLink(
+                `blog-essay-${index + 1}`,
+                `#essay-${index + 1}`,
+                essay.title,
+                { article: `essay-${index + 1}` },
+              ),
+            )
+            .join(""),
+      },
     ) +
-    `<section id="essays" class="wrap band essay-list" aria-label="Essay excerpts">${essays.map((essay) => `<article><p class="note">Draft excerpt</p><div><h2>${essay.title}</h2><p>${essay.description}</p><details class="essay-body"><summary>Read ${essay.title.toLowerCase()}</summary>${essay.sections.map((section) => `<section><h3>${section.title}</h3>${section.paragraphs.map((paragraph) => `<p>${paragraph}</p>`).join("")}</section>`).join("")}</details></div></article>`).join("")}<p class="note--plain">Selected method sections from existing Found42 drafts, edited for this preview. Full articles await editorial review.</p><a class="link" href="${sitePath("resources/#scorecard")}">Try the readiness check now&nbsp;→</a></section>`
+    `<section id="essays" class="wrap band essay-list" aria-label="Essay excerpts">${essays.map((essay, index) => `<article id="essay-${index + 1}" data-proof-panel><p class="note">Draft excerpt</p><div><h2>${essay.title}</h2><p>${essay.description}</p><details class="essay-body"><summary>Read ${essay.title.toLowerCase()}</summary>${essay.sections.map((section) => `<section><h3>${section.title}</h3>${section.paragraphs.map((paragraph) => `<p>${paragraph}</p>`).join("")}</section>`).join("")}</details></div></article>`).join("")}<p class="note--plain">Selected method sections from existing Found42 drafts, edited for this preview. Full articles await editorial review.</p><a class="link" href="${sitePath("resources/#scorecard")}">Try the readiness check now&nbsp;→</a></section>`
   );
 }
 export function renderPage(route: string) {

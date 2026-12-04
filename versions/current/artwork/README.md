@@ -40,3 +40,43 @@ uv run --no-project --with fonttools --with brotli python \
 
 The objects and scene designs are original. Space Grotesk is redistributed
 under the [SIL Open Font License](SPACE-GROTESK-OFL.txt).
+
+## Working press
+
+The factory source lives in `foundry/factory.py`. Both orientations open
+on the strike bay. The Workflows lever sends the red case through an arch
+to the assembly table. Free Resources continues to dispatch. The three
+rooms share the same floor, rails and carrier. Headings, page keys, service
+tabs and drawer labels are beveled meshes. The same native links provide
+focus and real destinations.
+
+Queue a six-second, 24 fps Studio brief. Use 1440 × 810 for landscape and
+1080 × 1920 for portrait. The source selects a camera layout and cabinet
+proportions from the brief's orientation. Inspect the opening, assembly
+and dispatch poses in the draft. Convert the corresponding stills to WebP
+for the frames that can precede the live worker canvas.
+
+Export each saved Blender scene, then pack the geometry while retaining the
+action nodes, metadata and the named camera animation:
+
+```sh
+blender -b /path/to/studio/scene.blend --python-exit-code 1 \
+  --python versions/current/artwork/foundry/export-camera.py \
+  -- /tmp/foundry-portrait.glb
+npx --yes --package=gltfpack@1.3.0 gltfpack \
+  -i /tmp/foundry-portrait.glb \
+  -o versions/current/public/assets/3d/foundry-portrait.glb \
+  -c -ce ext -kn -km -ke -vpf -vp 18
+```
+
+Use the same commands for landscape. Keep the named Blender clip and
+`actionId` extras. Their projected bounds register physical controls to
+their links. Verify the build with the static Pages preview because the
+worker and scene assets use version-scoped URLs.
+
+The Services workshop also uses `foundry/factory.py`. Use a brief titled
+**Services landscape** or **Services portrait** to select the separate
+Services composition. About and Blog use `foundry/editorial.py`. The
+three industry stops use `foundry/industries.py`. These sources export
+through the same camera script. Update each portrait or landscape still
+alongside its scene when camera or control geometry changes.

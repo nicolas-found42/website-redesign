@@ -15,8 +15,22 @@ for (const destination of destinations) {
     request,
   }) => {
     const failures: string[] = [];
+    const interruptedGraphics = new Set<string>();
+    let reloading = false;
     page.on("pageerror", (error) => failures.push(error.message));
-    page.on("requestfailed", (failed) => failures.push(failed.url()));
+    page.on("requestfailed", (failed) => {
+      const url = failed.url();
+      const wasCancelled =
+        /^(Load request cancelled|net::ERR_ABORTED|NS_BINDING_ABORTED)$/.test(
+          failed.failure()?.errorText ?? "",
+        );
+      const graphics =
+        /\/assets\/(press-render\.worker-[^/]+\.js|3d\/(foundry|editorial|industries|services)-(landscape|portrait)\.glb)$/.test(
+          url,
+        );
+      if (reloading && wasCancelled && graphics) interruptedGraphics.add(url);
+      else failures.push(url);
+    });
     page.on("response", (response) => {
       if (response.status() >= 400)
         failures.push(`${response.status()} ${response.url()}`);
@@ -26,7 +40,12 @@ for (const destination of destinations) {
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     const title = await page.title();
     expect(title).not.toBe("Page not found | Found42");
-    await page.reload();
+    reloading = true;
+    try {
+      await page.reload();
+    } finally {
+      reloading = false;
+    }
     await expect(page).toHaveTitle(title);
     const html = await (await request.get(url)).text();
     expect(html).toContain('<main id="main">');
@@ -36,7 +55,7 @@ for (const destination of destinations) {
     const links = await page
       .locator("a")
       .evaluateAll((nodes) => nodes.map((link) => link.href));
-    const local = new Set<string>();
+    const local = new Set(interruptedGraphics);
     for (const href of links) {
       expect(href).not.toContain("lovable.app");
       if (href.startsWith(base)) local.add(href.split("#")[0]);

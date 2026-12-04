@@ -40,17 +40,6 @@
   color: #23201d;
   --muted: #51493e;
 }
-.folio-surface {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  pointer-events: none;
-}
-.folio-surface canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
 .folio-spread .opening-copy,
 .folio-spread .hero-copy {
   min-width: 0;
@@ -255,28 +244,6 @@
   }
 }
 
-.folio-spread.has-solid-lettering[data-folio]
-  :is([data-solid-lettering], [data-solid-lettering] .signal) {
-  color: transparent;
-  text-shadow: none;
-}
-.folio-spread.has-solid-lettering[data-folio] [data-solid-lettering]::selection,
-.folio-spread.has-solid-lettering[data-folio]
-  [data-solid-lettering]
-  .signal::selection {
-  color: #231a18;
-  background: #ffdfad;
-}
-@media print {
-  .folio-spread.has-solid-lettering[data-folio]
-    :is([data-solid-lettering], [data-solid-lettering] .signal) {
-    color: #231a18;
-  }
-  .folio-surface {
-    display: none;
-  }
-}
-
 /* The indexed book is carried by a separate paper rail. Its real links form
    the fronts of keys, and the last few pixels are the return face. */
 #app .site-header:not(.is-over-ink, .is-over-red) {
@@ -354,9 +321,6 @@ html[data-motion="on"]
   #app [data-folio] [data-solid-lettering] .signal {
     color: CanvasText;
     text-shadow: none;
-  }
-  .folio-surface {
-    display: none;
   }
 }
 

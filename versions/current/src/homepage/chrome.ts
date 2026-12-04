@@ -13,7 +13,7 @@ const audiences = [
   ["Software companies", "industries/b2b-saas/"],
 ] as const;
 const logo = () =>
-  `<a class="brand" href="${sitePath()}" aria-label="Found42 home"><img src="${sitePath("assets/found42-logo.png")}" alt="Found42" width="1024" height="1024"></a>`;
+  `<a class="brand" href="${sitePath()}" aria-label="Found42 home"><img src="${sitePath("assets/found42-logo.png")}" alt="Found42" width="1024" height="1024"><span aria-hidden="true" class="brand-outline"><span>FOUND</span><span class="brand-number">42</span></span></a>`;
 /**
  * The one notice of what the preview is and cannot do, at the top of every
  * content page, so individual resources and forms need not each repeat it

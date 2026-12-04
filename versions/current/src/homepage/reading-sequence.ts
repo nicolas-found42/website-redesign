@@ -32,6 +32,18 @@ export function mountReadingSequence({
   let jumpRetried = false;
   let jumpStarted = false;
 
+  function land(index: number, behavior: ScrollBehavior) {
+    const article = articles[index];
+    if (narrow.matches) {
+      // Stacked, reading starts under the sticky choice rail.
+      article.scrollIntoView({ behavior, block: "start" });
+      return;
+    }
+    const box = article.getBoundingClientRect();
+    const top = scrollY + box.top + (box.height - innerHeight) / 2;
+    scrollTo({ top, behavior });
+  }
+
   /**
    * Makes `index` the article being read: the drawing, caption, rail and rule
    * follow it. With `scroll`, the visitor asked for it, so it is brought into
@@ -48,16 +60,8 @@ export function mountReadingSequence({
         article.classList.toggle("is-current", i === index),
       );
     }
-    if (options.scroll) {
-      // Stacked, an article is taller than the screen: its start, under the
-      // rail, is where reading it begins.
-      articles[index].scrollIntoView({
-        // Explicitly cancel a native smooth scroll when motion is reduced.
-        // WebKit can leave an interrupted jump short of its target with auto.
-        behavior: motionPreference.matches ? "instant" : "smooth",
-        block: narrow.matches ? "start" : "center",
-      });
-    }
+    if (options.scroll)
+      land(index, motionPreference.matches ? "instant" : "smooth");
   }
 
   /**
@@ -131,12 +135,7 @@ export function mountReadingSequence({
     }
     const requested = expecting;
     expecting = undefined;
-    if (narrow.matches) {
-      show(requested);
-      return;
-    }
-    const index = articleAtMiddle();
-    if (index >= 0) show(index);
+    show(requested);
   };
   addEventListener("scrollend", onScrollEnd);
   // A late anchor landing can interrupt a smooth jump without a scrollend.
@@ -253,6 +252,20 @@ export function mountReadingSequence({
       expecting = atRequestedArticle(requested) ? undefined : requested;
     });
   };
+  const onViewportResize = () => {
+    const requested = expecting;
+    if (requested === undefined || narrow.matches) return;
+    cancelAnimationFrame(jumpFrame);
+    jumpStarted = false;
+    jumpFrame = requestAnimationFrame(() => {
+      if (expecting !== requested) return;
+      updateRail();
+      jumpStarted = true;
+      land(requested, "instant");
+      if (atRequestedArticle(requested)) expecting = undefined;
+    });
+  };
+  addEventListener("resize", onViewportResize);
   motionPreference.addEventListener("change", onPreference);
   return () => {
     cancelAnimationFrame(jumpFrame);
@@ -264,6 +277,7 @@ export function mountReadingSequence({
     removeEventListener("touchstart", onManualScroll);
     removeEventListener("keydown", onManualKey);
     removeEventListener("hashchange", onHashChange);
+    removeEventListener("resize", onViewportResize);
     reader.disconnect();
     measureRail.disconnect();
     holdLanding.disconnect();

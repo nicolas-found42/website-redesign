@@ -1,0 +1,257 @@
+import { expect, test } from "@playwright/test";
+
+const version = "http://127.0.0.1:4179/website-redesign/current/";
+
+test("the opening stays operable after the press asset fails [production]", async ({
+  page,
+}) => {
+  const model = page.waitForRequest(/\/foundry-(portrait|landscape)\.glb$/);
+  await page.route(/\/foundry-(portrait|landscape)\.glb$/, (route) =>
+    route.abort(),
+  );
+  await page.goto(version);
+  await model;
+  await expect(page.locator("[data-press-live]")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Train teams. Build useful skills. Automate the work.",
+  );
+  await page
+    .locator("#hero")
+    .getByRole("link", { name: "Talk to us", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("the modeled press follows back, restores focus and opens the work [production]", async ({
+  page,
+  browserName,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(version);
+  if (browserName !== "chromium") {
+    // This engine may choose the native route when worker WebGL is unavailable.
+    await expect(
+      page.locator("#hero").getByRole("heading", { level: 1 }),
+    ).toBeVisible();
+    return;
+  }
+  const live = page.locator("[data-press-live]");
+  await expect(live).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "Reading view" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /Live folio|Pause motion/ }),
+  ).toHaveCount(0);
+  const enter = live.getByRole("link", { name: "Workflows", exact: true });
+  const next = live.getByRole("link", {
+    name: "Explore workflows",
+    exact: true,
+  });
+  await enter.focus();
+  await page.keyboard.press("Enter");
+  await expect(next).toBeFocused();
+  await page.goBack();
+  await expect(enter).toBeFocused();
+
+  const landscape = page.waitForResponse("**/foundry-landscape.glb");
+  await page.setViewportSize({ width: 900, height: 550 });
+  expect((await landscape).ok()).toBe(true);
+  await expect(enter).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(version + "services/#service-automation");
+  const workflows = page.locator("#service-automation");
+  await expect(
+    workflows.getByRole("heading", { name: "Workflows", exact: true }),
+  ).toBeVisible();
+
+  await page.goto(version + "#press-workflows");
+  const dispatch = live.getByRole("link", {
+    name: "Free resources",
+    exact: true,
+  });
+  await dispatch.click();
+  const scorecard = live.getByRole("link", {
+    name: "AI Readiness Scorecard",
+    exact: true,
+  });
+  await expect(scorecard).toBeFocused();
+  await page.goBack();
+  await expect(next).toBeFocused();
+  await dispatch.click();
+  await expect(scorecard).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(version + "resources/#scorecard");
+  await expect(
+    page.getByRole("heading", {
+      name: "How ready are you to get real work done with AI?",
+    }),
+  ).toBeVisible();
+});
+
+test("a late landscape model cannot replace the portrait stage [production]", async ({
+  page,
+  browserName,
+}) => {
+  if (browserName !== "chromium") {
+    await page.goto(version + "#press-workflows");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    return;
+  }
+  await page.setViewportSize({ width: 1366, height: 860 });
+  let release = () => {};
+  let finish = () => {};
+  const gate = new Promise<void>((done) => (release = done));
+  const released = new Promise<void>((done) => (finish = done));
+  await page.route("**/foundry-landscape.glb", async (route) => {
+    await gate;
+    try {
+      await route.continue();
+    } catch {
+      // Switching orientation may cancel the landscape fetch.
+    } finally {
+      finish();
+    }
+  });
+  const landscape = page.waitForRequest("**/foundry-landscape.glb");
+  await page.goto(version);
+  try {
+    await landscape;
+    const portrait = page.waitForResponse("**/foundry-portrait.glb");
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect((await portrait).ok()).toBe(true);
+    const stage = page.locator("[data-press-live] [data-press-stage]");
+    const canvas = stage.locator("canvas");
+    await expect(canvas).toHaveCount(1);
+    const surface = await canvas.elementHandle();
+    release();
+    await released;
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expect(await surface?.evaluate((element) => element.isConnected)).toBe(
+      true,
+    );
+    await expect(canvas).toHaveCount(1);
+    await expect(
+      page
+        .locator("[data-press-live]")
+        .getByRole("link", { name: "Workflows", exact: true }),
+    ).toBeVisible();
+  } finally {
+    release();
+  }
+});
+
+test("unsupported supplemental lettering retains native copy and forced colors [production]", async ({
+  page,
+  browserName,
+}) => {
+  await page.route("**/space-grotesk-outline.json", (route) =>
+    route.fulfill({ json: {} }),
+  );
+  if (browserName === "chromium") {
+    const glyphs = page.waitForResponse("**/space-grotesk-outline.json");
+    await page.goto(version + "about/");
+    const press = page.locator("[data-press-live]");
+    await expect(press.locator("[data-press-stage] canvas")).toBeVisible();
+    await glyphs;
+  } else {
+    await page.goto(version + "about/");
+  }
+
+  await expect(page.locator("[data-masthead-live]")).toHaveCount(0);
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Found42 home" }),
+  ).toBeVisible();
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(page.locator("[data-press-stage] canvas")).toHaveCount(0);
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toBeVisible();
+  await expect(title).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
+});
+
+test("the narrow essay press keeps each physical tap on its own plate [production]", async ({
+  browser,
+  browserName,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 568 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: "reduce",
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(version + "blog/");
+    if (browserName !== "chromium") {
+      const essay = page.locator("#essay-2 summary");
+      await essay.tap();
+      await expect(page.locator("#essay-2 details")).toHaveAttribute(
+        "open",
+        "",
+      );
+      return;
+    }
+    const live = page.locator("[data-press-live]");
+    const stage = live.locator("[data-press-stage]");
+    await stage.evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    const essay = live.locator('[data-press-key="blog-essay-2"]');
+    const targets = await live.locator("[data-press-key]").evaluateAll((keys) =>
+      keys.map((key) => {
+        const box = key.getBoundingClientRect();
+        const center = document.elementFromPoint(
+          box.x + box.width / 2,
+          box.y + box.height / 2,
+        );
+        return {
+          width: box.width,
+          height: box.height,
+          onKey: center?.closest("[data-press-key]") === key,
+        };
+      }),
+    );
+    expect(targets).toHaveLength(5);
+    for (const target of targets) {
+      expect(target.width).toBeGreaterThanOrEqual(44);
+      expect(target.height).toBeGreaterThanOrEqual(44);
+      expect(target.onKey).toBe(true);
+    }
+    await essay.tap();
+    await expect(page).toHaveURL(version + "blog/#essay-2");
+    await expect(page.locator("#essay-2 details")).toHaveAttribute("open", "");
+    await expect(page.locator("#essay-3 details")).not.toHaveAttribute("open");
+  } finally {
+    await context.close();
+  }
+});
+
+test("resizing a live press leaves the document within the viewport [production]", async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto(version);
+  if (browserName === "chromium") {
+    await expect(
+      page.locator("[data-press-live] canvas").first(),
+    ).toBeVisible();
+    await page.route("**/foundry-portrait.glb", (route) => route.abort());
+  }
+  for (const width of [1024, 768, 430, 384, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `page width after resizing to ${width}`,
+    ).toBeLessThanOrEqual(width);
+  }
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
