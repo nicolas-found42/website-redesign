@@ -230,11 +230,13 @@ test("the homepage's published playbook is one click from its full inventory", a
 });
 
 test("the scorecard keeps answers and optional personalization local and downloads the full report", async ({
+  baseURL,
   page,
 }) => {
+  const siteOrigin = new URL("/", baseURL).origin;
   const external: string[] = [];
   page.on("request", (request) => {
-    if (!request.url().startsWith("http://127.0.0.1"))
+    if (new URL(request.url()).origin !== siteOrigin)
       external.push(request.url());
   });
   await page.goto("/resources/#scorecard");
