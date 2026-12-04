@@ -10,38 +10,35 @@ const hasWebGL = (page: Page) =>
     Boolean(document.createElement("canvas").getContext("webgl2")),
   );
 
-test("built openings render their studies with readable art when script is absent [production]", async ({
-  browser,
-}) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  try {
-    const page = await context.newPage();
-    for (const [route, study] of [
-      ["", "workshops"],
-      ["services/", "workflows"],
-      ["resources/", "resources"],
-      ["industries/private-equity/", "diligence"],
-      ["industries/portfolio-companies/", "portfolio"],
-      ["industries/b2b-saas/", "software"],
-      ["about/", "about"],
-      ["blog/", "blog"],
-    ]) {
-      await page.goto(preview + route);
+test.describe("no-script studies [production]", () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const [route, study] of [
+    ["", "workshops"],
+    ["services/", "workflows"],
+    ["resources/", "resources"],
+    ["industries/private-equity/", "diligence"],
+    ["industries/portfolio-companies/", "portfolio"],
+    ["industries/b2b-saas/", "software"],
+    ["about/", "about"],
+    ["blog/", "blog"],
+  ]) {
+    test(`${study} has a still and an ordinary heading`, async ({ page }) => {
+      await page.goto(preview + route, { waitUntil: "domcontentloaded" });
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       const poster = exhibit(page).locator("img");
       await expect(poster).toHaveAttribute(
         "src",
         new RegExp(`current/assets/3d/${study}\\.webp$`),
       );
-      await expect(poster).toHaveJSProperty("complete", true);
-      expect(
-        await poster.evaluate((img: HTMLImageElement) => img.naturalWidth),
-      ).toBe(840);
+      await expect
+        .poll(() =>
+          poster.evaluate((img: HTMLImageElement) => img.naturalWidth),
+        )
+        .toBe(840);
       await expect(exhibit(page).locator("canvas")).toHaveCount(0);
       await expect(exhibit(page).getByRole("button")).toHaveCount(0);
-    }
-  } finally {
-    await context.close();
+    });
   }
 });
 
