@@ -109,7 +109,8 @@ test("with motion on the loops play in view and pause away", async ({
   // Leaving and returning resumes the loop — it continues past where it
   // paused instead of restarting from the first frame. (Engines differ in
   // how they fetch on resume — WebKit issues range requests — so the
-  // network request count is not part of the contract; continuity is.)
+  // network request count is not part of the contract; continuity is.
+  // Playback may need a moment to spin up again, so poll for advancement.)
   const seen = await loop.evaluate(
     (video: HTMLVideoElement) => video.currentTime,
   );
@@ -117,13 +118,16 @@ test("with motion on the loops play in view and pause away", async ({
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(300);
   await closing.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(600);
-  const resumed = await loop.evaluate((video: HTMLVideoElement) => ({
-    paused: video.paused,
-    t: video.currentTime,
-  }));
-  expect(resumed.paused).toBe(false);
-  expect(resumed.t).toBeGreaterThan(seen);
+  await expect
+    .poll(
+      async () =>
+        loop.evaluate((video: HTMLVideoElement) => ({
+          paused: video.paused,
+          t: video.currentTime,
+        })),
+      { timeout: 8000 },
+    )
+    .toSatisfy((state) => !state.paused && state.t > seen);
   await page.goto("/");
   // Navigating away disposes the mount; a fresh page starts paused by markup.
   const hero = page.locator(".hero-depth");
