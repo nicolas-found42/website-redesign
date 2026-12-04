@@ -24,11 +24,7 @@ import {
 } from "./depth/exhibit-markup";
 import { catalogSections } from "./catalog";
 import { starterSkills } from "./resource-materials";
-import {
-  dispatchLinks,
-  pressReadingMode,
-  pressStage,
-} from "./depth/press-markup";
+import { dispatchLinks, pressStage } from "./depth/press-markup";
 export const pageMeta: Record<string, { title: string; description: string }> =
   {
     "": {
@@ -113,7 +109,7 @@ const opening = (
     <div class="opening-copy">${sectionLabel(label)}<h1 class="display" data-solid-lettering>${title}</h1>${lead(body)}<a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a>${quickLinks ? `<div class="opening-links">${quickLinks}</div>` : ""}</div>
     <div class="opening-companion">${study ? workingObjects(study, study === "workflows") : ""}${aside ? `<aside class="page-aside">${aside}</aside>` : ""}</div>
     ${study && folioDestinations[study] ? folioGrip(folioDestinations[study]) : ""}
-    ${navigation ? `<nav class="press-chapters" aria-label="${label}">${navigation}</nav>${pressReadingMode}` : ""}
+    ${navigation ? `<nav class="press-chapters" aria-label="${label}">${navigation}</nav>` : ""}
   </section>`;
 };
 /** Deliver the original skill archives without requiring an email or Drive access. */

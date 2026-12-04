@@ -42,19 +42,20 @@ test.describe("no-script studies [production]", () => {
   }
 });
 
-async function visitReadingView(page: Page, route: string) {
-  await page.addInitScript(() =>
-    sessionStorage.setItem("found42-reading-view", "true"),
+async function visitWithPressUnavailable(page: Page, route: string) {
+  await page.route(
+    /\/(foundry|editorial|industries|services)-(portrait|landscape)\.glb$/,
+    (request) => request.abort(),
   );
   await page.goto(route);
 }
 
-test("reading view text, proof and art occupy separate planes at desktop and phone widths", async ({
+test("fallback text, proof and art occupy separate planes at desktop and phone widths", async ({
   page,
 }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    await visitReadingView(page, "/");
+    await visitWithPressUnavailable(page, "/");
     const composition = await page.evaluate(() => {
       const copy = document
         .querySelector(".hero-copy")!
@@ -87,10 +88,11 @@ test("the collection switches by keyboard and fetches no model on selection", as
 }) => {
   const modelRequests: string[] = [];
   page.on("request", (request) => {
-    if (artPath.test(new URL(request.url()).pathname))
+    const path = new URL(request.url()).pathname;
+    if (artPath.test(path) && !path.includes("foundry-"))
       modelRequests.push(request.url());
   });
-  await visitReadingView(page, "/");
+  await visitWithPressUnavailable(page, "/");
   const jig = exhibit(page).getByRole("button", {
     name: "Show Workflows study",
   });
@@ -134,7 +136,7 @@ test("review mode offers static study choices and retains stills across pages", 
 test("the red mechanism changes actual rendered pixels, and the model turns", async ({
   page,
 }) => {
-  await visitReadingView(page, "/");
+  await visitWithPressUnavailable(page, "/");
   const supported = await hasWebGL(page);
   const station = exhibit(page);
   await station.getByRole("button", { name: "Show Automations study" }).click();
@@ -171,7 +173,7 @@ test("a failed model preserves the still and leaves the control available for re
   page,
 }) => {
   await page.route(artPath, (route) => route.abort());
-  await visitReadingView(page, "/blog/");
+  await visitWithPressUnavailable(page, "/blog/");
   await turn(page).click();
   await expect(exhibit(page).getByRole("status")).toContainText(
     "The still is available.",
@@ -184,7 +186,7 @@ test("a failed model preserves the still and leaves the control available for re
 test("a late model cannot replace a study selected during download", async ({
   page,
 }) => {
-  await visitReadingView(page, "/");
+  await visitWithPressUnavailable(page, "/");
   let release!: () => void;
   const delayed = new Promise<void>((resolve) => {
     release = resolve;
@@ -211,7 +213,7 @@ test("a late model cannot replace a study selected during download", async ({
 test("a chapter cut waits for the decoded study and ignores the stale response", async ({
   page,
 }) => {
-  await visitReadingView(page, "/");
+  await visitWithPressUnavailable(page, "/");
   const station = exhibit(page);
   let release!: () => void;
   const delayed = new Promise<void>((resolve) => {
@@ -248,7 +250,7 @@ test("a valid but empty object cannot replace the working still", async ({
       json: { asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [] }] },
     }),
   );
-  await visitReadingView(page, "/");
+  await visitWithPressUnavailable(page, "/");
   await turn(page).click();
   const station = exhibit(page);
   await expect(station.getByRole("status")).toContainText(

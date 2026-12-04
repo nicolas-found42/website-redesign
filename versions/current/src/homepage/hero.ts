@@ -2,11 +2,7 @@ import { claudeGloss, destinationRegister } from "../content";
 import { arrow, icon } from "../icons";
 import { sitePath } from "../paths";
 import { folioGrip, workingObjects } from "../depth/exhibit-markup";
-import {
-  dispatchLinks,
-  pressReadingMode,
-  pressStage,
-} from "../depth/press-markup";
+import { dispatchLinks, pressStage } from "../depth/press-markup";
 
 /**
  * The opening spread. The headline says what Found42 does in plain words —
@@ -51,6 +47,5 @@ export function hero() {
   <a href="${sitePath("resources/")}" data-press-key="dispatch" data-press-controls="assembly">Free resources</a>
   ${dispatchLinks(true)}
  </nav>
- ${pressReadingMode}
 </section>`;
 }

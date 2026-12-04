@@ -37,6 +37,13 @@ test("the modeled press follows back, restores focus and opens the work [product
     return;
   }
   const live = page.locator("[data-press-live]");
+  await expect(live).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "Reading view" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /Live folio|Pause motion/ }),
+  ).toHaveCount(0);
   const enter = live.getByRole("link", { name: "Workflows", exact: true });
   const next = live.getByRole("link", {
     name: "Explore workflows",

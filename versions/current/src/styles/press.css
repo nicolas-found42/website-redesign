@@ -1,6 +1,5 @@
 .press-stage,
-.press-chapters,
-.press-reading:has([hidden]) {
+.press-chapters {
   display: none;
 }
 
@@ -177,36 +176,6 @@
 [data-press-room="chapter"]
   [data-press-controls]:not([data-press-controls="chapter"]) {
   display: none;
-}
-
-.press-reading {
-  display: inline-flex;
-  width: max-content;
-  max-width: calc(100% - 2 * var(--gutter));
-  align-items: center;
-  gap: 0.55em;
-  padding: 0.45em 0.75em;
-  border-radius: 5px;
-  color: var(--ink);
-  background: var(--paper);
-  cursor: pointer;
-  margin: 0.5rem var(--gutter);
-}
-
-.press-reading input[type="checkbox"] {
-  inline-size: 1em;
-  block-size: 1em;
-  margin: 0;
-  padding: 0;
-  flex: 0 0 auto;
-}
-
-[data-press-live] .press-reading {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  z-index: 3;
-  margin: 0;
 }
 
 @media (max-width: 700px) {

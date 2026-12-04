@@ -20,8 +20,7 @@ type Room = keyof typeof shots;
 
 export function mountPress(root: HTMLElement, preference: PageMotion) {
   const stage = root.querySelector<HTMLElement>("[data-press-stage]");
-  const radio = root.querySelector<HTMLInputElement>("[data-reading-mode]");
-  if (!stage || !radio) return () => {};
+  if (!stage) return () => {};
   const region = stage.closest<HTMLElement>("[data-press]");
   const status = stage.querySelector<HTMLElement>("[role=status]");
   if (!region || !status) return () => {};
@@ -89,7 +88,7 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     handoff = undefined;
   }
 
-  function restoreReading() {
+  function restoreOpening() {
     const next = handoff?.url;
     const focused = document.activeElement;
     const prior = links.find((link) => link === focused);
@@ -100,8 +99,14 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
       return;
     }
     if (!onStage) return;
-    const native = prior?.getClientRects().length ? prior : radio;
-    native?.focus({ preventScroll: true });
+    if (prior?.getClientRects().length) {
+      prior.focus({ preventScroll: true });
+      return;
+    }
+    const heading = region!.querySelector("h1");
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
   }
 
   function settle(position: number) {
@@ -153,7 +158,7 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
                 !positions[link.dataset.pressKey!],
             )
           ) {
-            restoreReading();
+            restoreOpening();
             return;
           }
           if (selected === "assembly") region!.dataset.workflows = "";
@@ -180,14 +185,16 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
             const target = focus.getClientRects().length
               ? focus
               : selected === "chapter"
-                ? radio
+                ? region!.querySelector<HTMLAnchorElement>(
+                    '[data-press-controls="chapter"]',
+                  )
                 : byKey.get(shots[selected].focus);
             target?.focus({ preventScroll: true });
           }
         }
       })
       .catch(() => {
-        if (view === screen) restoreReading();
+        if (view === screen) restoreOpening();
       })
       .finally(() => {
         drawing = false;
@@ -208,7 +215,7 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
   async function rebuild() {
     const previousFocus = links.find((link) => link === document.activeElement);
     disposeView();
-    if (!near || contrast.matches || radio!.checked || lost) return;
+    if (!near || contrast.matches || lost) return;
     const loading = new AbortController();
     request = loading;
     try {
@@ -220,7 +227,7 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
         loading.signal,
         () => {
           lost = true;
-          restoreReading();
+          restoreOpening();
         },
       );
       if (loading.signal.aborted) {
@@ -357,24 +364,6 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
       { signal },
     );
   }
-  radio.hidden = false;
-  try {
-    radio.checked = sessionStorage.getItem("found42-reading-view") === "true";
-  } catch {
-    // Reading view still works when storage is unavailable.
-  }
-  radio.addEventListener(
-    "change",
-    () => {
-      try {
-        sessionStorage.setItem("found42-reading-view", String(radio.checked));
-      } catch {
-        // The current document still honors the switch.
-      }
-      void rebuild();
-    },
-    { signal },
-  );
   portrait.addEventListener("change", () => void rebuild(), { signal });
   contrast.addEventListener("change", () => void rebuild(), { signal });
   addEventListener("popstate", syncHistory, { signal });

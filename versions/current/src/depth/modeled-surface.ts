@@ -1,15 +1,13 @@
-/** Native reading, graphics failure, and forced colors share the same path. */
-export function mountReadingSurface(
-  root: HTMLElement,
+/** Load a modeled surface when its content first enters the viewport. */
+export function mountModeledSurface(
   panels: Iterable<HTMLElement>,
   open: (signal: AbortSignal) => Promise<void>,
 ) {
   const contrast = matchMedia("(forced-colors: active)");
-  const reading = root.querySelector<HTMLInputElement>("[data-reading-mode]");
   let active: AbortController | undefined;
   const visible = new Set<Element>();
   const sync = () => {
-    if (contrast.matches || reading?.checked) {
+    if (contrast.matches) {
       active?.abort();
       active = undefined;
       return;
@@ -30,11 +28,9 @@ export function mountReadingSurface(
   });
   for (const panel of panels) observer.observe(panel);
   contrast.addEventListener("change", sync);
-  reading?.addEventListener("change", sync);
   return () => {
     observer.disconnect();
     contrast.removeEventListener("change", sync);
-    reading?.removeEventListener("change", sync);
     active?.abort();
   };
 }

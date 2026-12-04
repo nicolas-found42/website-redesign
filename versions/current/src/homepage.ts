@@ -13,9 +13,8 @@ import {
 import { inquirySection } from "./homepage/inquiry";
 import { mountServices } from "./homepage/services-behaviour";
 import { mountAudiences } from "./homepage/audiences-behaviour";
-import { mountFolio } from "./depth/folio";
 import { mountPress } from "./depth/press";
-import { mountReadingSurface } from "./depth/reading";
+import { mountModeledSurface } from "./depth/modeled-surface";
 import { mountExhibits } from "./depth/exhibit";
 import { reviewRequested } from "@shared/review/activation";
 import { mountReveals } from "./reveal";
@@ -256,18 +255,13 @@ export function mountPage(
 
   const review = reviewRequested();
   disposers.push(mountExhibits(root, motionPreference, review));
-  if (!review)
-    disposers.push(
-      root.querySelector("[data-press]")
-        ? mountPress(root, motionPreference)
-        : mountFolio(root, motionPreference),
-    );
   const press = root.querySelector<HTMLElement>("[data-press]");
   if (press && !review) {
+    disposers.push(mountPress(root, motionPreference));
     let disposeMasthead: (() => void) | undefined;
     const masthead = new MutationObserver(() => {
       if (disposeMasthead || !press.hasAttribute("data-press-live")) return;
-      disposeMasthead = mountReadingSurface(root, [header], async (signal) => {
+      disposeMasthead = mountModeledSurface([header], async (signal) => {
         const { modelMasthead } = await import("./depth/press-masthead");
         if (!signal.aborted) await modelMasthead(header, signal);
       });
@@ -284,7 +278,7 @@ export function mountPage(
   const proofs = root.querySelectorAll<HTMLElement>("[data-proof-panel]");
   if (proofs.length && !review) {
     disposers.push(
-      mountReadingSurface(root, proofs, async (signal) => {
+      mountModeledSurface(proofs, async (signal) => {
         const { prepareProofPages } = await import("./depth/proof-pages");
         if (!signal.aborted) await prepareProofPages(root, signal);
       }),
@@ -293,7 +287,7 @@ export function mountPage(
   const scorecard = root.querySelector<HTMLElement>("#scorecard-app");
   if (scorecard && !review) {
     disposers.push(
-      mountReadingSurface(root, [scorecard], async (signal) => {
+      mountModeledSurface([scorecard], async (signal) => {
         const { prepareScorecardProof } =
           await import("./depth/scorecard-proof");
         if (!signal.aborted) await prepareScorecardProof(scorecard, signal);

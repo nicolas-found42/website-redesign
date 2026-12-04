@@ -32,5 +32,3 @@ export function dispatchLinks(home: boolean) {
   <a href="${sitePath("resources/#starter-files")}" data-press-key="library" data-press-controls="dispatch">Claude skill packages</a>
   <a href="${sitePath("resources/#course")}" data-press-key="course" data-press-controls="dispatch">Strategic Advisor lesson</a>`;
 }
-
-export const pressReadingMode = `<label class="press-reading"><input type="checkbox" data-reading-mode hidden> Reading view</label>`;
