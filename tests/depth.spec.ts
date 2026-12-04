@@ -122,8 +122,9 @@ test("with motion on the loops play in view and pause away", async ({
     .poll(
       async () =>
         loop.evaluate(
-          (video: HTMLVideoElement) =>
-            !video.paused && video.currentTime > seen,
+          (video: HTMLVideoElement, s: number) =>
+            !video.paused && video.currentTime > s,
+          seen,
         ),
       { timeout: 8000 },
     )
