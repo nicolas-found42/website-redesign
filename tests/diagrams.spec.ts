@@ -493,14 +493,20 @@ test("an assembled drawing rests exactly where a still one does", async ({
   context,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
+  await page.goto("/#services");
   await page.evaluate(() => document.fonts.ready);
   const still = await context.newPage();
   await still.setViewportSize({ width: 1440, height: 900 });
   await still.emulateMedia({ reducedMotion: "reduce" });
-  await still.goto("/");
+  await still.goto("/#services");
   await still.evaluate(() => document.fonts.ready);
 
+  await page.bringToFront();
+  await page
+    .locator(".services-art .system-field")
+    .evaluate((field) =>
+      field.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
   const read = (target: Page) =>
     target.locator(".services-art .system-field").evaluate(readField);
   await expect

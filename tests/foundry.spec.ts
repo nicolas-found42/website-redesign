@@ -233,3 +233,25 @@ test("the narrow essay press keeps each physical tap on its own plate [productio
     await context.close();
   }
 });
+
+test("resizing a live press leaves the document within the viewport [production]", async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto(version);
+  if (browserName === "chromium") {
+    await expect(
+      page.locator("[data-press-live] canvas").first(),
+    ).toBeVisible();
+    await page.route("**/foundry-portrait.glb", (route) => route.abort());
+  }
+  for (const width of [1024, 768, 430, 384, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `page width after resizing to ${width}`,
+    ).toBeLessThanOrEqual(width);
+  }
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});

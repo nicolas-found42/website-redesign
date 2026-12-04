@@ -143,12 +143,11 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
         for (const link of links) {
           const position = positions[link.dataset.pressKey!];
           if (!position) continue;
-          Object.assign(link.style, {
-            left: `${position.left}px`,
-            top: `${position.top}px`,
-            width: `${position.width}px`,
-            height: `${position.height}px`,
-          });
+          // Native links retain their own box when the scene is unavailable.
+          link.style.setProperty("--press-key-left", `${position.left}px`);
+          link.style.setProperty("--press-key-top", `${position.top}px`);
+          link.style.setProperty("--press-key-width", `${position.width}px`);
+          link.style.setProperty("--press-key-height", `${position.height}px`);
         }
         if (!animation && progress === roomTime()) {
           if (
