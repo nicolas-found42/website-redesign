@@ -206,6 +206,7 @@ test("the folio uses a live model with solid lettering and changes model at the 
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
+  await page.getByRole("button", { name: "Live folio" }).click();
   const spread = page.locator("[data-folio]");
   const model = spread.locator(".folio-surface canvas");
   const supported = await hasWebGL(page);
@@ -232,6 +233,7 @@ test("a failed folio model keeps the photographed leaf and native headline", asy
   await page.route("**/assets/3d/folio.glb", (route) => route.abort());
   await page.route("**/assets/3d/leaf.glb", (route) => route.abort());
   await page.goto("/resources/");
+  await page.getByRole("button", { name: "Live folio" }).click();
   const spread = page.locator("[data-folio]");
   await expect(spread).not.toHaveClass(/has-solid-lettering/);
   await expect(spread.locator("canvas")).toHaveCount(0);
@@ -284,6 +286,7 @@ test("bad lettering keeps the native heading and leaves no WebGL in forced color
   );
   const outline = page.waitForResponse("**/space-grotesk-outline.json");
   await page.goto("/");
+  await page.getByRole("button", { name: "Live folio" }).click();
   await outline;
   const spread = page.locator("[data-folio]");
   if (await hasWebGL(page)) await expect(spread).toHaveClass(/has-folio-world/);
@@ -340,6 +343,7 @@ test("a held wide build cannot clear the narrow folio after the breakpoint chang
     });
   });
   await page.goto("/");
+  await page.getByRole("button", { name: "Live folio" }).click();
   await expect(page.locator("html")).toHaveAttribute(
     "data-test-wide-held",
     "true",

@@ -30,12 +30,12 @@ its controls. A real link occupies the red index tab and takes the visitor to
 the next chapter. The portrait version has a separate authored leaf and
 binding. The major content sections use the modeled chapter edge.
 
-The title is also physical. Three.js extrudes the bundled Space Grotesk outline
-and reads the native heading's measured lines for placement. The native heading
-retains its text and reading order. It is visible with scripts off, on a failed
-graphics request and under forced colors. With reduced motion, the paper,
-lighting and attached glyphs remain still. The regular opening briefly seats
-the lettering and lets the visitor move the grazing light.
+The opening first shows the rendered folio and native heading. Select **Live
+folio** to cast the title from Space Grotesk outlines and move the grazing
+light. Three.js uses the native heading's measured lines to place the glyphs.
+The native heading retains its text and reading order. It is visible with
+scripts off, on a failed graphics request and under forced colors. With reduced
+motion, the lit paper and attached glyphs remain still.
 
 Nine tabletop studies depict a composing square, alignment jig, review press,
 diligence frame, operating staircase, feedback sorter, reference deck,

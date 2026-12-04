@@ -3,30 +3,38 @@ import type { PageMotion } from "../motion-preference";
 export function mountFolio(root: HTMLElement, motion: PageMotion) {
   const folio = root.querySelector<HTMLElement>("[data-folio]");
   const title = folio?.querySelector<HTMLElement>("[data-solid-lettering]");
-  if (!folio || !title) return () => {};
+  const caption = folio?.querySelector<HTMLElement>(".exhibit-caption");
+  if (!folio || !title || !caption) return () => {};
 
   const wide = matchMedia("(min-width: 961px)");
   const forced = matchMedia("(forced-colors: active)");
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "folio-live-toggle";
+  toggle.textContent = "Live folio";
+  caption.append(toggle);
   let pending: AbortController | undefined;
   let dispose: (() => void) | undefined;
-  let near = false;
-  let idle = 0;
-  let afterDelay = 0;
+  let engaged = false;
 
   const stop = () => {
-    if (idle) cancelIdleCallback(idle);
-    idle = 0;
-    clearTimeout(afterDelay);
     pending?.abort();
     pending = undefined;
     dispose?.();
     dispose = undefined;
   };
+  const reset = () => {
+    stop();
+    engaged = false;
+    toggle.setAttribute("aria-pressed", "false");
+    toggle.removeAttribute("aria-busy");
+  };
   const start = () => {
     stop();
-    if (!near || forced.matches) return;
+    if (!engaged || forced.matches) return;
     const request = new AbortController();
     pending = request;
+    toggle.setAttribute("aria-busy", "true");
     void import("./folio-world")
       .then(async ({ openFolio }) => {
         if (request.signal.aborted) return;
@@ -36,36 +44,39 @@ export function mountFolio(root: HTMLElement, motion: PageMotion) {
           wide.matches,
           motion,
           request.signal,
-          stop,
+          reset,
         );
         if (request.signal.aborted) close?.();
-        else dispose = close;
+        else {
+          pending = undefined;
+          dispose = close;
+          toggle.removeAttribute("aria-busy");
+        }
       })
       .catch(() => {
-        // The visually identical CSS surfaces and native title remain available.
+        if (!request.signal.aborted) reset();
       });
   };
-  const queue = () => {
-    stop();
-    if (!near || forced.matches) return;
-    if (typeof requestIdleCallback === "function")
-      idle = requestIdleCallback(start, { timeout: 750 });
-    else afterDelay = window.setTimeout(start, 150);
+  const flip = () => {
+    if (engaged) return reset();
+    engaged = true;
+    toggle.setAttribute("aria-pressed", "true");
+    start();
   };
-  const observer = new IntersectionObserver(([entry]) => {
-    const next = entry.isIntersecting;
-    if (next === near) return;
-    near = next;
-    if (near && !dispose && !pending) queue();
-    else if (!near && !dispose) stop();
-  });
-  observer.observe(folio);
-  wide.addEventListener("change", queue);
-  forced.addEventListener("change", queue);
+  const syncContrast = () => {
+    toggle.hidden = forced.matches;
+    if (forced.matches) reset();
+  };
+  reset();
+  syncContrast();
+  toggle.addEventListener("click", flip);
+  wide.addEventListener("change", start);
+  forced.addEventListener("change", syncContrast);
   return () => {
-    stop();
-    observer.disconnect();
-    wide.removeEventListener("change", queue);
-    forced.removeEventListener("change", queue);
+    reset();
+    toggle.remove();
+    toggle.removeEventListener("click", flip);
+    wide.removeEventListener("change", start);
+    forced.removeEventListener("change", syncContrast);
   };
 }

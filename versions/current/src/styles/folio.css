@@ -398,3 +398,13 @@ html[data-motion="on"]
     font-size: clamp(1rem, 4vw, 1.15rem);
   }
 }
+
+.folio-live-toggle {
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: var(--size-note);
+}
+
+.folio-live-toggle[hidden] {
+  display: none;
+}
