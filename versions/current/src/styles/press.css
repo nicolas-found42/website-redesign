@@ -182,6 +182,7 @@
 .press-reading {
   display: inline-flex;
   width: max-content;
+  max-width: calc(100% - 2 * var(--gutter));
   align-items: center;
   gap: 0.55em;
   padding: 0.45em 0.75em;

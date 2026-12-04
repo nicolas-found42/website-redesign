@@ -384,6 +384,9 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     ([entry]) => {
       near = entry.isIntersecting;
       if (near && !view && !request) void rebuild();
+      // Leave the native flow in place if someone has already moved past it.
+      if (!near && request && !region.hasAttribute("data-press-live"))
+        disposeView();
     },
     { rootMargin: "100px 0px" },
   );

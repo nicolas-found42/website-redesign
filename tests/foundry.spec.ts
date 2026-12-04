@@ -84,3 +84,145 @@ test("the modeled press follows back, restores focus and opens the work [product
     }),
   ).toBeVisible();
 });
+
+test("a late landscape model cannot replace the portrait stage [production]", async ({
+  page,
+  browserName,
+}) => {
+  if (browserName !== "chromium") {
+    await page.goto(version + "#press-workflows");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    return;
+  }
+  await page.setViewportSize({ width: 1366, height: 860 });
+  let release = () => {};
+  let finish = () => {};
+  const gate = new Promise<void>((done) => (release = done));
+  const released = new Promise<void>((done) => (finish = done));
+  await page.route("**/foundry-landscape.glb", async (route) => {
+    await gate;
+    try {
+      await route.continue();
+    } catch {
+      // Switching orientation may cancel the landscape fetch.
+    } finally {
+      finish();
+    }
+  });
+  const landscape = page.waitForRequest("**/foundry-landscape.glb");
+  await page.goto(version);
+  try {
+    await landscape;
+    const portrait = page.waitForResponse("**/foundry-portrait.glb");
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect((await portrait).ok()).toBe(true);
+    const stage = page.locator("[data-press-live] [data-press-stage]");
+    const canvas = stage.locator("canvas");
+    await expect(canvas).toHaveCount(1);
+    const surface = await canvas.elementHandle();
+    release();
+    await released;
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expect(await surface?.evaluate((element) => element.isConnected)).toBe(
+      true,
+    );
+    await expect(canvas).toHaveCount(1);
+    await expect(
+      page
+        .locator("[data-press-live]")
+        .getByRole("link", { name: "Workflows", exact: true }),
+    ).toBeVisible();
+  } finally {
+    release();
+  }
+});
+
+test("unsupported supplemental lettering retains native copy and forced colors [production]", async ({
+  page,
+  browserName,
+}) => {
+  await page.route("**/space-grotesk-outline.json", (route) =>
+    route.fulfill({ json: {} }),
+  );
+  if (browserName === "chromium") {
+    const glyphs = page.waitForResponse("**/space-grotesk-outline.json");
+    await page.goto(version + "about/");
+    const press = page.locator("[data-press-live]");
+    await expect(press.locator("[data-press-stage] canvas")).toBeVisible();
+    await glyphs;
+  } else {
+    await page.goto(version + "about/");
+  }
+
+  await expect(page.locator("[data-masthead-live]")).toHaveCount(0);
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Found42 home" }),
+  ).toBeVisible();
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(page.locator("[data-press-stage] canvas")).toHaveCount(0);
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toBeVisible();
+  await expect(title).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
+});
+
+test("the narrow essay press keeps each physical tap on its own plate [production]", async ({
+  browser,
+  browserName,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 568 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: "reduce",
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(version + "blog/");
+    if (browserName !== "chromium") {
+      const essay = page.locator("#essay-2 summary");
+      await essay.tap();
+      await expect(page.locator("#essay-2 details")).toHaveAttribute(
+        "open",
+        "",
+      );
+      return;
+    }
+    const live = page.locator("[data-press-live]");
+    const stage = live.locator("[data-press-stage]");
+    await stage.evaluate((element) =>
+      element.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    const essay = live.locator('[data-press-key="blog-essay-2"]');
+    const targets = await live.locator("[data-press-key]").evaluateAll((keys) =>
+      keys.map((key) => {
+        const box = key.getBoundingClientRect();
+        const center = document.elementFromPoint(
+          box.x + box.width / 2,
+          box.y + box.height / 2,
+        );
+        return {
+          width: box.width,
+          height: box.height,
+          onKey: center?.closest("[data-press-key]") === key,
+        };
+      }),
+    );
+    expect(targets).toHaveLength(5);
+    for (const target of targets) {
+      expect(target.width).toBeGreaterThanOrEqual(44);
+      expect(target.height).toBeGreaterThanOrEqual(44);
+      expect(target.onKey).toBe(true);
+    }
+    await essay.tap();
+    await expect(page).toHaveURL(version + "blog/#essay-2");
+    await expect(page.locator("#essay-2 details")).toHaveAttribute("open", "");
+    await expect(page.locator("#essay-3 details")).not.toHaveAttribute("open");
+  } finally {
+    await context.close();
+  }
+});

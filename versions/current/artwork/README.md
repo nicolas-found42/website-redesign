@@ -73,3 +73,10 @@ Use the same commands for landscape. Keep the named Blender clip and
 `actionId` extras. Their projected bounds register physical controls to
 their links. Verify the build with the static Pages preview because the
 worker and scene assets use version-scoped URLs.
+
+The Services workshop also uses `foundry/factory.py`. Use a brief titled
+**Services landscape** or **Services portrait** to select the separate
+Services composition. About and Blog use `foundry/editorial.py`. The
+three industry stops use `foundry/industries.py`. These sources export
+through the same camera script. Update each portrait or landscape still
+alongside its scene when camera or control geometry changes.

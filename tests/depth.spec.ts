@@ -42,12 +42,19 @@ test.describe("no-script studies [production]", () => {
   }
 });
 
-test("opening text, proof and art occupy separate planes at desktop and phone widths", async ({
+async function visitReadingView(page: Page, route: string) {
+  await page.addInitScript(() =>
+    sessionStorage.setItem("found42-reading-view", "true"),
+  );
+  await page.goto(route);
+}
+
+test("reading view text, proof and art occupy separate planes at desktop and phone widths", async ({
   page,
 }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
+    await visitReadingView(page, "/");
     const composition = await page.evaluate(() => {
       const copy = document
         .querySelector(".hero-copy")!
@@ -83,7 +90,7 @@ test("the collection switches by keyboard and fetches no model on selection", as
     if (artPath.test(new URL(request.url()).pathname))
       modelRequests.push(request.url());
   });
-  await page.goto("/");
+  await visitReadingView(page, "/");
   const jig = exhibit(page).getByRole("button", {
     name: "Show Workflows study",
   });
@@ -127,7 +134,7 @@ test("review mode offers static study choices and retains stills across pages", 
 test("the red mechanism changes actual rendered pixels, and the model turns", async ({
   page,
 }) => {
-  await page.goto("/");
+  await visitReadingView(page, "/");
   const supported = await hasWebGL(page);
   const station = exhibit(page);
   await station.getByRole("button", { name: "Show Automations study" }).click();
@@ -164,7 +171,7 @@ test("a failed model preserves the still and leaves the control available for re
   page,
 }) => {
   await page.route(artPath, (route) => route.abort());
-  await page.goto("/blog/");
+  await visitReadingView(page, "/blog/");
   await turn(page).click();
   await expect(exhibit(page).getByRole("status")).toContainText(
     "The still is available.",
@@ -177,7 +184,7 @@ test("a failed model preserves the still and leaves the control available for re
 test("a late model cannot replace a study selected during download", async ({
   page,
 }) => {
-  await page.goto("/");
+  await visitReadingView(page, "/");
   let release!: () => void;
   const delayed = new Promise<void>((resolve) => {
     release = resolve;
@@ -201,55 +208,10 @@ test("a late model cannot replace a study selected during download", async ({
   );
 });
 
-test("the folio uses a live model with solid lettering and changes model at the portrait breakpoint", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Live folio" }).click();
-  const spread = page.locator("[data-folio]");
-  const model = spread.locator(".folio-surface canvas");
-  const supported = await hasWebGL(page);
-  if (!supported) {
-    await expect(model).toHaveCount(0);
-    await expect(spread).toHaveCSS("background-image", /folio\.webp/);
-    return;
-  }
-  await expect(spread).toHaveClass(/has-solid-lettering/);
-  await expect(model).toHaveCount(1);
-  await expect(spread.getByRole("heading", { level: 1 })).toHaveText(
-    "Train teams. Build useful skills. Automate the work.",
-  );
-  const portrait = page.waitForResponse("**/assets/3d/leaf.glb");
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect((await portrait).ok()).toBe(true);
-  await expect(spread).toHaveClass(/has-solid-lettering/);
-  await expect(model).toHaveCount(1);
-});
-
-test("a failed folio model keeps the photographed leaf and native headline", async ({
-  page,
-}) => {
-  await page.route("**/assets/3d/folio.glb", (route) => route.abort());
-  await page.route("**/assets/3d/leaf.glb", (route) => route.abort());
-  await page.goto("/resources/");
-  await page.getByRole("button", { name: "Live folio" }).click();
-  const spread = page.locator("[data-folio]");
-  await expect(spread).not.toHaveClass(/has-solid-lettering/);
-  await expect(spread.locator("canvas")).toHaveCount(0);
-  await expect(spread).toHaveCSS("background-image", /(?:folio|leaf)\.webp/);
-  await expect(spread.getByRole("heading", { level: 1 })).toHaveText(
-    "Start with the work.",
-  );
-  await expect(
-    spread.getByRole("link", { name: /Take the AI Readiness Scorecard/ }),
-  ).toHaveAttribute("href", "#scorecard");
-});
-
 test("a chapter cut waits for the decoded study and ignores the stale response", async ({
   page,
 }) => {
-  await page.goto("/");
+  await visitReadingView(page, "/");
   const station = exhibit(page);
   let release!: () => void;
   const delayed = new Promise<void>((resolve) => {
@@ -278,24 +240,6 @@ test("a chapter cut waits for the decoded study and ignores the stale response",
   );
 });
 
-test("bad lettering keeps the native heading and leaves no WebGL in forced colors", async ({
-  page,
-}) => {
-  await page.route("**/space-grotesk-outline.json", (route) =>
-    route.fulfill({ json: {} }),
-  );
-  const outline = page.waitForResponse("**/space-grotesk-outline.json");
-  await page.goto("/");
-  await page.getByRole("button", { name: "Live folio" }).click();
-  await outline;
-  const spread = page.locator("[data-folio]");
-  if (await hasWebGL(page)) await expect(spread).toHaveClass(/has-folio-world/);
-  await expect(spread).not.toHaveClass(/has-solid-lettering/);
-  await expect(spread.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.emulateMedia({ forcedColors: "active" });
-  await expect(spread.locator(".folio-surface canvas")).toHaveCount(0);
-});
-
 test("a valid but empty object cannot replace the working still", async ({
   page,
 }) => {
@@ -304,7 +248,7 @@ test("a valid but empty object cannot replace the working still", async ({
       json: { asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [] }] },
     }),
   );
-  await page.goto("/");
+  await visitReadingView(page, "/");
   await turn(page).click();
   const station = exhibit(page);
   await expect(station.getByRole("status")).toContainText(
@@ -312,52 +256,4 @@ test("a valid but empty object cannot replace the working still", async ({
   );
   await expect(station.locator("canvas")).toHaveCount(0);
   await expect(station.locator("img")).toHaveCSS("opacity", "1");
-});
-
-test("a held wide build cannot clear the narrow folio after the breakpoint changes", async ({
-  page,
-}) => {
-  const supported = await hasWebGL(page);
-  await page.setViewportSize({ width: 1150, height: 840 });
-  await page.addInitScript(() => {
-    const getter = Object.getOwnPropertyDescriptor(
-      FontFaceSet.prototype,
-      "ready",
-    )!.get!;
-    let held = false;
-    const wait = new Promise<void>((resolve) => {
-      window.addEventListener("release-test-folio", () => resolve(), {
-        once: true,
-      });
-    });
-    Object.defineProperty(document.fonts, "ready", {
-      configurable: true,
-      get() {
-        if (!held && new Error().stack?.includes("folio-world")) {
-          held = true;
-          document.documentElement.dataset.testWideHeld = "true";
-          return wait;
-        }
-        return getter.call(document.fonts) as Promise<FontFaceSet>;
-      },
-    });
-  });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Live folio" }).click();
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-test-wide-held",
-    "true",
-  );
-  const host = page.locator("[data-folio]");
-  await expect(host.locator(".folio-surface")).toHaveCount(0);
-  await page.setViewportSize({ width: 930, height: 840 });
-  if (supported) await expect(host).toHaveClass(/has-solid-lettering/);
-  await page.evaluate(async () => {
-    dispatchEvent(new Event("release-test-folio"));
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-    );
-  });
-  await expect(host.locator(".folio-surface")).toHaveCount(supported ? 1 : 0);
-  if (supported) await expect(host).toHaveClass(/has-solid-lettering/);
 });

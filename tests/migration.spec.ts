@@ -138,7 +138,7 @@ test("mobile menu stays readable over ink, exposes direct audience links, and tr
   await page.locator(".industry-grid").scrollIntoViewIfNeeded();
   const menu = page.getByRole("button", { name: "Menu" });
   await menu.click();
-  const nav = page.getByRole("navigation");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
   const bounds = await nav.boundingBox();
   expect(bounds).not.toBeNull();
   expect(bounds!.y).toBe(0);

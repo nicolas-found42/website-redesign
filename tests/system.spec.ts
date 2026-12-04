@@ -402,7 +402,7 @@ test("a slow font does not hold the opening headline back", async ({
     const headline = page.getByRole("heading", { level: 1 });
     await expect(headline).toBeVisible();
     await expect(headline).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
-    await expect(page.locator(".folio-surface canvas")).toHaveCount(0);
+    await expect(page.locator("[data-press-stage] canvas")).toHaveCount(0);
     await expect(headline).toHaveText(
       "Train teams. Build useful skills. Automate the work.",
     );

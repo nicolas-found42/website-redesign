@@ -81,10 +81,10 @@ export async function modelMasthead(header: HTMLElement, signal: AbortSignal) {
     material: MeshStandardMaterial,
     level: number,
     height = rect.height,
+    width = rect.width - 2,
   ) {
-    const width = Math.max(1, rect.width - 2);
     const shape = new RoundedBoxGeometry(
-      width,
+      Math.max(1, width),
       Math.max(1, height - 2),
       8,
       2,
@@ -117,7 +117,12 @@ export async function modelMasthead(header: HTMLElement, signal: AbortSignal) {
       ".brand, #navigation a, .menu-toggle",
     )) {
       const rect = control.getBoundingClientRect();
-      if (!rect.width || !rect.height) continue;
+      if (
+        !rect.width ||
+        !rect.height ||
+        !control.checkVisibility({ visibilityProperty: true })
+      )
+        continue;
       const label =
         control.querySelector<HTMLElement>(".menu-toggle-label") ?? control;
       const brand = control.querySelectorAll<HTMLElement>(
@@ -129,8 +134,11 @@ export async function modelMasthead(header: HTMLElement, signal: AbortSignal) {
         ":hover, :focus-visible, [aria-current=page]",
       );
       const rise = brand.length ? Math.max(36, rect.height) : rect.height;
-      face(rect, frame, bronze, -9, rise);
-      face(rect, frame, raised ? focusEnamel : enamel, -4, rise - 5);
+      const plaque =
+        rect.width +
+        (control.matches("#navigation a:not(.nav-contact)") ? 12 : -2);
+      face(rect, frame, bronze, -9, rise, plaque);
+      face(rect, frame, raised ? focusEnamel : enamel, -4, rise - 5, plaque);
     }
     text = type.make(
       labels,
