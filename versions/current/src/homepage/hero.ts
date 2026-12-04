@@ -15,6 +15,7 @@ import { sitePath } from "../paths";
  */
 export function hero() {
   return `<section id="hero" class="hero" aria-labelledby="hero-title">
+ <div class="hero-depth" aria-hidden="true"></div>
  <div class="wrap hero-inner">
   <div class="hero-copy">
    <p class="note section-label hero-eyebrow">Claude skills and training for business</p>

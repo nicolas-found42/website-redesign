@@ -1,0 +1,113 @@
+/**
+ * Depth — the site's three-dimensional layer.
+ *
+ * Three pieces live here: the hero's interactive WebGL field, the rendered
+ * loops that ride inside paper bands, and the pointer tilt on cards. All of
+ * it is enhancement. The layer holds no content, starts nothing without
+ * script, and every transform it applies is scoped to `html[data-motion=
+ * "on"]`, which only exists when the page has taken responsibility for
+ * finishing what it starts — the same rule the motion layer follows.
+ *
+ * This layer deliberately revisits two standing decisions, on the owner's
+ * instruction to carry the Working Drawings into depth: ADR 0008's text-led
+ * opening (the field is a backdrop behind the text, holding no layout space)
+ * and ADR 0007's removal of *manual* motion controls (all of this still rests
+ * under the operating system's reduced-motion setting and the visitor pause).
+ */
+
+/* ── The hero field ── */
+.hero-depth {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.hero-depth .depth-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The canvas is positioned, so the copy needs its own layer above it. */
+.hero-inner {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── Rendered loops inside paper bands ── */
+.has-scene {
+  position: relative;
+}
+.band-scene {
+  position: absolute;
+  top: clamp(8px, 3vw, 40px);
+  right: 0;
+  width: clamp(300px, 38%, 520px);
+  overflow: hidden;
+  pointer-events: none;
+  /* Soft paper edges: the render dissolves into the band instead of ending. */
+  -webkit-mask-image: radial-gradient(
+    115% 115% at 50% 50%,
+    #000 52%,
+    transparent 96%
+  );
+  mask-image: radial-gradient(115% 115% at 50% 50%, #000 52%, transparent 96%);
+}
+.band-scene--wide {
+  width: clamp(360px, 52%, 700px);
+}
+.band-scene video {
+  display: block;
+  width: 100%;
+  height: auto;
+  opacity: 0.92;
+}
+@media (max-width: 960px) {
+  /* The narrow bands read best with the loops resting on their posters. */
+  .band-scene {
+    display: none;
+  }
+}
+
+/* ── Cards: depth entrances and pointer tilt ── */
+html[data-motion="on"] [data-reveal-3d] {
+  opacity: 0;
+  transform: perspective(1000px) translateY(26px) rotateX(9deg);
+  will-change: transform, opacity;
+}
+html[data-motion="on"] [data-reveal-3d].is-in {
+  opacity: 1;
+  /* The settled pose carries the tilt, and tilt transitions fast: the
+     entrance itself runs as an animation so its 720ms ease and stagger
+     delay never slow the pointer's answer. `backwards` holds the from
+     frame through the stagger delay; after it ends the card's own
+     transform — the tilt state — takes over. */
+  transform: perspective(1000px) rotateX(var(--tilt-y, 0deg))
+    rotateY(var(--tilt-x, 0deg));
+  transition: transform 200ms var(--ease-out);
+  animation: depth-reveal-3d 720ms var(--ease-out) backwards;
+  animation-delay: var(--reveal-delay, 0ms);
+  will-change: auto;
+}
+@keyframes depth-reveal-3d {
+  from {
+    opacity: 0;
+    transform: perspective(1000px) translateY(26px) rotateX(9deg);
+  }
+}
+
+/* ── The inquiry dialog arrives from slightly above the paper ── */
+html[data-motion="on"] dialog.site-dialog[open] {
+  animation: depth-dialog-in 340ms var(--ease-out);
+}
+@keyframes depth-dialog-in {
+  from {
+    opacity: 0;
+    transform: perspective(1200px) translateY(18px) rotateX(5deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

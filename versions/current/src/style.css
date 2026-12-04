@@ -21,4 +21,7 @@
 @import "./styles/pages.css";
 @import "./styles/catalog.css";
 @import "./styles/issue-56.css";
+/* The depth layer is enhancement; motion stays last so a reduced-motion
+   preference still wins over everything above it. */
+@import "./styles/depth.css";
 @import "./styles/motion.css";
