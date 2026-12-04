@@ -30,9 +30,20 @@ export async function prepareModel(url: string, signal: AbortSignal) {
   if (!response.ok) throw new Error(`Model response ${response.status}`);
   const bytes = await response.arrayBuffer();
   const model = await new GLTFLoader().parseAsync(bytes, "");
+  let hasGeometry = false;
+  model.scene.traverse((object) => {
+    if (object instanceof Mesh) {
+      const mesh = object as Mesh<BufferGeometry, Material | Material[]>;
+      hasGeometry ||= (mesh.geometry.getAttribute("position")?.count ?? 0) > 0;
+    }
+  });
   if (signal.aborted) {
     releaseModel(model.scene);
     throw signal.reason;
+  }
+  if (!hasGeometry) {
+    releaseModel(model.scene);
+    throw new Error("The model has no renderable mesh.");
   }
   return model;
 }
@@ -42,6 +53,11 @@ export function openModelView(
   model: Awaited<ReturnType<typeof prepareModel>>,
   onLost: () => void,
 ) {
+  const clip = model.animations[0];
+  if (!clip?.validate() || clip.duration <= 0) {
+    releaseModel(model.scene);
+    throw new Error("The working object has no playable mechanism.");
+  }
   let renderer: WebGLRenderer;
   try {
     renderer = new WebGLRenderer({
@@ -75,9 +91,8 @@ export function openModelView(
   camera.position.set(6.65, 7.45, 9.1);
   camera.lookAt(0, 1.08, 0);
   const mixer = new AnimationMixer(model.scene);
-  const clip = model.animations[0];
-  if (clip) mixer.clipAction(clip).play();
-  const poseTime = clip ? clip.duration * 0.59 : 0;
+  mixer.clipAction(clip).play();
+  const poseTime = clip.duration * 0.59;
 
   const paint = () => renderer.render(scene, camera);
   const resize = () => {

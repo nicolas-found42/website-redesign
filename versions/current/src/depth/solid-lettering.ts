@@ -11,8 +11,17 @@ import { sitePath } from "../paths";
 
 type Line = { text: string; box: DOMRect; red: boolean };
 
-export const loadLettering = () =>
-  new FontLoader().loadAsync(sitePath("assets/3d/space-grotesk-outline.json"));
+export async function loadLettering() {
+  const font = await new FontLoader().loadAsync(
+    sitePath("assets/3d/space-grotesk-outline.json"),
+  );
+  if (!font.data?.glyphs?.["?"] || !(font.data.resolution > 0)) {
+    throw new Error(
+      "The display outline lacks its fallback glyph or resolution.",
+    );
+  }
+  return font;
+}
 
 /** Use the DOM's wraps and reading order as the registration marks for the type. */
 function measureLines(title: HTMLElement): Line[] {

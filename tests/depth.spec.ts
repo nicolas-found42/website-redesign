@@ -278,3 +278,85 @@ test("a chapter cut waits for the decoded study and ignores the stale response",
     /automations\.webp$/,
   );
 });
+
+test("bad lettering keeps the native heading and leaves no WebGL in forced colors", async ({
+  page,
+}) => {
+  await page.route("**/space-grotesk-outline.json", (route) =>
+    route.fulfill({ json: {} }),
+  );
+  const outline = page.waitForResponse("**/space-grotesk-outline.json");
+  await page.goto("/");
+  await outline;
+  const spread = page.locator("[data-folio]");
+  if (await hasWebGL(page)) await expect(spread).toHaveClass(/has-folio-world/);
+  await expect(spread).not.toHaveClass(/has-solid-lettering/);
+  await expect(spread.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(spread.locator(".folio-surface canvas")).toHaveCount(0);
+});
+
+test("a valid but empty object cannot replace the working still", async ({
+  page,
+}) => {
+  await page.route("**/workshops.glb", (route) =>
+    route.fulfill({
+      json: { asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [] }] },
+    }),
+  );
+  await page.goto("/");
+  await turn(page).click();
+  const station = exhibit(page);
+  await expect(station.getByRole("status")).toContainText(
+    "The still is available.",
+  );
+  await expect(station.locator("canvas")).toHaveCount(0);
+  await expect(station.locator("img")).toHaveCSS("opacity", "1");
+});
+
+test("a held wide build cannot clear the narrow folio after the breakpoint changes", async ({
+  page,
+}) => {
+  const supported = await hasWebGL(page);
+  await page.setViewportSize({ width: 1150, height: 840 });
+  await page.addInitScript(() => {
+    const getter = Object.getOwnPropertyDescriptor(
+      FontFaceSet.prototype,
+      "ready",
+    )!.get!;
+    let held = false;
+    const wait = new Promise<void>((resolve) => {
+      window.addEventListener("release-test-folio", () => resolve(), {
+        once: true,
+      });
+    });
+    Object.defineProperty(document.fonts, "ready", {
+      configurable: true,
+      get() {
+        if (!held && new Error().stack?.includes("folio-world")) {
+          held = true;
+          document.documentElement.dataset.testWideHeld = "true";
+          return wait;
+        }
+        return getter.call(document.fonts) as Promise<FontFaceSet>;
+      },
+    });
+  });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-test-wide-held",
+    "true",
+  );
+  const host = page.locator("[data-folio]");
+  await expect(host.locator(".folio-surface")).toHaveCount(0);
+  await page.setViewportSize({ width: 930, height: 840 });
+  if (supported) await expect(host).toHaveClass(/has-solid-lettering/);
+  await page.evaluate(async () => {
+    dispatchEvent(new Event("release-test-folio"));
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  });
+  await expect(host.locator(".folio-surface")).toHaveCount(supported ? 1 : 0);
+  if (supported) await expect(host).toHaveClass(/has-solid-lettering/);
+});

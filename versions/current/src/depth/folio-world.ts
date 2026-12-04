@@ -28,7 +28,7 @@ export async function openFolio(
   const { name, width, height, front } = wide ? models.wide : models.narrow;
   const font = loadLettering().catch(() => undefined);
   const model = await prepareModel(sitePath(`assets/3d/${name}.glb`), signal);
-  const letters = await font;
+  const [letters] = await Promise.all([font, document.fonts.ready]);
   if (signal.aborted) {
     releaseModel(model.scene);
     return;
@@ -106,19 +106,26 @@ export async function openFolio(
       scene.remove(lettering.lettering);
       lettering.dispose();
     }
+    lettering = undefined;
     if (letters && bounds.width > 0 && bounds.height > 0) {
-      lettering = buildLettering(
-        title,
-        letters,
-        bounds,
-        width,
-        height,
-        front + 0.04,
-      );
-      scene.add(lettering.lettering);
-      if (!printedAt && !motion.matches) {
-        printedAt = performance.now();
-        pressEnds = printedAt + 520;
+      try {
+        lettering = buildLettering(
+          title,
+          letters,
+          bounds,
+          width,
+          height,
+          front + 0.04,
+        );
+      } catch {
+        // An unusable glyph must not replace the native heading.
+      }
+      if (lettering) {
+        scene.add(lettering.lettering);
+        if (!printedAt && !motion.matches) {
+          printedAt = performance.now();
+          pressEnds = printedAt + 520;
+        }
       }
     }
     render();
@@ -188,11 +195,8 @@ export async function openFolio(
     if (visible && !document.hidden) render();
   };
 
-  await document.fonts.ready;
-  if (!signal.aborted) {
-    rebuild();
-    schedule();
-  }
+  rebuild();
+  schedule();
   const resize = new ResizeObserver(rebuild);
   resize.observe(host);
   resize.observe(title);
