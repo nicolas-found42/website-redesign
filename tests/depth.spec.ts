@@ -121,13 +121,13 @@ test("with motion on the loops play in view and pause away", async ({
   await expect
     .poll(
       async () =>
-        loop.evaluate((video: HTMLVideoElement) => ({
-          paused: video.paused,
-          t: video.currentTime,
-        })),
+        loop.evaluate(
+          (video: HTMLVideoElement) =>
+            !video.paused && video.currentTime > seen,
+        ),
       { timeout: 8000 },
     )
-    .toSatisfy((state) => !state.paused && state.t > seen);
+    .toBe(true);
   await page.goto("/");
   // Navigating away disposes the mount; a fresh page starts paused by markup.
   const hero = page.locator(".hero-depth");
