@@ -1,6 +1,7 @@
 import { mountAmbientLoops } from "../ambient-loop";
 import { mountHeroDepth } from "./hero-depth";
 import type { PageMotion } from "../motion-preference";
+import { reviewRequested } from "@shared/review/activation";
 import { mountTilt } from "../tilt";
 
 /**
@@ -23,6 +24,13 @@ export function mountDepth(
   root: HTMLElement,
   options: { motionPreference: PageMotion },
 ): () => void {
+  // A review session stills the page: the reviewer points at exact targets,
+  // and a moving field, drifting loop video or leaning card both obscures the
+  // pick and starves the review UI of the main thread on slow machines — the
+  // team's review tools are the one surface where the depth layer loses to
+  // the work.
+  if (reviewRequested()) return () => {};
+
   const { motionPreference } = options;
   const disposers: (() => void)[] = [
     mountTilt(root, motionPreference),
