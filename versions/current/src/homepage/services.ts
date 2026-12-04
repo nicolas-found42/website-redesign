@@ -45,7 +45,7 @@ export function servicesSection({ allServicesLink = false } = {}) {
     })
     .join("");
 
-  return `<section id="services" class="services band" aria-labelledby="services-title">
+  return `<section id="services" class="services band" aria-labelledby="services-title"${allServicesLink ? "" : " data-service-proofs"}>
  <div class="wrap">
   <div class="services-head">
    <div>

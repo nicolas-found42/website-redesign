@@ -142,6 +142,10 @@
   max-width: 18ch;
   font-size: var(--size-h3);
 }
+.free-sessions article {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .free-sessions p {
   max-width: 44ch;
   margin: 10px 0 0;

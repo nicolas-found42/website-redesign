@@ -1,0 +1,209 @@
+.press-stage,
+.press-chapters,
+.press-reading:has([hidden]) {
+  display: none;
+}
+
+[data-press-live] {
+  padding-top: 0;
+}
+
+:is([data-press-live], [data-press-sizing]) .press-stage {
+  display: block;
+  width: 100%;
+  position: relative;
+  height: min(74svh, 820px);
+  min-height: 395px;
+  background: #261e20;
+}
+
+[data-press-sizing] .press-stage {
+  position: absolute;
+  visibility: hidden;
+}
+
+.press-stage :is(canvas, picture, img) {
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+
+.press-stage img {
+  object-fit: contain;
+}
+
+.press-stage canvas {
+  z-index: 1;
+}
+
+.press-stage .press-still--workflows,
+[data-workflows] .press-stage .press-still:not(.press-still--workflows) {
+  display: none;
+}
+
+[data-workflows] .press-stage .press-still--workflows {
+  display: block;
+}
+
+.press-announcement,
+[data-press-live] h1[data-solid-lettering] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+[data-press-live].hero .hero-inner[data-folio] {
+  position: static;
+  isolation: auto;
+  display: grid;
+  grid-template: auto / 1.1fr 1fr;
+  min-height: auto;
+  margin-block: 0;
+  padding: clamp(24px, 6vw, 66px);
+  background: #f0e5d3;
+  border: 1px solid #a17b56;
+  border-bottom-width: 7px;
+  border-radius: 10px;
+}
+
+[data-press-live] .hero-inner > .hero-copy,
+[data-press-live] .hero-inner > .hero-copy .hero-actions,
+[data-press-live] .press-chapters {
+  display: contents;
+}
+
+[data-press-live] .hero-copy > :not(.hero-actions, h1) {
+  grid-column: 1;
+}
+
+[data-press-live] .hero-proof {
+  grid-column: 2;
+  grid-row: 1 / 5;
+  margin-top: 0;
+}
+
+[data-press-live] .hero-inner > [data-exhibit],
+[data-press-live] .hero-inner > .folio-next {
+  display: none;
+}
+
+[data-press-live] [data-press-key] {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-indent: 150%;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+[data-press-live] [data-press-key] svg {
+  display: none;
+}
+
+[data-press-live] [data-press-key]:hover {
+  background: #fff1cf26;
+}
+
+[data-press-live] [data-press-key]:focus-visible {
+  outline: 3px solid #b3e8ff;
+  outline-offset: 2px;
+}
+
+[data-press-live]:not([data-workflows])
+  :is([data-press-key="explore-workflows"], [data-press-key="return"]),
+[data-workflows]
+  :is(
+    [data-press-key="contact"],
+    [data-press-key="resources"],
+    [data-press-key="workshops"],
+    [data-press-key="workflows"],
+    [data-press-key="automations"]
+  ) {
+  display: none;
+}
+
+.press-reading {
+  display: inline-flex;
+  width: max-content;
+  align-items: center;
+  gap: 0.55em;
+  padding: 0.45em 0.75em;
+  border-radius: 5px;
+  color: var(--ink);
+  background: var(--paper);
+  cursor: pointer;
+  margin: 0.5rem var(--gutter);
+}
+
+.press-reading input[type="checkbox"] {
+  inline-size: 1em;
+  block-size: 1em;
+  margin: 0;
+  padding: 0;
+  flex: 0 0 auto;
+}
+
+[data-press-live] .press-reading {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 3;
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  :is([data-press-live], [data-press-sizing]) .press-stage {
+    height: min(75svh, 720px);
+    min-height: 475px;
+  }
+
+  [data-press-live].hero .hero-inner[data-folio] {
+    grid-template: none / minmax(0, 1fr);
+  }
+
+  [data-press-live] .hero-proof {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+[data-service-proofs] .service {
+  isolation: isolate;
+  padding-inline: clamp(22px, 4.6vw, 62px);
+}
+
+[data-service-proofs] .service > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+[data-proof-live] :is(.service-label, h3, .body, .scope-list li, .link) {
+  color: transparent;
+}
+
+[data-proof-live]
+  :is(.service-label, h3, .body, .scope-list li, .link)::selection {
+  color: #fff;
+  background: #173e57;
+}
+
+[data-proof-live] > .link:focus-visible {
+  outline-color: #21688b;
+}

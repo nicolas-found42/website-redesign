@@ -40,3 +40,36 @@ uv run --no-project --with fonttools --with brotli python \
 
 The objects and scene designs are original. Space Grotesk is redistributed
 under the [SIL Open Font License](SPACE-GROTESK-OFL.txt).
+
+## Working press
+
+The landscape and portrait press sources live in `foundry/`. Both open on
+the three headline carriages. The Workflows key sends the same red-clipped
+proof along its track to the reading station. The camera, the carriage, and
+mechanical timing are authored together. Text faces and native action targets
+share the keyed model nodes. Narrow browsers load the separately staged
+portrait instrument.
+
+Queue the scene in 3D Agent Studio with a four-second, 24 fps brief. Use
+1344 × 756 for landscape and 1080 × 1920 for portrait. Render and inspect both
+drafts. The first and final draft frames supply the two stills for each
+orientation. Convert each to WebP for the browser's first paint.
+
+Export the corresponding saved Blender scene, then pack the geometry while
+retaining the action nodes, metadata, and the named camera animation:
+
+```sh
+blender -b /path/to/studio/scene.blend --python-exit-code 1 \
+  --python versions/current/artwork/foundry/export-camera.py \
+  -- /tmp/foundry-portrait.glb
+npx --yes --package=gltfpack@1.3.0 gltfpack \
+  -i /tmp/foundry-portrait.glb \
+  -o versions/current/public/assets/3d/foundry-portrait.glb \
+  -c -ce ext -kn -km -ke -vpf -vp 18
+```
+
+The same commands produce the landscape asset from the landscape scene.
+Preserve the `opening-to-workflows` animation and `actionId` extras when
+exporting. Their projected bounds register the modeled controls to the live
+links. Use the built Pages preview for acceptance because the worker and
+scene assets both use version-scoped URLs.

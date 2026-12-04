@@ -1,0 +1,196 @@
+import {
+  AgXToneMapping,
+  AnimationMixer,
+  Box3,
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  Fog,
+  HemisphereLight,
+  LoopOnce,
+  Material,
+  Mesh,
+  PCFShadowMap,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+  type Object3D,
+} from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { sitePath } from "../paths";
+
+export type PressDimensions = { width: number; height: number; ratio: number };
+export type PressKey = Pick<DOMRect, "left" | "top" | "width" | "height">;
+
+export async function preparePress(
+  portrait: boolean,
+  signal: AbortSignal,
+  canvas?: HTMLCanvasElement | OffscreenCanvas,
+) {
+  const url = sitePath(
+    `assets/3d/foundry-${portrait ? "portrait" : "landscape"}.glb`,
+  );
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error("The press model could not be read.");
+  const {
+    scene: model,
+    cameras,
+    animations,
+  } = await new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .parseAsync(await response.arrayBuffer(), "");
+
+  const geometry = new Set<{ dispose: () => void }>();
+  const materials = new Set<{ dispose: () => void }>();
+  const keys = new Map<string, Object3D>();
+  model.traverse((part) => {
+    const name: unknown = part.userData.actionId;
+    if (typeof name === "string") keys.set(name, part);
+    if (!(part instanceof Mesh)) return;
+    const shape: unknown = part.geometry;
+    if (shape instanceof BufferGeometry) geometry.add(shape);
+    const partMaterials: unknown = part.material;
+    for (const finish of [partMaterials].flat()) {
+      if (finish instanceof Material) materials.add(finish);
+    }
+    part.castShadow = !part.name.startsWith("Room");
+    part.receiveShadow = true;
+  });
+  const closeScene = () => {
+    for (const shape of geometry) shape.dispose();
+    for (const material of materials) material.dispose();
+  };
+
+  const camera = cameras[0];
+  const shot = animations.find((clip) => clip.name === "opening-to-workflows");
+  if (
+    signal.aborted ||
+    !(camera instanceof PerspectiveCamera) ||
+    !shot ||
+    geometry.size === 0
+  ) {
+    closeScene();
+    throw new Error(
+      "The press model has no readable scene or camera movement.",
+    );
+  }
+
+  let renderer: WebGLRenderer;
+  try {
+    renderer = new WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: "low-power",
+    });
+  } catch (error) {
+    closeScene();
+    throw error;
+  }
+  renderer.toneMapping = AgXToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  const scene = new Scene();
+  scene.background = new Color(0x2d2429);
+  scene.fog = new Fog(0x2d2429, 20, 33);
+  scene.add(model);
+
+  const spotlight = new DirectionalLight(0xffe7bc, 3.05);
+  spotlight.position.set(-4, 9, 7);
+  spotlight.castShadow = true;
+  spotlight.shadow.mapSize.set(1024, 1024);
+  spotlight.shadow.normalBias = 0.033;
+  Object.assign(spotlight.shadow.camera, {
+    left: -8,
+    right: 8,
+    top: 8,
+    bottom: -8,
+  });
+  const edge = new DirectionalLight(0xb0c9ff, 1.9);
+  edge.position.set(11, 6, -4);
+  const bench = new DirectionalLight(0xffe5c3, 2.8);
+  bench.position.set(9, 8, 7);
+  scene.add(
+    new HemisphereLight(0xe7edfd, 0xa77e64, 1.2),
+    spotlight,
+    edge,
+    bench,
+  );
+
+  const mixer = new AnimationMixer(model);
+  const action = mixer.clipAction(shot).setLoop(LoopOnce, 0).play();
+  action.paused = true;
+  const bounds = new Box3();
+  const corner = new Vector3();
+  let width = 0;
+  let height = 0;
+  let ratio = 0;
+
+  return {
+    canvas: renderer.domElement,
+    resize(frame: PressDimensions) {
+      if (
+        width === frame.width &&
+        height === frame.height &&
+        ratio === frame.ratio
+      )
+        return;
+      ({ width, height } = frame);
+      ratio = frame.ratio;
+      const pixelBudget = portrait ? 750_000 : 2_000_000;
+      renderer.setPixelRatio(
+        Math.min(1.5, frame.ratio, Math.sqrt(pixelBudget / (width * height))),
+      );
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.zoom = portrait
+        ? Math.min(1, camera.aspect * 1.9)
+        : Math.min(1, camera.aspect / 1.4);
+      camera.updateProjectionMatrix();
+    },
+    draw(position: number) {
+      action.time = Math.min(shot.duration - 1e-6, shot.duration * position);
+      mixer.update(0);
+      scene.updateMatrixWorld(true);
+      camera.updateMatrixWorld(true);
+      spotlight.target.position.x = position * (portrait ? 8.6 : 11.8);
+      spotlight.target.updateMatrixWorld();
+      renderer.render(scene, camera);
+    },
+    locate(name: string): PressKey | undefined {
+      const object = keys.get(name);
+      if (!object) return;
+      bounds.setFromObject(object);
+      if (bounds.isEmpty()) return;
+      const projected = new Box3();
+      for (const x of [bounds.min.x, bounds.max.x])
+        for (const y of [bounds.min.y, bounds.max.y])
+          for (const z of [bounds.min.z, bounds.max.z])
+            projected.expandByPoint(corner.set(x, y, z).project(camera));
+      const center = projected.getCenter(corner);
+      const keyWidth = Math.max(
+        44,
+        ((projected.max.x - projected.min.x) * width) / 2.24,
+      );
+      const keyHeight = Math.max(
+        44,
+        ((projected.max.y - projected.min.y) * height) / 2.24,
+      );
+      return {
+        left: ((center.x + 1) * width - keyWidth) / 2,
+        top: ((1 - center.y) * height - keyHeight) / 2,
+        width: keyWidth,
+        height: keyHeight,
+      };
+    },
+    dispose() {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(model);
+      closeScene();
+      spotlight.shadow.dispose();
+      renderer.dispose();
+    },
+  };
+}

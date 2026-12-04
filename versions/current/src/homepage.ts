@@ -14,6 +14,7 @@ import { inquirySection } from "./homepage/inquiry";
 import { mountServices } from "./homepage/services-behaviour";
 import { mountAudiences } from "./homepage/audiences-behaviour";
 import { mountFolio } from "./depth/folio";
+import { mountPress } from "./depth/press";
 import { mountExhibits } from "./depth/exhibit";
 import { reviewRequested } from "@shared/review/activation";
 import { mountReveals } from "./reveal";
@@ -254,7 +255,36 @@ export function mountPage(
 
   const review = reviewRequested();
   disposers.push(mountExhibits(root, motionPreference, review));
-  if (!review) disposers.push(mountFolio(root, motionPreference));
+  if (!review)
+    disposers.push(
+      root.querySelector("[data-press]")
+        ? mountPress(root, motionPreference)
+        : mountFolio(root, motionPreference),
+    );
+  const proofs = root.querySelector<HTMLElement>("[data-service-proofs]");
+  if (proofs && !review) {
+    const contrast = matchMedia("(forced-colors: active)");
+    let controller: AbortController | undefined;
+    const sync = () => {
+      controller?.abort();
+      if (contrast.matches) return;
+      controller = new AbortController();
+      const { signal } = controller;
+      void import("./depth/service-proofs")
+        .then(({ prepareServiceProofs }) =>
+          signal.aborted ? undefined : prepareServiceProofs(proofs, signal),
+        )
+        .catch(() => {
+          // Native article typography remains the readable first paint.
+        });
+    };
+    sync();
+    contrast.addEventListener("change", sync);
+    disposers.push(() => {
+      controller?.abort();
+      contrast.removeEventListener("change", sync);
+    });
+  }
 
   return () => disposers.forEach((dispose) => dispose());
 }
