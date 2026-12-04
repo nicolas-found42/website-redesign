@@ -1,0 +1,395 @@
+:root {
+  --desk: #251c19;
+  --stock: #eee5d3;
+  --outer-edge: #876e54;
+  --folio-light: #fff2de;
+}
+#app {
+  background: radial-gradient(ellipse at 40% 8%, #4c362a, var(--desk) 43rem);
+}
+#app main {
+  background: radial-gradient(ellipse at 34% 4%, #4a3529, transparent 49rem);
+}
+#app .site-header:not(.is-over-ink, .is-over-red) {
+  background: #f0e5d3;
+  border-bottom: 4px solid var(--outer-edge);
+}
+#app #navigation.is-open {
+  background: #f0e5d3;
+}
+#app #navigation.is-open a {
+  padding-inline: 16px;
+  border: 1px solid #bba98d;
+  border-bottom: 4px solid var(--outer-edge);
+  background: #faf0de;
+  border-radius: 3px 12px 2px 2px;
+}
+.preview-note {
+  color: var(--folio-light);
+  border-bottom-color: #806649;
+}
+.preview-note span::before {
+  background: #ff7464;
+}
+
+.folio-spread[data-folio] {
+  position: relative;
+  isolation: isolate;
+  background: url("/assets/3d/folio.webp") center / 100% 100% no-repeat;
+  color: #23201d;
+  --muted: #51493e;
+}
+.folio-surface {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+}
+.folio-surface canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.folio-spread .opening-copy,
+.folio-spread .hero-copy {
+  min-width: 0;
+}
+.folio-spread[data-folio] h1 {
+  font-size: clamp(2.45rem, 4.45vw, 4.24rem);
+  text-shadow:
+    0 1px #fff5df,
+    0 2px #9c8770;
+}
+.folio-spread[data-folio] .signal {
+  text-shadow:
+    0 1px #f2ba9f,
+    0 2px #8d040d;
+}
+.folio-spread[data-folio] .exhibit {
+  --exhibit-ground: #392822;
+  --exhibit-type: #fbefd9;
+  --ink: var(--exhibit-type);
+  --line: #98795f;
+  --line-strong: #98795f;
+  align-self: start;
+  color: var(--exhibit-type);
+}
+.folio-spread[data-folio] .exhibit-ground {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.folio-spread[data-folio] .exhibit-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(6.7rem, 100%), 1fr));
+  gap: 5px;
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+}
+.folio-spread[data-folio] :is(.exhibit-choices, .exhibit-tools)[hidden] {
+  display: none;
+}
+.folio-spread[data-folio] .exhibit button {
+  border: 1px solid #9f795d;
+  border-bottom: 4px solid #1b1310;
+  border-radius: 3px 9px 2px 2px;
+  background: #62483a;
+  color: #fff5df;
+  text-shadow: 0 1px #2b1a12;
+}
+.folio-spread[data-folio] .exhibit button:is(:hover, [aria-pressed="true"]) {
+  border-bottom-color: #601619;
+  background: #923534;
+}
+.folio-spread[data-folio] .exhibit-caption {
+  border: 0;
+}
+.folio-spread[data-folio] .page-aside {
+  color: var(--folio-light);
+}
+.folio-spread[data-folio] .page-stat {
+  color: #ff7969;
+}
+.exhibit {
+  position: relative;
+  container-type: inline-size;
+}
+.exhibit-status[data-visible] {
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  width: auto;
+  height: auto;
+  max-width: calc(100% - 24px);
+  padding: 5px 9px;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  color: white;
+  background: #302320;
+  border: 1px solid #9f795d;
+}
+@container (max-width: 480px) {
+  .exhibit-caption {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .exhibit-tools {
+    margin-inline-start: 0;
+  }
+}
+
+/* The photographed chapter fits outside the established reading width. */
+#app
+  main
+  > :is(.wrap, .resource-detail):not(
+    .folio-spread,
+    .preview-note,
+    .hero,
+    .on-ink
+  ),
+#app main > .services > .wrap,
+#app main > .testimonials > .wrap {
+  position: relative;
+  isolation: isolate;
+}
+#app
+  main
+  > :is(.wrap, .resource-detail):not(
+    .folio-spread,
+    .preview-note,
+    .hero,
+    .on-ink
+  )::after,
+#app main > .services > .wrap::after,
+#app main > .testimonials > .wrap::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0 clamp(-14px, -1.05vw, -5px);
+  pointer-events: none;
+  background: var(--stock);
+  border: solid transparent;
+  border-width: 13px 9px 14px 16px;
+  border-image: url("/assets/3d/chapter.webp") 65 70 74 78 fill / 13px 9px 14px
+    16px stretch;
+  border-radius: 8px;
+  box-shadow: 0 20px 34px -27px #110a08;
+  content: "";
+}
+#app main > .resource-detail:not(.folio-spread)::after {
+  inset-inline: max(6px, calc((100% - 1310px) / 2));
+}
+#app main > .on-ink {
+  border-block: 4px solid #927051;
+  box-shadow: inset 0 10px 26px -17px #040200;
+}
+#app main .band[data-ground="red"] {
+  border-block: 4px solid #5f2622;
+}
+#app main :is(h2, h3, legend, summary) {
+  text-shadow:
+    0 1px rgb(255 239 214 / 24%),
+    0 2px rgb(65 45 29 / 14%);
+}
+#app main :is(button, label, .link) {
+  text-shadow: 0 1px rgb(74 51 31 / 15%);
+}
+
+@media (min-width: 961px) {
+  .folio-spread[data-folio] {
+    grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
+    gap: clamp(44px, 7vw, 102px);
+    align-items: start;
+    min-height: min(64vw, 790px);
+    padding: clamp(52px, 6.5vw, 95px) clamp(50px, 7vw, 100px);
+    margin-block: 28px 0;
+  }
+  .hero .hero-inner[data-folio] {
+    align-content: start;
+    grid-template-rows: auto 1fr;
+    row-gap: 0;
+    padding-top: clamp(52px, 6.5vw, 95px);
+  }
+  .hero-inner[data-folio] > .exhibit {
+    margin-top: 0;
+  }
+  .folio-spread[data-folio] .hero-proof {
+    margin-top: 26px;
+  }
+  .folio-spread[data-folio] .opening-companion {
+    align-self: start;
+    gap: 24px;
+  }
+}
+
+@media (max-width: 960px) {
+  .folio-spread[data-folio],
+  .hero .hero-inner[data-folio] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "copy" "exhibit" "proof";
+    gap: clamp(15px, 4vw, 32px);
+    padding: clamp(52px, 8vw, 82px) clamp(33px, 7vw, 72px);
+    margin-block: 0;
+    background: url("/assets/3d/leaf.webp") center / 100% 100% no-repeat;
+  }
+  .folio-spread[data-folio] h1 {
+    max-width: 19ch;
+    font-size: clamp(2rem, 8.5vw, 4.5rem);
+  }
+  .folio-spread[data-folio] .exhibit {
+    margin-inline: -5px;
+    padding: 10px clamp(7px, 3vw, 20px) 14px;
+    background: url("/assets/3d/folio.webp") right / 237% 100% no-repeat;
+  }
+  .folio-spread[data-folio] .page-aside {
+    color: var(--ink);
+  }
+  .folio-spread[data-folio] .page-stat {
+    color: var(--red);
+  }
+}
+
+.folio-spread.has-solid-lettering[data-folio]
+  :is([data-solid-lettering], [data-solid-lettering] .signal) {
+  color: transparent;
+  text-shadow: none;
+}
+.folio-spread.has-solid-lettering[data-folio] [data-solid-lettering]::selection,
+.folio-spread.has-solid-lettering[data-folio]
+  [data-solid-lettering]
+  .signal::selection {
+  color: #231a18;
+  background: #ffdfad;
+}
+@media print {
+  .folio-spread.has-solid-lettering[data-folio]
+    :is([data-solid-lettering], [data-solid-lettering] .signal) {
+    color: #231a18;
+  }
+  .folio-surface {
+    display: none;
+  }
+}
+
+/* The indexed book is carried by a separate paper rail. Its real links form
+   the fronts of keys, and the last few pixels are the return face. */
+#app .site-header:not(.is-over-ink, .is-over-red) {
+  padding-inline: clamp(10px, 1.35vw, 20px);
+  border: 1px solid #bb9e76;
+  border-bottom: 6px solid #7b6047;
+  border-radius: 3px 3px 11px 11px;
+  background-color: #f0e5d3;
+  background-image: linear-gradient(155deg, #f9ecd3, #e7d5b8);
+  box-shadow: 0 5px 13px rgb(17 10 8 / 27%);
+}
+#app
+  .site-header:not(.is-over-ink, .is-over-red)
+  #navigation
+  a[aria-current="page"] {
+  border-radius: 3px 7px 2px 2px;
+  box-shadow: inset 0 -2px 0 #9b1f23;
+}
+#app .site-footer {
+  border-top: 6px solid #76573c;
+  box-shadow: 0 -16px 35px #160e0b;
+}
+
+#app
+  main
+  :is(
+    .audience-art,
+    .services-art,
+    .review-figure,
+    .page-drawing,
+    #scorecard-app
+  ) {
+  border-radius: 4px 12px 5px 5px;
+  background: linear-gradient(150deg, #fff7e5, #e8dbc2);
+  box-shadow:
+    0 5px 0 -2px #967c5c,
+    0 12px 18px -16px #2e1f17;
+}
+#app main .page-opening:not([data-folio]) {
+  color: var(--ink);
+  background: var(--stock);
+}
+.folio-spread :is(button, .action, .page-jumps a, .hero-proof) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Animate rim and key travel only. The text and its hit areas stay mounted. */
+html[data-motion="on"] #app :is(.exhibit button, .opening-links a, .action) {
+  transition:
+    translate 140ms var(--ease-out),
+    background-color 200ms var(--ease-out),
+    box-shadow 140ms var(--ease-out);
+}
+html[data-motion="on"]
+  #app
+  :is(.exhibit button, .opening-links a, .action):is(:hover, :focus-visible) {
+  translate: 0 -2px;
+}
+html[data-motion="on"]
+  #app
+  :is(.exhibit button, .opening-links a, .action):active {
+  translate: 0 2px;
+}
+@media (forced-colors: active) {
+  #app main {
+    background: Canvas;
+  }
+  .folio-spread[data-folio],
+  .folio-spread[data-folio] .exhibit,
+  .folio-spread[data-folio] .page-aside {
+    color: CanvasText;
+    background: Canvas;
+  }
+  #app [data-folio] [data-solid-lettering],
+  #app [data-folio] [data-solid-lettering] .signal {
+    color: CanvasText;
+    text-shadow: none;
+  }
+  .folio-surface {
+    display: none;
+  }
+}
+
+.folio-grip {
+  position: absolute;
+  right: 15.55%;
+  bottom: 6.3%;
+  display: grid;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 5px 8px;
+  transform: translate(50%, 50%);
+  border-radius: 4px;
+  color: #fff6e1;
+  background: #8f2528;
+  box-shadow: 0 3px 0 #532123;
+  text-align: center;
+  font-weight: 700;
+}
+.folio-grip:hover {
+  background: #6c181e;
+}
+.folio-grip:focus-visible {
+  outline-color: #a9dcff;
+}
+#app main :is(#industry-work, #founder, #essays) {
+  scroll-margin-top: calc(var(--header-height, 88px) + 14px);
+}
+@media (max-width: 960px) {
+  .folio-grip {
+    right: 4%;
+    bottom: 6%;
+    transform: translateY(50%);
+  }
+  .hero .hero-lead {
+    font-size: clamp(1rem, 4vw, 1.15rem);
+  }
+}

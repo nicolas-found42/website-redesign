@@ -1,6 +1,7 @@
 import { resources, type PublicResource } from "../content";
 import { arrow } from "../icons";
 import { sitePath } from "../paths";
+import { paperMiniature } from "../depth/exhibit-markup";
 
 /** A short preview of the complete Free Resources inventory. */
 const preview = resources.filter((resource) =>
@@ -17,7 +18,8 @@ const resourceLink = (resource: PublicResource) => {
 };
 
 const resourceCard = (resource: PublicResource) => `
-  <article class="resource" data-reveal>
+  <article class="resource material-card" data-reveal>
+   ${paperMiniature(resource.id === "scorecard" ? "about" : "resources")}
    <h3>${resource.title}</h3>
    <p class="body">${resource.id === "scorecard" ? "Assess your AI use, data practices and workflow readiness before deciding where to focus." : "Workshop video, slides, practice cases and custom GPT links built for executive AI practice."}</p>
    <p class="note--plain access">${resource.id === "scorecard" ? "18 quick questions · Personal report and PDF · No email required" : "Public page · Some links need a ChatGPT account"}</p>

@@ -1,0 +1,109 @@
+import {
+  AgXToneMapping,
+  AmbientLight,
+  AnimationMixer,
+  type BufferGeometry,
+  DirectionalLight,
+  Group,
+  type Material,
+  Mesh,
+  OrthographicCamera,
+  Scene,
+  WebGLRenderer,
+} from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+export function releaseModel(group: Group) {
+  group.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    const mesh = object as Mesh<BufferGeometry, Material | Material[]>;
+    mesh.geometry.dispose();
+    const materials = Array.isArray(mesh.material)
+      ? mesh.material
+      : [mesh.material];
+    materials.forEach((material) => material.dispose());
+  });
+}
+
+export async function prepareModel(url: string, signal: AbortSignal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`Model response ${response.status}`);
+  const bytes = await response.arrayBuffer();
+  const model = await new GLTFLoader().parseAsync(bytes, "");
+  if (signal.aborted) {
+    releaseModel(model.scene);
+    throw signal.reason;
+  }
+  return model;
+}
+
+export function openModelView(
+  host: HTMLElement,
+  model: Awaited<ReturnType<typeof prepareModel>>,
+  onLost: () => void,
+) {
+  let renderer: WebGLRenderer;
+  try {
+    renderer = new WebGLRenderer({
+      alpha: true,
+      antialias: true,
+      powerPreference: "low-power",
+    });
+  } catch (error) {
+    releaseModel(model.scene);
+    throw error;
+  }
+  renderer.toneMapping = AgXToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  const canvas = renderer.domElement;
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.addEventListener("webglcontextlost", onLost);
+  const scene = new Scene();
+  const turntable = new Group();
+  turntable.add(model.scene);
+  scene.add(turntable, new AmbientLight(0xfff8ec, 1.42));
+
+  const key = new DirectionalLight(0xfff0de, 2.65);
+  key.position.set(-3.9, 6.4, 4.2);
+  const rim = new DirectionalLight(0xf1f4ff, 1.1);
+  rim.position.set(2, 5.4, -4);
+  scene.add(key, rim);
+
+  // Blender Z-up becomes glTF Y-up. Keep the poster's framing and eyeline.
+  const camera = new OrthographicCamera(-2.925, 2.925, 2.925, -2.925, 0.05, 50);
+  camera.position.set(6.65, 7.45, 9.1);
+  camera.lookAt(0, 1.08, 0);
+  const mixer = new AnimationMixer(model.scene);
+  const clip = model.animations[0];
+  if (clip) mixer.clipAction(clip).play();
+  const poseTime = clip ? clip.duration * 0.59 : 0;
+
+  const paint = () => renderer.render(scene, camera);
+  const resize = () => {
+    renderer.setSize(host.clientWidth, host.clientHeight, false);
+    paint();
+  };
+  const observer = new ResizeObserver(resize);
+  host.append(canvas);
+  resize();
+  observer.observe(host);
+
+  return {
+    pose(turn: number, engaged: number) {
+      turntable.rotation.y = turn;
+      mixer.setTime(poseTime * engaged);
+      paint();
+    },
+    dispose() {
+      observer.disconnect();
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.remove();
+      mixer.stopAllAction();
+      mixer.uncacheRoot(model.scene);
+      releaseModel(model.scene);
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
+  };
+}

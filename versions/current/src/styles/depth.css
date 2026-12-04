@@ -1,113 +1,191 @@
-/**
- * Depth — the site's three-dimensional layer.
- *
- * Three pieces live here: the hero's interactive WebGL field, the rendered
- * loops that ride inside paper bands, and the pointer tilt on cards. All of
- * it is enhancement. The layer holds no content, starts nothing without
- * script, and every transform it applies is scoped to `html[data-motion=
- * "on"]`, which only exists when the page has taken responsibility for
- * finishing what it starts — the same rule the motion layer follows.
- *
- * This layer deliberately revisits two standing decisions, on the owner's
- * instruction to carry the Working Drawings into depth: ADR 0008's text-led
- * opening (the field is a backdrop behind the text, holding no layout space)
- * and ADR 0007's removal of *manual* motion controls (all of this still rests
- * under the operating system's reduced-motion setting and the visitor pause).
- */
-
-/* ── The hero field ── */
-.hero-depth {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
+/* The editorial tabletop is confined to its own plane and never sits behind copy. */
+.exhibit {
+  --exhibit-ground: #262220;
+  --exhibit-light: #4a3d35;
+  --exhibit-type: #f9f1e6;
+  min-width: 0;
+  margin: 0;
 }
-.hero-depth .depth-canvas {
+.exhibit-ground {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.36;
+  overflow: hidden;
+  border: 1px solid #43372f;
+  background: radial-gradient(
+    ellipse at 45% 34%,
+    var(--exhibit-light),
+    var(--exhibit-ground) 70%
+  );
+}
+.exhibit-ground::before {
+  position: absolute;
+  width: 72%;
+  aspect-ratio: 2.4;
+  transform: translate(5%, 54%);
+  border-radius: 50%;
+  background: #15110f;
+  filter: blur(22px);
+  opacity: 0.8;
+  content: "";
+}
+.exhibit-stage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+.exhibit-stage img,
+.exhibit-stage canvas {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
 }
-/* The canvas is positioned, so the copy needs its own layer above it. */
-.hero-inner {
-  position: relative;
-  z-index: 1;
-}
-
-/* ── Rendered loops inside paper bands ── */
-.has-scene {
-  position: relative;
-}
-.band-scene {
-  position: absolute;
-  top: clamp(8px, 3vw, 40px);
-  right: 0;
-  width: clamp(300px, 38%, 520px);
-  overflow: hidden;
-  pointer-events: none;
-  /* Soft paper edges: the render dissolves into the band instead of ending. */
-  -webkit-mask-image: radial-gradient(
-    115% 115% at 50% 50%,
-    #000 52%,
-    transparent 96%
-  );
-  mask-image: radial-gradient(115% 115% at 50% 50%, #000 52%, transparent 96%);
-}
-.band-scene--wide {
-  width: clamp(360px, 52%, 700px);
-}
-.band-scene video {
-  display: block;
-  width: 100%;
-  height: auto;
-  opacity: 0.92;
-}
-@media (max-width: 960px) {
-  /* The narrow bands read best with the loops resting on their posters. */
-  .band-scene {
-    display: none;
-  }
-}
-
-/* ── Cards: depth entrances and pointer tilt ── */
-html[data-motion="on"] [data-reveal-3d] {
+.exhibit-stage.has-model img {
   opacity: 0;
-  transform: perspective(1000px) translateY(26px) rotateX(9deg);
-  will-change: transform, opacity;
 }
-html[data-motion="on"] [data-reveal-3d].is-in {
-  opacity: 1;
-  /* The settled pose carries the tilt, and tilt transitions fast: the
-     entrance itself runs as an animation so its 720ms ease and stagger
-     delay never slow the pointer's answer. `backwards` holds the from
-     frame through the stagger delay; after it ends the card's own
-     transform — the tilt state — takes over. */
-  transform: perspective(1000px) rotateX(var(--tilt-y, 0deg))
-    rotateY(var(--tilt-x, 0deg));
-  transition: transform 200ms var(--ease-out);
-  animation: depth-reveal-3d 720ms var(--ease-out) backwards;
-  animation-delay: var(--reveal-delay, 0ms);
-  will-change: auto;
+.exhibit-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 14px;
+  min-width: 0;
+  padding: 9px 0 0;
+  border-bottom: 1px solid var(--line);
 }
-@keyframes depth-reveal-3d {
-  from {
-    opacity: 0;
-    transform: perspective(1000px) translateY(26px) rotateX(9deg);
+.exhibit-name {
+  padding-block: 7px;
+  font: 600 var(--size-body)/1.3 var(--font-display);
+}
+.exhibit-tools,
+.exhibit-choices {
+  display: flex;
+  flex-wrap: wrap;
+}
+.exhibit-tools[hidden],
+.exhibit-choices[hidden] {
+  display: none;
+}
+.exhibit-tools {
+  column-gap: 8px;
+  margin-inline-start: auto;
+}
+.exhibit-choices {
+  justify-content: space-between;
+  column-gap: 4px;
+  padding-inline: clamp(5px, 1vw, 15px);
+  background: var(--exhibit-ground);
+  border: 1px solid #43372f;
+  border-top: 0;
+}
+.exhibit button {
+  appearance: none;
+  min-height: 44px;
+  padding: 6px clamp(6px, 0.8vw, 14px);
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: 600 1rem/1.1 var(--font-text);
+  cursor: pointer;
+}
+.exhibit-choices button {
+  flex: 1;
+  color: var(--exhibit-type);
+  border-bottom: 3px solid transparent;
+}
+.exhibit-choices button[aria-pressed="true"] {
+  background: #3c3029;
+  border-bottom-color: var(--red-on-ink);
+}
+.exhibit-choices button:hover {
+  background: #3c3029;
+}
+.exhibit-choices button:focus-visible {
+  position: relative;
+  outline-color: #acd0ff;
+  outline-offset: -4px;
+}
+.exhibit-tools button {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.exhibit-tools button:hover,
+.exhibit-tools button[aria-pressed="true"] {
+  color: var(--red-deep);
+}
+.exhibit-tools button span {
+  font-size: 1.2em;
+}
+.exhibit-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.opening-companion:has(> .exhibit) {
+  display: grid;
+  gap: 24px;
+  align-self: center;
+  min-width: 0;
+}
+.page-opening:has(.exhibit) {
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: clamp(28px, 4vw, 70px);
+  align-items: center;
+}
+.page-opening:has(.exhibit) .page-aside {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+  gap: 8px;
+}
+.page-opening:has(.exhibit) .page-stat {
+  font-size: clamp(3rem, 5.4vw, 5rem);
+}
+@media (max-width: 860px) {
+  .page-opening:has(.exhibit) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-/* ── The inquiry dialog arrives from slightly above the paper ── */
-html[data-motion="on"] dialog.site-dialog[open] {
-  animation: depth-dialog-in 340ms var(--ease-out);
+.exhibit-stage.has-model {
+  cursor: grab;
+  touch-action: pan-y;
 }
-@keyframes depth-dialog-in {
-  from {
-    opacity: 0;
-    transform: perspective(1200px) translateY(18px) rotateX(5deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.exhibit-stage.has-model:active {
+  cursor: grabbing;
+}
+.exhibit[data-study="workshops"],
+.exhibit[data-study="resources"] {
+  --exhibit-ground: #282522;
+  --exhibit-light: #51443a;
+}
+.exhibit[data-study="diligence"],
+.exhibit[data-study="automations"],
+.exhibit[data-study="blog"] {
+  --exhibit-ground: #331e21;
+  --exhibit-light: #60343b;
+}
+.exhibit[data-study="portfolio"],
+.exhibit[data-study="about"] {
+  --exhibit-ground: #272a25;
+  --exhibit-light: #42473a;
+}
+.exhibit[data-study="software"],
+.exhibit[data-study="workflows"] {
+  --exhibit-ground: #251f20;
+  --exhibit-light: #554449;
 }

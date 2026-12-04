@@ -1,0 +1,165 @@
+/* The same board edge used under the Blender objects supports the real controls. */
+.action {
+  --button-edge: #6a060f;
+  border-bottom: 4px solid var(--button-edge);
+  box-shadow: 0 3px 5px rgb(36 19 12 / 12%);
+}
+.action--ghost {
+  --button-edge: #bbb5a6;
+}
+.on-ink .action {
+  --button-edge: #8f302a;
+}
+.on-ink .action--ghost {
+  --button-edge: #76675d;
+}
+.action:active {
+  border-bottom-width: 2px;
+  padding-bottom: 18px;
+  box-shadow: none;
+}
+
+/* The listed journeys are real paper fronts with separate low-profile edges. */
+:is(
+  .track,
+  .start-free,
+  .resource.material-card,
+  .engagement-grid article,
+  .starter-grid article
+) {
+  --card-edge: #ded6c5;
+  background-color: #fffcf3;
+  border: 1px solid var(--line);
+  border-bottom: 4px solid var(--card-edge);
+  box-shadow: 0 5px 13px rgb(54 37 20 / 6%);
+}
+.engagement-grid article {
+  padding-inline: clamp(16px, 2.25vw, 32px);
+}
+.paper-mini {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 1.9;
+  margin-block: 0 18px;
+  background: radial-gradient(ellipse at 40% 34%, #efe7d5, #e3d9c6);
+  pointer-events: none;
+}
+.paper-mini img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100%, 350px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+}
+
+.exhibit-ground {
+  box-shadow:
+    0 12px 30px -24px #211c19,
+    inset 0 -5px 0 #161211;
+}
+.exhibit-caption {
+  border-bottom-width: 2px;
+}
+.exhibit .exhibit-choices {
+  border-bottom: 4px solid #181411;
+}
+
+.site-header.is-lifted::after {
+  box-shadow: 0 5px 11px rgb(36 26 17 / 12%);
+}
+
+/* The chapter tabs carry a front, foot and a recessed active position. */
+:is(.audience-rail, .services-rail) .choice {
+  border-bottom-width: 3px;
+  box-shadow: 0 2px 2px rgb(32 24 13 / 10%);
+}
+:is(.audience-rail, .services-rail) .choice[aria-pressed="true"] {
+  box-shadow: inset 0 2px 3px rgb(32 24 13 / 13%);
+}
+
+@media (min-width: 861px) {
+  .hero .hero-inner {
+    grid-template-columns: minmax(0, 1.13fr) minmax(0, 1fr);
+    padding-top: clamp(40px, 4.4vw, 72px);
+  }
+  .hero-inner > .exhibit {
+    margin-top: clamp(0px, 1.1vw, 20px);
+  }
+  .hero .hero-proof {
+    margin-top: 28px;
+  }
+}
+@media (max-width: 860px) {
+  .hero .hero-inner {
+    gap: 24px;
+    padding-top: 32px;
+  }
+  .hero .hero-inner h1 {
+    max-width: 18ch;
+    font-size: clamp(2rem, 10vw, 2.625rem);
+  }
+  .hero .hero-lead {
+    line-height: 1.46;
+  }
+  .hero .hero-actions {
+    gap: 8px;
+  }
+  .hero .hero-actions .action {
+    min-height: 48px;
+    padding-block: 9px;
+  }
+  .hero .hero-proof {
+    margin-top: 0;
+  }
+}
+.opening-copy > .opening-links {
+  display: grid;
+  gap: 8px;
+  max-width: var(--measure);
+  margin-top: 18px;
+}
+.opening-links .page-jumps {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.page-jumps .link,
+.opening-links > .link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 5px 8px 5px 12px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 3px;
+  border-radius: 2px 8px 1px 1px;
+  background: #f8f3e7;
+}
+.opening-links .page-aside-label {
+  color: var(--muted);
+}
+.exhibit-tools button {
+  padding-inline: 10px;
+  margin-bottom: 5px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 3px;
+  border-radius: 2px;
+  background: #fffcf3;
+  text-decoration: none;
+}
+.exhibit-tools button[aria-pressed="true"] {
+  border-bottom-color: var(--red-deep);
+  background: #f8ece7;
+}
+@media (max-width: 360px) {
+  .opening-links .page-jumps {
+    grid-template-columns: 1fr;
+  }
+  .exhibit-choices {
+    gap: 0;
+  }
+  .exhibit-choices button {
+    padding-inline: 3px;
+  }
+}
