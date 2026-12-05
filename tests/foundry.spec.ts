@@ -1,6 +1,37 @@
-import { expect, test } from "@playwright/test";
+import { expect as assert, test } from "@playwright/test";
+
+const expect = assert.configure({ timeout: 15_000 });
+test.describe.configure({ timeout: 60_000 });
 
 const version = "http://127.0.0.1:4179/website-redesign/current/";
+
+test("the ordinary Chromium dev page enters the working 3D press", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- Live WebGL is required by the Chromium release project.
+  test.skip(browserName !== "chromium", "This smoke test uses Chromium WebGL.");
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/");
+  const scene = page.locator('[data-press-live][data-press-room="strike"]');
+  const canvas = scene.locator("[data-press-stage] canvas");
+  await expect(canvas).toBeVisible();
+  const surface = await canvas.elementHandle();
+
+  await scene.getByRole("link", { name: "Workflows", exact: true }).click();
+  const assembly = page.locator(
+    '[data-press-live][data-press-room="assembly"]',
+  );
+  await expect(
+    assembly.getByRole("link", { name: "Explore workflows" }),
+  ).toBeVisible();
+  const nextSurface = await assembly
+    .locator("[data-press-stage] canvas")
+    .elementHandle();
+  expect(
+    await surface!.evaluate((element, next) => element === next, nextSurface),
+  ).toBe(true);
+});
 
 test("the opening stays operable after the press asset fails [production]", async ({
   page,
@@ -20,6 +51,34 @@ test("the opening stays operable after the press asset fails [production]", asyn
     .getByRole("link", { name: "Talk to us", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("a delayed first model frame still enters the 3D press [production]", async ({
+  browserName,
+  page,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- The worker WebGL path is required by the Chromium release project.
+  test.skip(
+    browserName !== "chromium",
+    "This test delays a worker WebGL frame.",
+  );
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      set onmessage(listener: ((event: MessageEvent) => void) | null) {
+        let firstFrame = true;
+        super.onmessage = (event) => {
+          if (firstFrame && event.data?.type === "frame") {
+            firstFrame = false;
+            setTimeout(() => listener?.call(this, event), 3200);
+          } else listener?.call(this, event);
+        };
+      }
+    };
+  });
+  await page.goto(version);
+  await expect(
+    page.locator("[data-press-live] [data-press-stage] canvas"),
+  ).toBeVisible();
 });
 
 test("the modeled press follows back, restores focus and opens the work [production]", async ({

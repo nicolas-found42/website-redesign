@@ -107,11 +107,11 @@ issue embedding/retries. The bundled Worker is also tested in its native runtime
 with actual PNG upload, read, issue creation and retry against local D1 and a
 controlled GitHub response. Tests never publish live issues.
 
-Native capture is tested in headed Chromium, including the selected target's
-visible pixel marker. macOS headless Chromium returns `NotSupportedError` for
-native screen capture. The native test uses a visible browser and CI runs tests
-under Xvfb, using two workers by default. Firefox, WebKit and
-mobile viewports exercise the supplied-PNG path. Browser permission refusal or
+The native capture test checks the selected target's visible pixel marker in
+Chromium under the hosted Linux Xvfb display. Local runs stay headless and
+exercise the capture logic with controlled media frames. macOS headless
+Chromium returns `NotSupportedError` for native screen capture. Firefox,
+WebKit and mobile viewports exercise the supplied-PNG path. Browser permission refusal or
 missing native identity produces a clear fallback. Cross-origin pixels and fonts
 are captured as rendered by the browser; animations remain a moment in time and
 may change while permission is being granted. The preview is the final check.

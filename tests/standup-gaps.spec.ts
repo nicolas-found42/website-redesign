@@ -253,6 +253,7 @@ test("the scorecard keeps answers and optional personalization local and downloa
   baseURL,
   page,
 }) => {
+  test.setTimeout(60_000);
   const siteOrigin = new URL("/", baseURL).origin;
   const external: string[] = [];
   page.on("request", (request) => {

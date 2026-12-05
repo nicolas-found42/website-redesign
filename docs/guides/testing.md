@@ -45,7 +45,7 @@ previews with Chromium; it needs the browsers installed.
 npm run test:full
 ```
 
-This runs the complete configured suite with the unit, Chromium, Firefox, and WebKit projects and two workers. It keeps failure screenshots and disables local video and trace recording to reduce overhead. CI retains failure traces; set `PW_TRACE=on` locally when a trace is needed. For release/PR validation, run the other repository gates as appropriate:
+This runs the unit, Chromium, Firefox, and WebKit projects headlessly with two workers. The native review-tab capture runs only on the hosted Linux virtual display. Local review tests cover the same capture logic with controlled media frames. The visitor scene tests open Current without review mode and wait for the live canvas before exercising it. The suite keeps failure screenshots and disables local video and traces by default. Set `PW_TRACE=on` when a local trace is needed. For release/PR validation, run the other repository gates as appropriate:
 
 ```sh
 npm run lint

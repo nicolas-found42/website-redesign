@@ -40,7 +40,7 @@ export async function prepareScorecardProof(
   const scene = new Scene();
   const keys = new Group();
   const fieldMeters: HTMLSpanElement[] = [];
-  const shapes: RoundedBoxGeometry[] = [];
+  const shapes = new Map<string, RoundedBoxGeometry>();
   const side = new DirectionalLight(0xffe6be, 2.6);
   side.position.set(210, 300, 219);
   scene.add(keys, new AmbientLight(0xfff2db, 2.3), side);
@@ -57,6 +57,8 @@ export async function prepareScorecardProof(
   let lettering: ReturnType<typeof type.make> | undefined;
   let shot = 0;
   let reportSurface: ReturnType<typeof prepareReportCast> | undefined;
+  let lastFrame: { width: number; height: number; ratio: number } | undefined;
+  let shapeWidth = 0;
   let closed = false;
 
   function clear() {
@@ -65,9 +67,29 @@ export async function prepareScorecardProof(
     lettering?.group.removeFromParent();
     lettering?.dispose();
     lettering = undefined;
-    for (const shape of shapes) shape.dispose();
-    shapes.length = 0;
     keys.clear();
+  }
+
+  function releaseShapes() {
+    for (const shape of shapes.values()) shape.dispose();
+    shapes.clear();
+  }
+
+  function keyShape(width: number, height: number, cap: boolean) {
+    const key = `${width} ${height} ${cap}`;
+    const cached = shapes.get(key);
+    if (cached) return cached;
+    const shape = cap
+      ? new RoundedBoxGeometry(
+          Math.max(1, width - 7),
+          Math.max(1, height - 7),
+          4,
+          3,
+          3,
+        )
+      : new RoundedBoxGeometry(width, height, 8, 3, 7);
+    shapes.set(key, shape);
+    return shape;
   }
 
   function draw() {
@@ -76,6 +98,7 @@ export async function prepareScorecardProof(
     clear();
     const report = host.querySelector<HTMLElement>(".scorecard-result");
     if (report) {
+      lastFrame = undefined;
       delete host.dataset.scorecardProof;
       reportSurface ??= prepareReportCast(report, renderer, type);
       return;
@@ -105,6 +128,10 @@ export async function prepareScorecardProof(
     const bounds = host.getBoundingClientRect();
     const { width, height } = bounds;
     if (!width || !height) return;
+    if (shapeWidth !== width) {
+      releaseShapes();
+      shapeWidth = width;
+    }
     for (const control of controls) {
       const box = control.getBoundingClientRect();
       const x = box.left - bounds.left + box.width / 2;
@@ -112,15 +139,8 @@ export async function prepareScorecardProof(
       const focused = control === document.activeElement;
       const pressed =
         focused || control.getAttribute("aria-pressed") === "true";
-      const frame = new RoundedBoxGeometry(box.width, box.height, 8, 3, 7);
-      const panel = new RoundedBoxGeometry(
-        Math.max(1, box.width - 7),
-        Math.max(1, box.height - 7),
-        4,
-        3,
-        3,
-      );
-      shapes.push(frame, panel);
+      const frame = keyShape(box.width, box.height, false);
+      const panel = keyShape(box.width, box.height, true);
       const base = new Mesh(frame, body);
       base.position.set(x, y, -6);
       const cap = new Mesh(panel, pressed ? selected : face);
@@ -160,13 +180,19 @@ export async function prepareScorecardProof(
     lettering = type.make(copy, bounds);
     scene.add(lettering.group);
     if (!canvas.isConnected) host.prepend(canvas);
-    renderer.setPixelRatio(
-      Math.min(1.4, devicePixelRatio, Math.sqrt(900_000 / (width * height))),
+    const ratio = Math.min(
+      1.4,
+      devicePixelRatio,
+      Math.sqrt(900_000 / (width * height)),
     );
-    renderer.setSize(width, height, false);
-    camera.right = width;
-    camera.bottom = -height;
-    camera.updateProjectionMatrix();
+    if (lastFrame?.ratio !== ratio) renderer.setPixelRatio(ratio);
+    if (lastFrame?.width !== width || lastFrame.height !== height) {
+      renderer.setSize(width, height, false);
+      camera.right = width;
+      camera.bottom = -height;
+      camera.updateProjectionMatrix();
+    }
+    lastFrame = { width, height, ratio };
     renderer.render(scene, camera);
     host.dataset.scorecardProof = "";
   }
@@ -205,6 +231,7 @@ export async function prepareScorecardProof(
     reportSurface?.();
     canvas.remove();
     clear();
+    releaseShapes();
     body.dispose();
     face.dispose();
     selected.dispose();

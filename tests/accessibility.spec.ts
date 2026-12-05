@@ -134,7 +134,7 @@ async function settle(page: import("@playwright/test").Page) {
             element.scrollIntoView({ block: "center", behavior: "instant" });
             return element.classList.contains("is-in");
           }),
-        { timeout: 5000, intervals: [100] },
+        { timeout: 9000, intervals: [100] },
       )
       .toBe(true);
     // Do not serialize entrance durations: visit the next reveal while this

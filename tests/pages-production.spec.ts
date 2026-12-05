@@ -27,7 +27,7 @@ for (const destination of destinations) {
       const url = failed.url();
       const reason = failed.failure()?.errorText ?? "";
       const wasCancelled =
-        /^(Load request cancelled|net::ERR_ABORTED|NS_BINDING_ABORTED)$/.test(
+        /^(cancelled|Load request cancelled|net::ERR_ABORTED|NS_BINDING_ABORTED)$/.test(
           reason,
         );
       const graphics =

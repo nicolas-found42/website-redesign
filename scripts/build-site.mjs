@@ -41,7 +41,7 @@ async function capturePreviews(versions) {
   }
   let browser;
   try {
-    browser = await chromium.launch();
+    browser = await chromium.launch({ headless: true });
   } catch (error) {
     return fail(`Chromium could not start: ${error.message}`, captured);
   }
@@ -72,7 +72,18 @@ async function capturePreviews(versions) {
           await page.evaluate(() =>
             document.getElementById("found42-hub-strip")?.remove(),
           );
-          await page.waitForTimeout(600);
+          const stage = page.locator("[data-press-stage]");
+          if (await stage.count()) {
+            await page
+              .locator("[data-press-live] [data-press-stage] canvas")
+              .waitFor({ timeout: 24_000 });
+            await page.evaluate(
+              () =>
+                new Promise((done) =>
+                  requestAnimationFrame(() => requestAnimationFrame(done)),
+                ),
+            );
+          } else await page.waitForTimeout(600);
           await page.screenshot({
             path: resolve(dist, "previews", `${slug}${suffix}.png`),
             animations: "disabled",
