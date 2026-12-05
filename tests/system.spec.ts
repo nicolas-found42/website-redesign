@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { failWorkshopModel } from "./workshop-recovery";
 
 for (const timing of [
   "before the jump frame",
@@ -8,6 +9,7 @@ for (const timing of [
   test(`a reduced-motion service jump lands after later layout handlers (${timing})`, async ({
     page,
   }) => {
+    await failWorkshopModel(page.context());
     await page.goto("/#services");
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate((holdFrame) => {

@@ -69,6 +69,7 @@ test("F01: a wheel over the open mobile menu scrolls the menu, not the page", as
 test("F02, F06: the inquiry backdrop and focus dismissal still work", async ({
   page,
 }) => {
+  await failOpeningModels(page.context());
   await page.goto("/resources/");
   const trigger = page.getByRole("link", { name: /Talk to our team/ });
   await trigger.click();

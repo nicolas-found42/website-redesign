@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { failOpeningModels } from "./workshop-recovery";
 
 /**
  * #151: the audience skews 45+, so body copy and the small print that carries
@@ -121,6 +122,7 @@ test("the homepage previews the scorecard and public toolkit in the free resourc
 test("published workshop quotes remain attributed and inquiries use the live route", async ({
   page,
 }) => {
+  await failOpeningModels(page.context());
   await page.goto("/");
   await expect(page.locator(".hero-proof")).toContainText("Paul Keely");
   await expect(page.locator("#testimonials")).toContainText(
