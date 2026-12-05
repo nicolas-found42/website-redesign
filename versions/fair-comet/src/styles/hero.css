@@ -1,0 +1,207 @@
+/**
+ * The opening spread.
+ *
+ * The offer and the participant's words share one column. The tabletop
+ * exhibit has a separate column so the art never crosses the text.
+ */
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: min(89svh, 880px);
+  padding-top: clamp(24px, 2.6vh, 44px);
+  isolation: isolate;
+  overflow: clip;
+}
+.hero-inner {
+  display: grid;
+  flex: 1;
+  grid-template-areas: "copy exhibit" "proof exhibit";
+  grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr);
+  gap: 0 clamp(36px, 4.4vw, 84px);
+  align-content: center;
+  align-items: start;
+  padding-block: clamp(16px, 2.4vh, 40px);
+}
+.hero-copy {
+  grid-area: copy;
+  min-width: 0;
+}
+
+/**
+ * The opening line break is structural rather than left to the measure. Both
+ * automatic modes were wrong here — "pretty" leaves a one-word second line, and
+ * "balance" gave a different grouping while the headline was split for its
+ * entrance than after it, so the whole block moved when the split reverted.
+ */
+/* A longer, plainer headline: three deliberate lines at a size that keeps the
+   lead and the action inside the opening viewport. */
+.hero h1 {
+  max-width: 16ch;
+  margin-bottom: clamp(20px, 2.2vw, 34px);
+  font-size: clamp(2.3rem, 1.1rem + 2.9vw, 3.8rem);
+  text-wrap: wrap;
+}
+.hero-lead {
+  max-width: 52ch;
+  margin-bottom: clamp(24px, 2.6vw, 38px);
+}
+/* What Claude is sits under the lead as its footnote, before the action. */
+.hero-lead:has(+ .hero-gloss) {
+  margin-bottom: 12px;
+}
+.hero-gloss {
+  margin-bottom: clamp(24px, 2.6vw, 38px);
+  color: var(--muted);
+}
+.hero-lead strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+/* ── The participant’s words below the opening actions ── */
+.hero-proof {
+  grid-area: proof;
+  max-width: 46ch;
+  padding-top: 18px;
+  margin-top: clamp(24px, 4vh, 48px);
+  border-top: 1px solid var(--line);
+}
+.hero-proof .note {
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+.hero-proof blockquote p {
+  margin: 0 0 8px;
+  font-size: var(--size-body);
+  color: var(--ink);
+}
+.hero-proof figcaption {
+  font-size: var(--size-small);
+  color: var(--muted);
+}
+
+/* ── The rail ── */
+.hero-rail {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: clamp(16px, 2vh, 26px);
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+.hero-rail i {
+  padding-inline: 6px;
+  font-style: normal;
+  color: var(--red);
+}
+.hero-caption {
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+/**
+ * The control that stops the page's own movement. It is a real switch, not a
+ * hint: pausing settles every drawing, ends smooth scrolling and drops pointer
+ * depth. When the operating system has already asked for reduced motion there
+ * is nothing left for it to stop, so it is not shown.
+ */
+.motion-toggle {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+  transition: color 200ms var(--ease-out);
+}
+.motion-toggle:hover {
+  color: var(--red);
+}
+.motion-toggle-mark {
+  position: relative;
+  width: 9px;
+  height: 9px;
+  background: var(--red);
+  border-radius: 50%;
+}
+/* A halo, not a pulse: one more thing moving forever is what this control is
+   here to stop. The state reads from the mark's shape and colour instead. */
+.motion-toggle-mark::after {
+  position: absolute;
+  content: "";
+  background: var(--red);
+  border-radius: 50%;
+  opacity: 0.22;
+  inset: -5px;
+}
+.motion-toggle[aria-pressed="true"] .motion-toggle-mark {
+  background: var(--muted);
+  border-radius: 1px;
+}
+.motion-toggle[aria-pressed="true"] .motion-toggle-mark::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-toggle {
+    display: none;
+  }
+}
+
+.hero-cue {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+}
+.hero-cue .icon {
+  transition: transform 420ms var(--ease-out);
+}
+.hero-cue:hover {
+  color: var(--red);
+}
+.hero-cue:hover .icon {
+  transform: translateY(4px);
+}
+
+/* ── Narrow: one column ── */
+@media (max-width: 860px) {
+  .hero {
+    min-height: 0;
+    padding-bottom: 0;
+    overflow: visible;
+  }
+  .hero-inner {
+    grid-template-areas:
+      "copy"
+      "exhibit"
+      "proof";
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+    padding-block: clamp(24px, 5vh, 56px) 0;
+  }
+  .hero h1 {
+    max-width: 18ch;
+  }
+  .hero-rail {
+    flex-wrap: wrap;
+    gap: 10px 18px;
+  }
+  .hero-caption {
+    order: 3;
+    width: 100%;
+  }
+}
+@media (max-width: 560px) {
+  .hero-actions .action {
+    flex: 1 1 100%;
+  }
+}
+
+.hero-inner > .exhibit {
+  grid-area: exhibit;
+}

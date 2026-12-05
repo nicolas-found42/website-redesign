@@ -1,0 +1,475 @@
+/**
+ * The one world. A single canvas sits behind the page; every room's words and
+ * controls are real document content that docks over the room the camera has
+ * arrived at, and fades while the camera is travelling.
+ */
+html:has(#app[data-atlas]),
+body:has(#app[data-atlas]) {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: clip;
+  overscroll-behavior: none;
+  background: #25353e;
+}
+
+body:has(#app[data-atlas]) > #found42-hub-strip {
+  display: none;
+}
+
+.atlas-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#app[data-atlas] {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow-x: clip;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  background: none;
+  color: #f3e4c9;
+}
+
+#app[data-atlas]::-webkit-scrollbar {
+  display: none;
+}
+
+#app[data-atlas] > .skip-link:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#app[data-atlas] #main {
+  position: relative;
+  min-height: 100dvh;
+}
+
+/* ── Rooms ── */
+#app[data-atlas] [data-scene-room][hidden] {
+  display: none;
+}
+
+#app[data-atlas] [data-scene-room] {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  background: none;
+  border: 0;
+  animation: atlas-dock 460ms var(--ease-out) both;
+}
+
+#app[data-atlas] [data-scene-room][data-atlas="leaving"] {
+  animation: atlas-undock 180ms ease-in both;
+  pointer-events: none;
+}
+
+#app[data-atlas][data-atlas-moving] [data-scene-room] {
+  pointer-events: none;
+}
+
+@keyframes atlas-dock {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+
+@keyframes atlas-undock {
+  to {
+    opacity: 0;
+    translate: 0 -10px;
+  }
+}
+
+.atlas-status,
+#app[data-atlas] .scene-transcript,
+#app[data-atlas]
+  [data-press]
+  :is(
+    .hero-eyebrow,
+    .hero-lead,
+    .hero-gloss,
+    .hero-proof,
+    h1,
+    .hero-inner > h1
+  ),
+#app[data-atlas] [data-press] > .press-stage,
+#app[data-atlas] #preview-note,
+#app[data-atlas] #services .scene-transcript {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#app[data-atlas] [data-press] {
+  position: relative;
+  height: 100dvh;
+  overflow: visible;
+  padding: 0;
+}
+
+#app[data-atlas]
+  [data-press]
+  :is(.hero-inner, .hero-copy, .hero-actions, .press-chapters) {
+  display: contents;
+}
+
+/* ── Controls placed over the parts they belong to ── */
+#app[data-atlas]
+  :is([data-press-key], [data-floor-select], [data-floor-contact]):not(
+    [data-key-live]
+  ),
+#app[data-atlas] .world-directory > :not([data-key-live]) {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#app[data-atlas] [data-key-live][data-press-key],
+#app[data-atlas] [data-key-live][data-floor-select],
+#app[data-atlas] [data-key-live][data-floor-contact] {
+  position: fixed;
+  z-index: 4;
+  top: var(--press-key-top);
+  left: var(--press-key-left);
+  display: block;
+  width: var(--press-key-width);
+  height: var(--press-key-height);
+  overflow: hidden;
+  text-indent: 150%;
+  white-space: nowrap;
+  color: transparent;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+#app[data-atlas] [data-key-live][data-press-key] svg {
+  display: none;
+}
+
+#app[data-atlas] [data-key-live][data-press-key]:hover,
+#app[data-atlas] [data-key-live][data-floor-select]:hover,
+#app[data-atlas] [data-key-live][data-floor-contact]:hover {
+  background: rgb(255 244 220 / 12%);
+}
+
+#app[data-atlas]
+  :is(
+    [data-press-key],
+    [data-floor-select],
+    [data-floor-contact],
+    .world-directory > *
+  ):focus-visible {
+  outline: 3px solid #b3e8ff;
+  outline-offset: 2px;
+}
+
+#app[data-atlas] .world-directory {
+  display: contents;
+}
+
+#app[data-atlas] .world-directory > [data-key-live] {
+  position: fixed;
+  z-index: 6;
+  top: var(--world-key-top);
+  left: var(--world-key-left);
+  display: block;
+  width: var(--world-key-width);
+  height: var(--world-key-height);
+  overflow: hidden;
+  text-indent: 150%;
+  white-space: nowrap;
+  color: transparent;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+#app[data-atlas] .world-directory > [data-key-live]:hover {
+  background: rgb(255 244 220 / 12%);
+}
+
+#app[data-atlas][data-world-moving] .world-directory > *,
+#app[data-atlas][data-world-open] [data-press-key],
+#app[data-atlas][data-atlas-moving] [data-press-key],
+#app[data-atlas][data-atlas-moving] .world-directory > * {
+  pointer-events: none;
+}
+
+/* ── Reading rooms: paper docked over the machine the camera is facing ── */
+#app[data-atlas] [data-scene-room]:not([data-press]) {
+  --ink: #241b1b;
+  --muted: #5b4d46;
+  --paper: #f3e5ca;
+  --paper-warm: #efdfc1;
+  --paper-sunk: #e4d2b0;
+  --line: #cdb48b;
+  --line-strong: #a98f66;
+  --red: #9a2f27;
+  --red-deep: #7c211b;
+  --focus: #0d4a8a;
+  position: relative;
+  min-height: 100dvh;
+  padding: clamp(150px, 42dvh, 440px) clamp(14px, 4vw, 72px)
+    clamp(96px, 16dvh, 160px);
+  color: var(--ink);
+}
+
+#app[data-atlas]
+  [data-scene-room]:not([data-press])
+  :is(.band, .wrap, section, article, div):where([data-ground], .on-ink) {
+  --ink: #241b1b;
+  --muted: #5b4d46;
+  --paper: #f3e5ca;
+  --paper-warm: #efdfc1;
+  --paper-sunk: #e4d2b0;
+  --line: #cdb48b;
+  --line-strong: #a98f66;
+  --red: #9a2f27;
+  --red-deep: #7c211b;
+  --focus: #0d4a8a;
+  color: var(--ink);
+  background: none;
+}
+
+#app[data-atlas] [data-scene-room]:not([data-press]) :is(.wrap, .band) {
+  max-width: none;
+  padding-inline: 0;
+  margin-inline: 0;
+  background: none;
+}
+
+#app[data-atlas] [data-scene-room]:not([data-press]) > * {
+  max-width: 1120px;
+  margin-inline: auto;
+}
+
+#app[data-atlas] [data-scene-room]:not([data-press]) [data-reading-leaf],
+#app[data-atlas]
+  [data-scene-room]:not([data-press])
+  :is(.engagement-grid, .industry-grid, .principles, .track-list, .starter-grid)
+  > article,
+#app[data-atlas] #audiences > article,
+#app[data-atlas] #founder-resources .resource-card {
+  position: relative;
+  margin-block: 0 clamp(16px, 2.4vw, 30px);
+  padding: clamp(22px, 3.4vw, 44px);
+  color: #241b1b;
+  background: linear-gradient(#f6e9d0, #efdfc1);
+  border: 1px solid #a98f66;
+  border-bottom-width: 5px;
+  border-radius: 8px;
+  box-shadow:
+    0 2px 0 #fff4 inset,
+    0 14px 28px #0007;
+}
+
+/* Nested leaves read as one sheet, not paper on paper. */
+#app[data-atlas] [data-reading-leaf] [data-reading-leaf] {
+  padding: 0;
+  margin: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+#app[data-atlas]
+  [data-scene-room]:not([data-press])
+  :is(
+    .engagement-grid,
+    .industry-grid,
+    .principles,
+    .starter-grid,
+    .biography
+  ) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: clamp(14px, 2vw, 26px);
+}
+
+#app[data-atlas]
+  [data-scene-room]:not([data-press])
+  :is(.engagement-grid, .industry-grid, .principles, .starter-grid)
+  > article {
+  margin: 0;
+}
+
+#app[data-atlas]
+  [data-scene-room]:not([data-press])
+  :is(h1, h2, h3, h4, p, li, dt, dd, summary, .note, .lead) {
+  color: var(--ink);
+}
+
+#app[data-atlas] [data-scene-room]:not([data-press]) .note,
+#app[data-atlas] [data-scene-room]:not([data-press]) .note--plain {
+  color: var(--muted);
+}
+
+#app[data-atlas] [data-scene-room]:not([data-press]) :is(.display, h2.display) {
+  font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3.4rem);
+}
+
+#app[data-atlas] [data-scene-room]:not([data-press]) a.link {
+  color: var(--red);
+}
+
+#app[data-atlas] [data-scene-room]:not([data-press]) .action {
+  background: #9a2f27;
+  color: #fff4e0;
+}
+
+#app[data-atlas] [data-scene-room]:not([data-press]) figure.portrait img {
+  border-radius: 6px;
+  border: 1px solid #a98f66;
+}
+
+/* Rooms that are one machine and one strip of content, not a long page. */
+#app[data-atlas] #companies,
+#app[data-atlas] #testimonials {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 100dvh;
+  padding-top: 44dvh;
+}
+
+#app[data-atlas] #companies .companies-title {
+  color: #f3e4c9;
+  text-shadow: 0 2px 12px #000a;
+}
+
+#app[data-atlas] .company-strip {
+  overflow: hidden;
+  padding: 18px 0;
+  background: #f3e5cad9;
+  border-radius: 8px;
+  border: 1px solid #a98f66;
+}
+
+#app[data-atlas] #testimonials .testimonial-card,
+#app[data-atlas] #testimonials blockquote {
+  color: #241b1b;
+}
+
+#app[data-atlas] #testimonials :is(.testimonial-track, .testimonial-nav) {
+  position: relative;
+}
+
+#app[data-atlas] #testimonials .testimonial-card {
+  padding: clamp(20px, 3vw, 36px);
+  background: linear-gradient(#f6e9d0, #efdfc1);
+  border: 1px solid #a98f66;
+  border-radius: 8px;
+  box-shadow: 0 14px 28px #0007;
+}
+
+/* The service floor is all machine; its words are the controls on it. */
+#app[data-atlas] #services {
+  position: relative;
+  height: 100dvh;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+#app[data-atlas] #services [data-workshop-floor] > picture,
+#app[data-atlas] #services [data-workshop-floor] > img {
+  display: none;
+}
+
+#app[data-atlas] #services .scene-transcript article[hidden] {
+  display: none;
+}
+
+/* ── The steps between rooms ── */
+.atlas-steps {
+  position: fixed;
+  z-index: 8;
+  inset: auto 0 max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: max(14px, env(safe-area-inset-left))
+    max(14px, env(safe-area-inset-right));
+  pointer-events: none;
+}
+
+.atlas-steps button {
+  max-width: min(46vw, 22rem);
+  min-height: 44px;
+  padding: 8px 16px;
+  color: #fff3dd;
+  font: 650 0.9rem/1.2 var(--font-text, sans-serif);
+  text-align: center;
+  background: #8e2f28;
+  border: 1px solid #c9584a;
+  border-bottom-width: 4px;
+  border-radius: 7px;
+  box-shadow: 0 6px 16px #0008;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.atlas-steps button[data-step="-1"] {
+  margin-inline-end: auto;
+  background: #3d3a35;
+  border-color: #6b645a;
+}
+
+.atlas-steps button[data-step="1"] {
+  margin-inline-start: auto;
+}
+
+.atlas-steps button[hidden] {
+  display: none;
+}
+
+.atlas-steps button:hover {
+  filter: brightness(1.12);
+}
+
+.atlas-steps button:focus-visible {
+  outline: 3px solid #b3e8ff;
+  outline-offset: 2px;
+}
+
+#app[data-atlas][data-atlas-moving] .atlas-steps button {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+@media (max-width: 700px) {
+  .atlas-steps button {
+    max-width: 44vw;
+    font-size: 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app[data-atlas] [data-scene-room],
+  #app[data-atlas] [data-scene-room][data-atlas="leaving"] {
+    animation: none;
+  }
+}

@@ -38,7 +38,7 @@ _Avoid_: Content (when the shared authority is meant)
 A neutral dark bar the build adds at the top of every page of every version. It names the version being viewed, shows its status, and links back to the hub. A version never includes it itself and cannot omit it.
 
 **Preview**:
-A screenshot of a version's home page, generated at build time at desktop and phone widths, shown on the hub card.
+A screenshot of a version's home page, generated at build time at desktop and phone widths, shown on the hub card. A version whose home page draws a live 3D canvas marks it `canvas[data-scene-ready]` once its first frame is painted, so the capture waits for the scene rather than a loading poster.
 
 **Review link**:
 A version's address with `?review`, which turns on review mode for that version. Feedback and drafts are scoped to the version they were made on.
