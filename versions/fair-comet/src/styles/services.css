@@ -1,0 +1,436 @@
+/**
+ * How we help — the sticky sequence.
+ *
+ * The drawing holds still while three articles scroll past it. Nothing is
+ * revealed by the interaction: all three services are on the page in full at
+ * every width, and the sticky pane is an accompaniment to reading them.
+ *
+ * The section sits on the page's own paper ground (ADR 0005), so every colour
+ * here comes from the paper tokens rather than the ink-band tints.
+ */
+.services-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: clamp(32px, 5vw, 96px);
+  align-items: end;
+  padding-bottom: clamp(48px, 6vw, 96px);
+  border-bottom: 1px solid var(--line);
+}
+.services-head h2 {
+  max-width: 13ch;
+}
+/**
+ * One everyday task, in plain words, before the three ways are named. Its type
+ * is sized explicitly like every other reading block: WebKit settles inherited
+ * sizes a frame or two after the root text size changes, and the box growing
+ * late would shift a narrow rail jump's landing below it.
+ */
+.services-example {
+  padding: 20px 22px;
+  font-size: var(--size-body);
+  margin-top: 28px;
+  background: var(--paper-warm);
+  border-left: 2px solid var(--red);
+}
+.services-example ol {
+  padding-left: 1.3em;
+  margin: 10px 0 12px;
+}
+.services-example li + li {
+  margin-top: 6px;
+}
+.services-example .note--plain {
+  margin: 0;
+  color: var(--muted);
+}
+
+/**
+ * The aside must stretch to the full height of the article column: a sticky
+ * child can only travel inside its own container, so an aside sized to its
+ * contents would not stick at all.
+ */
+.services-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  gap: clamp(40px, 6vw, 112px);
+  align-items: stretch;
+}
+.services-aside {
+  height: 100%;
+}
+.services-sticky {
+  position: sticky;
+  top: clamp(88px, 12vh, 132px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(20px, 2.4vw, 32px);
+  justify-content: center;
+  min-height: min(74svh, 720px);
+}
+.services-art {
+  width: 100%;
+}
+.services-caption {
+  min-height: 3em;
+  color: var(--muted);
+}
+
+/* ── The choice rail ── */
+.services-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.choice {
+  position: relative;
+  display: inline-flex;
+  gap: 10px;
+  align-items: baseline;
+  min-height: 44px;
+  padding: 14px 18px;
+  overflow: hidden;
+  font-family: var(--font-text);
+  font-size: var(--size-note);
+  font-weight: 650;
+  color: var(--muted);
+  letter-spacing: 0;
+  border: 1px solid var(--line);
+  transition:
+    color 260ms var(--ease-out),
+    border-color 260ms var(--ease-out);
+}
+.choice::before {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  background: var(--paper-warm);
+  transition: transform 420ms var(--ease-out);
+  transform: scaleX(0);
+  transform-origin: left;
+  inset: 0;
+}
+.choice:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.choice:hover::before {
+  transform: scaleX(1);
+}
+.choice[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--red);
+}
+
+/* ── The articles ── */
+.services-list {
+  display: flex;
+  flex-direction: column;
+}
+/**
+ * The article being read is marked, not spotlit: a rule on its leading edge
+ * fills red. Fading the other two would drop live body copy under the contrast
+ * minimum for anyone reading ahead of the drawing.
+ */
+.service {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  justify-content: center;
+  min-height: 84vh;
+  padding-block: clamp(32px, 6vh, 72px);
+  padding-left: clamp(20px, 2.4vw, 36px);
+  border-left: 1px solid var(--line);
+}
+.service::before {
+  position: absolute;
+  top: 0;
+  left: -1px;
+  width: 2px;
+  height: 100%;
+  content: "";
+  background: var(--red);
+  transition: transform 620ms var(--ease-out);
+  transform: scaleY(0);
+  transform-origin: top;
+}
+.service.is-current::before {
+  transform: scaleY(1);
+}
+.service-figure {
+  display: none;
+}
+.service-label {
+  color: var(--red);
+  font-family: var(--font-text);
+  font-size: var(--size-note);
+  font-weight: 650;
+}
+.service h3 {
+  max-width: 18ch;
+  font-size: clamp(1.7rem, 1.1rem + 2.2vw, 3.1rem);
+  line-height: 1.04;
+}
+.service .body {
+  max-width: 48ch;
+  color: var(--muted);
+}
+.service-detail {
+  position: relative;
+  max-width: 44ch;
+  padding-left: 20px;
+  color: var(--ink);
+}
+.service-detail::before {
+  position: absolute;
+  top: 0.55em;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  content: "";
+  background: var(--red);
+  border-radius: 50%;
+}
+
+.services-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 48px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: clamp(40px, 5vw, 80px);
+  margin-top: clamp(32px, 4vw, 64px);
+  border-top: 1px solid var(--line);
+}
+
+.services-industries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  align-items: center;
+}
+.services-industries .note {
+  color: var(--muted);
+}
+.services-industries ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+/* ── Narrow: no sticky pane; every article carries its own drawing ── */
+@media (max-width: 960px) {
+  .services-head {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    align-items: start;
+    padding-bottom: clamp(32px, 7vw, 64px);
+  }
+  .services-stage {
+    display: block;
+  }
+  .services-aside {
+    position: static;
+  }
+  .services-sticky {
+    position: static;
+    gap: 18px;
+    min-height: 0;
+    padding-top: clamp(28px, 5vh, 48px);
+  }
+  .services-art,
+  .services-caption {
+    display: none;
+  }
+  .services-rail {
+    margin-bottom: clamp(16px, 4vw, 32px);
+  }
+  /* The rail is a control strip, not reading copy: it keeps its tuned compact
+     size at every narrow width, so raising the reading tokens does not wrap it
+     into extra rows that push a jumped-to article off a short screen. */
+  .services-rail .choice {
+    padding-inline: 4px;
+    /* Deliberate exemption from the 16px reading tokens: this compact control
+       strip is interactive chrome, not reading copy, and the raised sizes
+       would wrap it into extra rows. */
+    font-size: clamp(0.75rem, 3.6vw, 0.875rem);
+    letter-spacing: 0;
+  }
+  .choice {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  /* Stacked, an article is taller than the screen: its start clears the rail,
+     measured because the rail wraps at a large text size. */
+  .service {
+    scroll-margin-top: calc(
+      var(--header-height, 72px) + var(--services-rail, 72px) + 12px
+    );
+  }
+}
+
+/**
+ * Narrow, with room to spare: the rail rides under the header while the
+ * articles pass, so it keeps reporting which service is being read and keeps
+ * offering the jump. It gives up some tracking to stay on one line down to
+ * 320px; at a large text size it wraps rather than clip a name, and a short
+ * landscape screen keeps it in the flow instead.
+ */
+@media (max-width: 960px) and (min-height: 560px) {
+  .services-aside {
+    position: sticky;
+    top: var(--header-height, 72px);
+    z-index: 2;
+    background: var(--paper);
+  }
+  .services-sticky {
+    padding-block: 12px;
+  }
+  .services-rail {
+    gap: 6px;
+    margin-bottom: 0;
+  }
+  .services-rail .choice {
+    padding-inline: 4px;
+    /* Same deliberate exemption as above: control strip, not reading copy. */
+    font-size: clamp(0.75rem, 3.6vw, 0.875rem);
+    letter-spacing: 0;
+  }
+}
+
+@media (max-width: 960px) {
+  /* Stacked, the leading edge is the top of the article rather than its side. */
+  .service {
+    gap: 14px;
+    min-height: 0;
+    padding-left: 0;
+    padding-block: clamp(32px, 7vw, 64px);
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  /* The service is named before its drawing is shown. */
+  .service-label {
+    order: 1;
+  }
+  .service h3 {
+    order: 2;
+  }
+  .service-figure {
+    order: 3;
+  }
+  .service .body {
+    order: 4;
+  }
+  .service-detail {
+    order: 5;
+  }
+  .service .scope-list {
+    order: 6;
+  }
+  .service > .link {
+    order: 7;
+  }
+  .service::before {
+    top: -1px;
+    left: 0;
+    width: 64px;
+    height: 2px;
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .service.is-current::before {
+    transform: scaleX(1);
+  }
+  .services-list .service:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .service-figure {
+    display: block;
+    width: min(100%, 340px);
+    margin-block: 6px;
+  }
+  .services-foot {
+    justify-content: flex-start;
+  }
+}
+
+[data-workshop-floor] {
+  position: relative;
+  height: 0;
+  overflow: hidden;
+}
+[data-workshop-floor] > canvas {
+  position: absolute;
+  display: block;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+[data-workshop-floor] > :is(button, a) {
+  position: absolute;
+  top: var(--floor-y);
+  left: var(--floor-x);
+  width: var(--floor-width);
+  height: var(--floor-height);
+  color: transparent;
+  background: transparent;
+  border: none;
+}
+[data-workshop-floor]:not([data-floor-room]) > :is(button, a),
+[data-workshop-floor] > [data-floor-contact] {
+  display: none;
+}
+[data-floor-room="0"] > [data-floor-for="0"],
+[data-floor-room="1"] > [data-floor-for="1"],
+[data-floor-room="2"] > [data-floor-for="2"] {
+  display: block;
+}
+[data-workshop-floor][data-floor-sizing] {
+  position: absolute;
+  width: 100%;
+  height: 100svh;
+  visibility: hidden;
+}
+[data-floor-live] [data-workshop-floor] {
+  position: relative;
+  visibility: visible;
+  background: #202b2e;
+}
+[data-floor-live] .services-head,
+[data-floor-live] .services-stage {
+  display: none;
+}
+[data-floor-live].services {
+  padding-top: 0;
+}
+
+[data-floor-moving] > [data-floor-contact] {
+  pointer-events: none;
+}
+
+[data-workshop-floor] > :is(button, a) {
+  font-size: 0;
+  text-shadow: none;
+  -webkit-text-fill-color: transparent;
+}
+[data-workshop-floor] > picture,
+[data-workshop-floor] > picture > img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+}
+[data-workshop-floor] > canvas {
+  z-index: 1;
+}
+[data-workshop-floor] > :is(button, a) {
+  z-index: 2;
+}
+[data-floor-room]:not([data-floor-room="0"]) > picture {
+  display: none;
+}

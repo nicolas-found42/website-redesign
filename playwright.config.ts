@@ -50,12 +50,15 @@ export default defineConfig({
       name: "unit",
       testMatch: /(?:render|submission-service|versions)\.spec\.ts/,
     },
+    // The one-scene flights run on Chromium only: software-rendered 3D across
+    // three engines starves the other specs, and the version contract still
+    // opens that scene on every engine.
     ...["chromium", "firefox", "webkit"].map((name) => ({
       name,
       testIgnore:
         name === "chromium"
           ? /(?:render|submission-service|versions)\.spec\.ts/
-          : /(?:render|submission-service|versions|review-capture)\.spec\.ts/,
+          : /(?:render|submission-service|versions|review-capture|one-scene)\.spec\.ts/,
       use: { browserName: name },
     })),
   ],

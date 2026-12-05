@@ -1,0 +1,184 @@
+/**
+ * The closing invitation.
+ *
+ * The one full-red band on the page, and the only place red is a ground rather
+ * than a signal — because here the whole page *is* the signal.
+ */
+.contact {
+  position: relative;
+  color: #fff;
+  background: var(--red);
+}
+.contact-accent {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  z-index: 0;
+  width: 100%;
+  max-width: 100%;
+  height: clamp(160px, 40%, 380px);
+  overflow: clip;
+  pointer-events: none;
+  translate: 0 -50%;
+}
+/* A strip cut from the drawings' paper, laid across the band. */
+.contact .accent-strip {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 26px;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.1;
+}
+.contact-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: clamp(36px, 5vw, 96px);
+  align-items: start;
+}
+.contact .section-label {
+  color: rgb(255 255 255 / 82%);
+}
+.contact h2 {
+  max-width: 17ch;
+}
+.contact h2 .signal {
+  color: #fff;
+}
+
+.contact-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  align-items: flex-start;
+  padding-top: clamp(8px, 2vw, 32px);
+}
+.contact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.contact-list li {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  padding-block: 14px;
+  font-size: var(--size-lead);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  border-bottom: 1px solid rgb(255 255 255 / 26%);
+}
+.step-index {
+  width: 1.4em;
+  color: rgb(255 255 255 / 72%);
+}
+.contact-body {
+  max-width: 34ch;
+  font-size: var(--size-lead);
+  color: rgb(255 255 255 / 88%);
+}
+/* On red, the action inverts: paper ground, red type. */
+.contact-action {
+  color: var(--red);
+  background: #fff;
+}
+.contact-action::before {
+  background: var(--ink-deep);
+}
+.contact-action:hover,
+.contact-action:focus-visible {
+  color: #fff;
+}
+.contact-action:focus-visible {
+  outline-color: #fff;
+}
+.inquiry-note {
+  max-width: 50ch;
+  color: rgb(255 255 255 / 82%);
+}
+/* What follows an inquiry: three short steps, on the band and in the dialog. */
+.inquiry-next {
+  min-width: 0;
+  width: 100%;
+}
+.inquiry-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  max-width: 52ch;
+  margin: 10px 0 0;
+  padding-left: 1.4em;
+}
+.inquiry-steps li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.contact .inquiry-next {
+  color: rgb(255 255 255 / 88%);
+}
+.site-dialog .inquiry-next {
+  margin-top: 8px;
+}
+
+/* Keep the handoff readable if the desk cannot be rendered. */
+.site-dialog[data-inquiry-surface]:not([data-inquiry-desk]) {
+  color: #302922;
+  background: #cbbfac;
+  border-color: #263943;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 0 0 4px #263943,
+    inset 0 0 0 7px #ad9070;
+}
+.site-dialog[data-inquiry-surface]:not([data-inquiry-desk])
+  :is(.action, .dialog-close) {
+  color: #512a23;
+  background: #c9aa88;
+  border-color: #947552;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #947552;
+}
+#app .site-dialog[data-inquiry-surface] .action {
+  transition: none;
+}
+#app[data-immersive] .site-dialog[data-inquiry-surface] .action {
+  /* The native hit area and focus outline share the cast key's position. */
+  translate: none;
+}
+.site-dialog[data-inquiry-surface] .action::before {
+  content: none;
+}
+.direct-contact {
+  margin-top: 20px;
+}
+.direct-contact ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  padding: 0;
+  margin: 6px 0 0;
+  list-style: none;
+}
+.direct-contact .link {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 860px) {
+  .contact-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .contact h2 {
+    max-width: 15ch;
+  }
+  .contact-action {
+    width: 100%;
+  }
+}

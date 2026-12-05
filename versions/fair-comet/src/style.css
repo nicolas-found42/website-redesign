@@ -1,0 +1,27 @@
+/**
+ * Working Drawings — the Found42 homepage stylesheet.
+ *
+ * Read in this order: the tokens every band shares, the base surface and
+ * primitives built from them, then one file per band, then the motion layer
+ * that is deliberately last so a reduced-motion preference wins.
+ */
+@import "./styles/fonts.css";
+@import "./styles/tokens.css";
+@import "./styles/base.css";
+@import "./styles/chrome.css";
+/* Audience-specific scene anchors refine the shared label clamp. */
+@import "./styles/system.css";
+@import "./styles/hero.css";
+@import "./styles/resources.css";
+/* Loaded after the shared clamp so this scene's wider labels stay inside it. */
+@import "./styles/audiences.css";
+@import "./styles/services.css";
+@import "./styles/credibility.css";
+@import "./styles/inquiry.css";
+@import "./styles/pages.css";
+@import "./styles/catalog.css";
+@import "./styles/issue-56.css";
+/* The depth layer is enhancement; motion stays last so a reduced-motion
+   preference still wins over everything above it. */
+@import "./styles/atlas.css";
+@import "./styles/motion.css";
