@@ -4,7 +4,7 @@ import type { MotionPreference } from "../motion-preference";
 import { mountReadingSequence } from "./reading-sequence";
 
 /** How much of an article's own drawing must be on screen before it arrives. */
-const ARRIVAL = 0.55;
+const ARRIVAL = 0.4;
 
 /**
  * The scroll-linked services sequence.
@@ -88,14 +88,7 @@ export function mountServices(
         if (!figureDrawing || arrived.has(index)) continue;
         if (!entry.isIntersecting || motionPreference.matches) {
           rest(index);
-        } else if (
-          entry.intersectionRect.height >=
-          ARRIVAL *
-            Math.min(
-              entry.boundingClientRect.height,
-              entry.rootBounds?.height ?? innerHeight,
-            )
-        ) {
+        } else if (entry.intersectionRatio >= ARRIVAL) {
           // First seen already in view — opened at an anchor, or back from a
           // pause — it still arrives rather than simply appearing.
           if (figureDrawing.active === index) figureDrawing.settle(index - 1);
@@ -108,7 +101,7 @@ export function mountServices(
         }
       }
     },
-    { threshold: [0, 0.25, 0.4, ARRIVAL] },
+    { threshold: [0, ARRIVAL] },
   );
   figures.forEach((figure) => figure && arrival.observe(figure));
 
