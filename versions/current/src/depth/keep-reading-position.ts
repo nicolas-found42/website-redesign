@@ -1,3 +1,5 @@
+import { sceneScrollTop, scrollSceneBy } from "./scene-viewport";
+
 /** Delay a layout promotion while the native inquiry owns the viewport. */
 export function waitForInquiry(surface: HTMLElement, signal: AbortSignal) {
   const inquiry = surface
@@ -19,7 +21,7 @@ export function waitForInquiry(surface: HTMLElement, signal: AbortSignal) {
 export function keepReadingPosition(surface: HTMLElement, change: () => void) {
   const main = surface.closest("#app")?.querySelector("#main");
   const line = innerHeight / 2;
-  const section = scrollY
+  const section = sceneScrollTop()
     ? Array.from(main?.children ?? []).find((candidate) => {
         const bounds = candidate.getBoundingClientRect();
         return bounds.top < line && bounds.bottom > line;
@@ -30,6 +32,6 @@ export function keepReadingPosition(surface: HTMLElement, change: () => void) {
   if (section && before !== undefined) {
     const shift = section.getBoundingClientRect().top - before;
     if (Math.abs(shift) > 0.5)
-      window.scrollBy({ top: shift, behavior: "instant" });
+      scrollSceneBy({ top: shift, behavior: "instant" });
   }
 }

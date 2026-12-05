@@ -1,55 +1,7 @@
 import { test, expect } from "@playwright/test";
-import { failOpeningModels } from "./workshop-recovery";
+import { currentBuild, waitForRoom } from "./immersive-room";
 
-/**
- * #151: the audience skews 45+, so body copy and the small print that carries
- * attribution and access notes must stay comfortably readable on a phone. The
- * documented minimums in tokens.css are body copy 16px and small print 16px;
- * these read the settled page rather than the token text.
- */
-const smallPrint = [
-  "#testimonials .testimonial-card figcaption",
-  "#testimonials .section-label",
-  ".hero-proof figcaption",
-  "#resources .note--plain",
-  ".track-term",
-  ".track-format",
-  "#navigation a",
-];
-
-for (const route of ["/", "/services/", "/resources/"]) {
-  test(`body and small print hold their documented minimums on ${route}`, async ({
-    page,
-  }) => {
-    await page.goto(route);
-    await page.evaluate(() => document.fonts.ready);
-    for (const selector of smallPrint) {
-      const sizes = await page
-        .locator(selector)
-        .evaluateAll((elements) =>
-          elements
-            .filter((element) => (element as HTMLElement).offsetParent)
-            .map((element) => parseFloat(getComputedStyle(element).fontSize)),
-        );
-      for (const size of sizes)
-        expect(size, `${route} ${selector}`).toBeGreaterThanOrEqual(16);
-    }
-    if (route === "/") {
-      for (const selector of [".hero-lead", ".body"]) {
-        const size = await page
-          .locator(selector)
-          .first()
-          .evaluate((element) =>
-            parseFloat(getComputedStyle(element).fontSize),
-          );
-        expect(size, `homepage ${selector}`).toBeGreaterThanOrEqual(16);
-      }
-    }
-  });
-}
-
-// The fifteen owner-confirmed organizations, in the approved order.
-const COMPANY_NAMES = [
+const companyNames = [
   "Google",
   "Edgescale AI",
   "Millsapps, Ballinger & Associates (MB&A)",
@@ -67,404 +19,195 @@ const COMPANY_NAMES = [
   "Prelude Solutions",
 ];
 
-test("the homepage offers a clear resource and consultation path with near-hero proof", async ({
+test("the opening offers the real Resources and inquiry destinations, with attributed proof", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+  const hero = await waitForRoom(page, "#hero");
+  await expect(hero.getByRole("heading", { level: 1 })).toHaveText(
     "Train teams. Build useful skills. Automate the work.",
   );
-  const hero = page.locator(".hero");
   await expect(
     hero.getByRole("link", { name: /Explore free resources/ }),
   ).toHaveAttribute("href", "/resources/");
-  const team = hero.getByRole("link", { name: "Talk to us" });
-  await expect(team).toBeVisible();
-  await team.click();
+  await expect(hero).toContainText(
+    "Paul Keely · Co-founder and Managing Director, Palladium Security LLC",
+  );
+  await expect(hero).toContainText("Claude is Anthropic’s AI assistant.");
+  await expect(hero).not.toContainText("Fig. 01");
+  await expect(page.locator("main")).not.toContainText(
+    /Found42 in numbers|\b20\+|\b500\+|\b50\+|workshops delivered/,
+  );
+  const contact = hero.getByRole("link", { name: "Talk to us", exact: true });
+  await contact.click();
   const inquiry = page.getByRole("dialog");
   await expect(inquiry).toContainText("You’re sending a consultation inquiry");
+  await expect(inquiry).not.toContainText("booked");
+  await expect(inquiry.locator("form")).toHaveCount(0);
   await expect(
     inquiry.getByRole("link", { name: "Open the live inquiry form" }),
   ).toHaveAttribute("href", "https://www.found42.com/contact");
   await page.keyboard.press("Escape");
-  await expect(hero).toContainText(
-    "Paul Keely · Co-founder and Managing Director, Palladium Security LLC",
-  );
-  await expect(hero).not.toContainText("Workshops · Workflows · Automations");
-  await expect(hero).not.toContainText("Fig. 01");
+  await expect(inquiry).toBeHidden();
 });
-test("the homepage previews the scorecard and public toolkit in the free resources band", async ({
+
+test("the homepage Resources room exposes the public toolkit and links to the live scorecard", async ({
   page,
 }) => {
-  await page.goto("/");
-  const start = page.locator("#resources");
+  await page.goto("/#resources");
+  await waitForRoom(page);
+  const resources = page.locator("#resources");
   await expect(
-    start.getByRole("heading", { name: "Not ready to talk? Start here" }),
+    resources.getByRole("heading", { name: "Not ready to talk? Start here" }),
   ).toBeVisible();
-  await expect(start.locator("article.resource")).toHaveCount(2);
+  await expect(resources.locator("article.resource")).toHaveCount(2);
+  for (const title of ["AI Readiness Scorecard", "C-Level AI Toolkit"]) {
+    await expect(resources.getByRole("heading", { name: title })).toBeVisible();
+  }
   await expect(
-    start.getByRole("heading", { name: "AI Readiness Scorecard" }),
-  ).toBeVisible();
-  await expect(
-    start.getByRole("heading", { name: "C-Level AI Toolkit" }),
-  ).toBeVisible();
-  await expect(
-    start.getByRole("link", { name: /All free resources/ }),
+    resources.getByRole("link", { name: /All free resources/ }),
   ).toHaveAttribute("href", "/resources/");
-  await expect(start).not.toContainText("Strategic Advisor Mini-Course");
-  await expect(start).not.toContainText("Index / 04");
-  await start.getByRole("link", { name: /Take the scorecard/ }).click();
+  await expect(resources).toContainText(
+    "Public page · Some links need a ChatGPT account",
+  );
+  await expect(resources).not.toContainText(
+    /Strategic Advisor Mini-Course|Index \/ 04/,
+  );
+  const copySizes = await resources
+    .locator("article :is(.body, .note--plain)")
+    .evaluateAll((elements) =>
+      elements.map((element) => parseFloat(getComputedStyle(element).fontSize)),
+    );
+  expect(copySizes).toHaveLength(4);
+  for (const size of copySizes) expect(size).toBeGreaterThanOrEqual(16);
+  await resources.getByRole("link", { name: /Take the scorecard/ }).click();
   await expect(page).toHaveURL(/\/resources\/#scorecard$/);
+  await waitForRoom(page);
   await expect(
     page.getByRole("group", { name: "AI Readiness Scorecard" }),
   ).toContainText("Question 1 of 18");
 });
-test("published workshop quotes remain attributed and inquiries use the live route", async ({
+
+test("modeled proof preserves the approved copy without a visible lower duplicate", async ({
   page,
 }) => {
-  await failOpeningModels(page.context());
   await page.goto("/");
-  await expect(page.locator(".hero-proof")).toContainText("Paul Keely");
+  const hero = await waitForRoom(page, "#hero");
+  await expect(hero).toContainText(
+    "Found42 helps non-technical teams use AI in the work they already own.",
+  );
   await expect(page.locator("#testimonials")).toContainText(
     "Carmen Paredes Ramirez",
   );
-  await page
-    .getByRole("link", { name: "Talk to us", exact: true })
-    .first()
-    .click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).not.toContainText("booked");
-  await expect(dialog.locator("form")).toHaveCount(0);
+  await expect(page.locator("#testimonials")).toBeHidden();
   await expect(
-    dialog.getByRole("link", { name: "Open the live inquiry form" }),
-  ).toHaveAttribute("href", "https://www.found42.com/contact");
+    page.getByRole("heading", { name: "What founders are saying" }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("combobox", { name: "Choose a room" })
+    .selectOption("testimonials");
+  const testimonials = await waitForRoom(page, "#testimonials");
+  await expect(
+    testimonials.getByRole("heading", { name: "What founders are saying" }),
+  ).toBeVisible();
+  await expect(hero).toBeHidden();
 });
 
-test("the opening is text-led with the approved lead and no proof numbers", async ({
+test("the live Companies room announces the fifteen local marks once in the approved order", async ({
   page,
 }) => {
-  await page.goto("/");
-  await expect(page.locator(".hero-lead")).toHaveText(
-    "Found42 helps non-technical teams use AI in the work they already own. We train people how to create and use Claude Skills tailored to their roles, and automate repeatable work while judgment stays with your team.",
-  );
-  await expect(page.locator(".hero")).toContainText(
-    "Claude is Anthropic’s AI assistant.",
-  );
-  await expect(page.locator(".hero .system, .hero svg[role=img]")).toHaveCount(
-    0,
-  );
-  await expect(page.locator(".hero-proof")).toContainText("Paul Keely");
-  const main = page.locator("main");
-  await expect(main).not.toContainText("Found42 in numbers");
-  for (const claim of [/\b20\+/, /\b500\+/, /\b50\+/, /workshops delivered/])
-    await expect(main).not.toContainText(claim);
-});
-
-test("the companies strip announces 15 locally bundled marks once in the approved order", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const row = page.locator("#companies");
-  await expect(row).toContainText("Teams we have worked with");
-  const logos = row.getByRole("img");
-  // The heading names the row, so the logos read as the answer to it.
+  await page.goto("/#companies");
+  const companies = await waitForRoom(page, "#companies");
+  // The room itself is the named landmark.
   await expect(
     page.getByRole("region", { name: "Teams we have worked with" }),
   ).toHaveAttribute("id", "companies");
+  await expect(companies.getByRole("list")).toHaveCount(1);
+  await expect(companies.getByRole("listitem")).toHaveCount(15);
+  const logos = companies.getByRole("img");
+  await expect(logos).toHaveCount(companyNames.length);
   await expect(
-    row.getByRole("heading", { name: "Teams we have worked with" }),
-  ).toBeVisible();
-  await expect(logos).toHaveCount(15);
-  const names = [
-    "Google",
-    "Edgescale AI",
-    "Millsapps, Ballinger & Associates (MB&A)",
-    "Seidler Equity Partners (SEP)",
-    "PeakSpan Capital",
-    "Palladium Security",
-    "Marajá",
-    "Ruruka",
-    "Crown Point Advisory Group",
-    "IDC",
-    "ParaVet.live",
-    "mobile.club",
-    "MINDSi Sports Performance",
-    "Mindsight",
-    "Prelude Solutions",
-  ];
+    companies.locator(".company-logos:not([aria-hidden]) .company-logo-name"),
+  ).toHaveText(companyNames);
   await Promise.all(
-    names.map((name, index) =>
+    companyNames.map((name, index) =>
       expect(logos.nth(index)).toHaveAccessibleName(name),
     ),
   );
-  const mindsight = row.getByRole("img", { name: "Mindsight", exact: true });
+  const mindsight = logos.nth(companyNames.indexOf("Mindsight"));
   await expect(mindsight).toHaveAttribute("src", "/assets/logos/mindsight.jpg");
   await expect(mindsight).toHaveAttribute("width", "200");
   await expect(mindsight).toHaveAttribute("height", "200");
-  await expect(
-    row
-      .locator(".company-logos")
-      .first()
-      .getByText("Mindsight", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    row.getByRole("img", { name: "MINDSi Sports Performance", exact: true }),
-  ).toHaveCount(1);
-  const images = await logos.evaluateAll((elements) =>
-    elements.map((element) => ({
-      complete: (element as HTMLImageElement).complete,
-      naturalWidth: (element as HTMLImageElement).naturalWidth,
-      src: element.getAttribute("src"),
-    })),
-  );
-  for (const image of images) {
-    expect(image.complete).toBe(true);
-    expect(image.naturalWidth).not.toBe(0);
-    expect(image.src).toMatch(/^\/assets\/logos\//);
-  }
-});
-
-test("the companies heading reads at section-heading scale and wraps above the logos", async ({
-  page,
-}) => {
-  const sizes = [
-    { width: 1440, height: 900, min: 28, max: 32 },
-    { width: 384, height: 686, min: 24, max: 24 },
-    { width: 384, height: 742, min: 24, max: 24 },
-  ];
-  await page.goto("/");
-  for (const { width, height, min, max } of sizes) {
-    await page.setViewportSize({ width, height });
-    const heading = page
-      .locator("#companies")
-      .getByRole("heading", { name: "Teams we have worked with" });
-    const size = await heading.evaluate((el) =>
-      parseFloat(getComputedStyle(el).fontSize),
-    );
-    expect(size, `${width}px`).toBeGreaterThanOrEqual(min);
-    expect(size, `${width}px`).toBeLessThanOrEqual(max);
-  }
-  for (const [width, height, text] of [
-    [384, 686, "100%"],
-    [384, 742, "100%"],
-    [384, 742, "200%"],
-    [320, 700, "200%"],
-  ] as const) {
-    await page.setViewportSize({ width, height });
-    await page.evaluate(
-      (size) => (document.documentElement.style.fontSize = size),
-      text,
-    );
-    const fit = await page.locator("#companies").evaluate((row) => {
-      const heading = row.querySelector("h2");
-      const list = row.querySelector("ul");
-      if (!heading || !list) throw new Error("row is missing its parts");
-      const head = heading.getBoundingClientRect();
-      const first = list.getBoundingClientRect();
-      return {
-        bottom: head.bottom,
-        listTop: first.top,
-        left: head.left,
-        right: head.right,
-        clipped: heading.scrollWidth > heading.clientWidth,
-        pageFits: document.documentElement.scrollWidth <= innerWidth,
-      };
-    });
-    const label = `${width}px at ${text} text`;
-    expect(fit.bottom, label).toBeLessThanOrEqual(fit.listTop);
-    expect(fit.left, label).toBeGreaterThanOrEqual(0);
-    expect(fit.right, label).toBeLessThanOrEqual(width);
-    expect(fit.clipped, label).toBe(false);
-    expect(fit.pageFits, label).toBe(true);
-  }
-});
-
-test("the companies row keeps proportions and fits without scrolling at any width", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  const logos = page.locator("#companies").getByRole("img");
-  await expect(logos).toHaveCount(15);
   await expect
     .poll(() =>
-      logos.evaluateAll((images) =>
-        images.every(
-          (image) =>
-            (image as HTMLImageElement).complete &&
-            (image as HTMLImageElement).naturalWidth > 0,
+      logos.evaluateAll((elements) =>
+        elements.every(
+          (element) =>
+            element instanceof HTMLImageElement &&
+            element.complete &&
+            element.naturalWidth > 0 &&
+            element.getAttribute("src")?.startsWith("/assets/logos/"),
         ),
       ),
     )
     .toBe(true);
-  for (const width of [1440, 1024, 768, 430, 384, 320]) {
-    await page.setViewportSize({ width, height: 800 });
-    const fit = await logos.evaluateAll((images) =>
-      images.map((image) => {
-        const img = image as HTMLImageElement;
-        const box = img.getBoundingClientRect();
-        return {
-          ratio: box.width / box.height,
-          natural: img.naturalWidth / img.naturalHeight,
-          right: box.right,
-        };
-      }),
-    );
-    for (const image of fit) {
-      expect(image.right, `${width}px`).toBeLessThanOrEqual(width);
-      expect(Math.abs(image.ratio - image.natural), `${width}px`).toBeLessThan(
-        0.05,
-      );
-    }
-    const pageFits = await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    );
-    expect(pageFits, `${width}px`).toBe(true);
-  }
-});
-
-test("every company mark carries its company name as visible, wrapping text", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  const marks = page.locator(
-    "#companies .company-logos:not([aria-hidden]) .company-logo",
-  );
-  await expect(marks).toHaveCount(15);
-  const labels = marks.locator(".company-logo-name");
-  await expect(labels).toHaveCount(15);
-  await Promise.all(
-    COMPANY_NAMES.map(async (name, index) => {
-      const label = labels.nth(index);
-      await expect(label).toBeVisible();
-      await expect(label).toHaveText(name);
-    }),
-  );
-  // The name sits inside the mark, reads at the 14px annotation floor and is
-  // allowed to wrap rather than overflow its card.
-  const readings = await labels.evaluateAll((elements) =>
-    elements.map((element) => {
-      const style = getComputedStyle(element);
-      return {
-        size: parseFloat(style.fontSize),
-        wraps:
-          style.whiteSpace === "normal" || style.whiteSpace === "break-spaces",
-        inMark: Boolean(element.closest(".company-logo")),
-      };
-    }),
-  );
-  for (const reading of readings) {
-    expect(reading.size).toBeGreaterThanOrEqual(14);
-    expect(reading.wraps).toBe(true);
-    expect(reading.inMark).toBe(true);
-  }
-});
-
-test("the looping copy repeats the marks without doubling the announced names", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const region = page.getByRole("region", {
-    name: "Teams we have worked with",
-  });
-  // One announced list; the marquee's second list is hidden from the tree.
-  await expect(region.getByRole("list")).toHaveCount(1);
-  await expect(region.locator(".company-logos")).toHaveCount(2);
-  await expect(
-    region.locator('.company-logos[aria-hidden="true"]'),
-  ).toHaveCount(1);
-  await expect(region.getByRole("listitem")).toHaveCount(15);
-  // The visible list names all fifteen; the looping copy's names are each
-  // removed from the accessibility tree, so none is announced twice.
-  await expect(
-    region.locator(".company-logos:not([aria-hidden]) .company-logo-name"),
-  ).toHaveCount(15);
-  await expect(
-    region.locator(
-      '.company-logos[aria-hidden="true"] .company-logo-name[aria-hidden="true"]',
-    ),
-  ).toHaveCount(15);
-});
-
-test("the named marks fit without sideways overflow at 390px and 1440px", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.evaluate(() => document.fonts.ready);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-      `${width}px`,
-    ).toBe(true);
-    const overflow = await page
-      .locator("#companies .company-logo-name")
-      .evaluateAll((elements) =>
-        elements.map((element) => ({
-          clipped: element.scrollWidth > element.clientWidth + 1,
-        })),
-      );
-    for (const name of overflow) expect(name.clipped, `${width}px`).toBe(false);
-  }
-});
-
-test("the companies strip moves without script at phone and desktop widths [production]", async ({
-  browser,
-}) => {
-  for (const width of [384, 1440]) {
-    const context = await browser.newContext({
-      javaScriptEnabled: false,
-      reducedMotion: "no-preference",
-      viewport: { width, height: 742 },
-    });
-    const page = await context.newPage();
-    await page.goto("http://127.0.0.1:4179/website-redesign/current/");
-    const region = page.getByRole("region", {
-      name: "Teams we have worked with",
-    });
-    await expect(region.getByRole("list")).toHaveCount(1);
-    await expect(region.getByRole("listitem")).toHaveCount(15);
-    const mark = region.getByRole("img", { name: "Google", exact: true });
-    const first = await mark.boundingBox();
-    await expect
-      .poll(async () => (await mark.boundingBox())?.x)
-      .toBeLessThan(first!.x - 2);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
-    await context.close();
-  }
 });
 
 for (const width of [384, 1440]) {
-  test(`the native companies strip wraps every mark at ${width}px with reduced motion when its model is unavailable`, async ({
+  test(`the modeled Companies conveyor responds to horizontal drag at ${width}px [production]`, async ({
     page,
   }) => {
-    await page.route("**/company-register.glb", (route) => route.abort());
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    test.setTimeout(60_000);
     await page.setViewportSize({ width, height: 742 });
-    await page.goto("/");
-    const region = page.getByRole("region", {
-      name: "Teams we have worked with",
+    await page.goto(currentBuild + "#companies");
+    const companies = await waitForRoom(page, "#companies");
+    const strip = companies.locator(".company-strip");
+    const canvas = companies.locator(".company-room-canvas");
+    const rendered = await canvas.elementHandle();
+    await strip.evaluate((element) => {
+      element.addEventListener(
+        "gotpointercapture",
+        () => {
+          element.dataset.dragCapture = "held";
+        },
+        { once: true },
+      );
+      element.addEventListener(
+        "lostpointercapture",
+        () => {
+          element.dataset.dragCapture = "released";
+        },
+        { once: true },
+      );
     });
-    const marks = region.getByRole("img");
-    await expect(marks).toHaveCount(15);
-    for (const mark of await marks.all()) await expect(mark).toBeVisible();
-    const first = await marks.first().boundingBox();
-    const last = await marks.last().boundingBox();
-    expect(last!.y).toBeGreaterThan(first!.y);
-    await page.waitForTimeout(150);
-    expect((await marks.first().boundingBox())!.x).toBe(first!.x);
+    const { x, endX, y, hitsStrip } = await strip.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const left = Math.max(0, bounds.left);
+      const right = Math.min(innerWidth, bounds.right);
+      const y = (bounds.top + bounds.bottom) / 2;
+      const x = left + (right - left) * 0.7;
+      return {
+        x,
+        endX: left + (right - left) * 0.35,
+        y,
+        hitsStrip: element.contains(document.elementFromPoint(x, y)),
+      };
+    });
+    expect(hitsStrip).toBe(true);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(endX, y, { steps: 7 });
+    await expect(strip).toHaveAttribute("data-drag-capture", "held");
+    await page.mouse.up();
+    await expect(strip).toHaveAttribute("data-drag-capture", "released");
+    await expect(companies).toHaveAttribute("data-company-room", "");
+    await expect(canvas).toBeInViewport({ ratio: 0.9 });
     expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
+      await canvas.evaluate(
+        (element, original) => element === original,
+        rendered,
       ),
     ).toBe(true);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
   });
 }

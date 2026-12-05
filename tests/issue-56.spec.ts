@@ -1,43 +1,45 @@
 import { expect, test } from "@playwright/test";
+import { currentBuild, currentRoom, waitForRoom } from "./immersive-room";
 
-test("the homepage follows the approved story through the rooms", async ({
+test("the room selector follows the approved homepage story", async ({
   page,
 }) => {
   await page.goto("/");
-  const chapters = page.locator("main > section, main > .home-annex > section");
-  await expect(chapters).toHaveCount(8);
+  await waitForRoom(page, "#hero");
+  const chooser = page.getByRole("combobox", { name: "Choose a room" });
   await expect(
-    chapters.evaluateAll((sections) => sections.map((section) => section.id)),
+    chooser
+      .getByRole("option")
+      .evaluateAll((options) =>
+        options.map((option) => (option as HTMLOptionElement).value),
+      ),
   ).resolves.toEqual([
     "hero",
+    "opening-brief",
     "companies",
     "audiences",
     "services",
     "testimonials",
-    "founder",
-    "resources",
+    "founder-resources",
     "contact",
+    "departure",
   ]);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Train teams. Build useful skills. Automate the work.",
-  );
-  await expect(page.locator("#companies")).toBeVisible();
+  await expect(currentRoom(page)).toHaveAttribute("id", "hero");
   await expect(page.locator(".hero-art")).toHaveCount(0);
 });
 
-test("#168: services lead into complete testimonials without scripting [production]", async ({
-  browser,
+test("#168: the direct testimonial anchor selects its carrier [production]", async ({
+  page,
 }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
-  await page.goto("http://127.0.0.1:4179/website-redesign/current/");
-  await expect(page.locator("#briefing")).toHaveCount(0);
-  await expect(page.locator("#services + #testimonials")).toHaveCount(1);
-  await expect(page.locator("#testimonials .testimonial-card")).toHaveCount(5);
+  await page.goto(currentBuild + "#testimonials");
+  const room = await waitForRoom(page, "#testimonials");
   await expect(
-    page.getByRole("heading", { name: "What founders are saying" }),
+    room.getByRole("heading", { name: "What founders are saying" }),
   ).toBeVisible();
-  await context.close();
+  await expect(room.locator(".testimonial-card")).toHaveCount(5);
+  await expect(page.locator("#resources")).toBeHidden();
+  await expect(page.locator("#services")).toBeHidden();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
 });
 
 test("all five complete testimonials remain reachable with bundled portraits", async ({
@@ -45,6 +47,7 @@ test("all five complete testimonials remain reachable with bundled portraits", a
 }) => {
   test.setTimeout(60_000);
   await page.goto("/#testimonials");
+  await waitForRoom(page, "#testimonials");
   const cards = page.locator(".testimonial-card");
   await expect(cards).toHaveCount(5);
   for (const name of [
@@ -74,8 +77,16 @@ test("all five complete testimonials remain reachable with bundled portraits", a
 test("Services has the complete public catalog and contextual inquiry handoff", async ({
   page,
 }) => {
-  await page.goto("/services/");
+  await page.goto("/services/#tracks");
+  await waitForRoom(page);
   await expect(page.locator("#tracks .track")).toHaveCount(5);
+  const trackCaptionSizes = await page
+    .locator("#tracks :is(.track-term, .track-format)")
+    .evaluateAll((elements) =>
+      elements.map((element) => parseFloat(getComputedStyle(element).fontSize)),
+    );
+  expect(trackCaptionSizes.length).toBeGreaterThanOrEqual(5);
+  for (const size of trackCaptionSizes) expect(size).toBeGreaterThanOrEqual(16);
   await expect(page.locator("#formats .catalog-option")).toHaveCount(6);
   await expect(page.locator("#beyond-training .catalog-option")).toHaveCount(4);
   await expect(page.locator("#start-free article")).toHaveCount(2);

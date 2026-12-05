@@ -30,6 +30,7 @@ import { openPortraitRelief } from "./portrait-relief";
 import { directoryMotion } from "./directory-motion";
 import { joinSharedHousing } from "./shared-housing";
 import { keepReadingPosition, waitForInquiry } from "./keep-reading-position";
+import { retainScenePainter } from "./scene-frame";
 
 const typeNodes =
   "h1, h2, h3, h4, p, dt, dd, li:not(:has(a)), figcaption, summary, a";
@@ -131,7 +132,7 @@ export async function prepareReadingHall(
     const key = event.target.closest<HTMLButtonElement>(
       "button[data-world-key]",
     );
-    if (key) progress.move(key.dataset.worldKey === "directory");
+    if (key) progress.move(key.dataset.worldKey === "directory", event);
   }
 
   const geometry: Array<{ dispose(): void }> = [];
@@ -430,7 +431,7 @@ export async function prepareReadingHall(
     covered = undefined;
   }
 
-  function draw() {
+  function draw(force = false) {
     frame = 0;
     if (closed || awaitingInquiry) return;
     const promoting =
@@ -517,6 +518,7 @@ export async function prepareReadingHall(
       rect.top !== housingOffset &&
       housing.movingIn(rect.top + start, full);
     if (
+      !force &&
       resident &&
       !turning &&
       !moved &&
@@ -655,7 +657,7 @@ export async function prepareReadingHall(
   }
   function request() {
     if (!closed && !awaitingInquiry && !frame)
-      frame = requestAnimationFrame(draw);
+      frame = requestAnimationFrame(() => draw());
   }
   function changed() {
     revision = true;
@@ -695,9 +697,13 @@ export async function prepareReadingHall(
     hall.addEventListener(interaction, touch, { signal, passive: true });
   hall.addEventListener("toggle", opened, true);
   nav?.addEventListener("click", pressKey);
-  window.addEventListener("scroll", request, { passive: true });
+  window.addEventListener("scroll", request, { capture: true, passive: true });
   window.addEventListener("resize", changed, { passive: true });
   void document.fonts.ready.then(changed);
+  retainScenePainter(canvas, () => {
+    cancelAnimationFrame(frame);
+    draw(true);
+  });
   request();
 
   function dispose() {
@@ -709,7 +715,7 @@ export async function prepareReadingHall(
     resize.disconnect();
     intersection.disconnect();
     hall.removeEventListener("toggle", opened, true);
-    window.removeEventListener("scroll", request);
+    window.removeEventListener("scroll", request, true);
     window.removeEventListener("resize", changed);
     if (hall.isConnected && hall.hasAttribute("data-hall-live"))
       keepReadingPosition(hall, () => {

@@ -2,6 +2,25 @@
 
 The eight-page preview uses a calm business-site voice around the **Working Drawings** system. [ADR 0007](adr/0007-approved-layout-with-deployed-drawings.md) governs the homepage order and the removal of the manual motion control; [ADR 0006](adr/0006-drawings-made-of-material.md) governs the drawings. [ADRs 0002–0005](adr/0002-working-system-drawing.md) retain the drawing, scene, narrow-layout and visual behavior they document. Earlier expressive and technical treatments remain in `preview/expressive/`, `preview/` and Git history as historical design evidence.
 
+## Current scene viewport
+
+The authored Foundry rooms are the Current visitor experience. One room owns
+the viewport at a time. The room chooser and previous and next controls move
+between rooms, and the modeled Directory links to other Current routes.
+Wheel and touch gestures on a full-viewport press have no page-scroll effect.
+Long reading plates, scorecard reports, and dialogues keep their own
+contained reading and focus behavior.
+
+The fixed viewport never reveals a separate native page during startup,
+navigation, resize, or a failed model load. A loading or recovery surface
+owns the viewport until the selected model has presented. Authoritative
+headings, labels, form fields, and links remain accessible in their rooms.
+A route without JavaScript has the scene entry status and hub exit.
+
+The earlier visual language, copy decisions, and drawings below remain
+reference material. The former document bands and native-page layout
+descriptions record earlier iterations of Current.
+
 ## Visual language
 
 Space Grotesk carries display headings and the words inside drawings; Manrope carries the main reading and interface text. JetBrains Mono remains for small machine-like labels. The former printed grid, paper grain, section numbers and repeated figure captions have been removed from visitor-facing pages. Paper, ink and restrained red surfaces establish hierarchy through spacing, tone and a few purposeful dividers. Red identifies human direction in the drawings, then marks selected controls and important actions elsewhere.

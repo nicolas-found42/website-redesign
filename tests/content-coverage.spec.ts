@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { waitForRoom } from "./immersive-room";
 
 type Manifest = {
   pages: { id: string }[];
@@ -66,6 +67,10 @@ for (const [route, required] of Object.entries(liveStates)) {
     }
 
     if (route === "/resources/") {
+      await page
+        .getByRole("combobox", { name: "Choose a room" })
+        .selectOption("scorecard");
+      await waitForRoom(page, "#scorecard");
       const disclosure = page.locator(".workflow-preview");
       await disclosure.locator("summary").press("Enter");
       await expect(disclosure).toHaveAttribute("open", "");

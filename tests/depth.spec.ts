@@ -1,261 +1,123 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { currentBuild, currentRoom, waitForRoom } from "./immersive-room";
 
-const preview = "http://127.0.0.1:4179/website-redesign/current/";
-const artPath = /\/assets\/3d\/(?!folio|leaf|chapter)[^/]+\.glb$/;
-const exhibit = (page: Page) => page.locator("[data-exhibit]");
-const turn = (page: Page) =>
-  page.getByRole("button", { name: "Turn object 45 degrees" });
-const hasWebGL = (page: Page) =>
-  page.evaluate(() =>
-    Boolean(document.createElement("canvas").getContext("webgl2")),
-  );
-
-test.describe("no-script studies [production]", () => {
-  test.use({ javaScriptEnabled: false });
-
-  for (const [route, study] of [
-    ["", "workshops"],
-    ["services/", "workflows"],
-    ["resources/", "resources"],
-    ["industries/private-equity/", "diligence"],
-    ["industries/portfolio-companies/", "portfolio"],
-    ["industries/b2b-saas/", "software"],
-    ["about/", "about"],
-    ["blog/", "blog"],
-  ]) {
-    test(`${study} has a still and an ordinary heading`, async ({ page }) => {
-      await page.goto(preview + route, { waitUntil: "domcontentloaded" });
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      const poster = exhibit(page).locator("img");
-      await expect(poster).toHaveAttribute(
-        "src",
-        new RegExp(`current/assets/3d/${study}\\.webp$`),
-      );
-      await expect
-        .poll(() =>
-          poster.evaluate((img: HTMLImageElement) => img.naturalWidth),
-        )
-        .toBe(840);
-      await expect(exhibit(page).locator("canvas")).toHaveCount(0);
-      await expect(exhibit(page).getByRole("button")).toHaveCount(0);
-    });
-  }
-});
-
-async function visitWithPressUnavailable(page: Page, route: string) {
-  await page.route(
-    /\/(foundry|editorial|industries|services)-(portrait|landscape)\.glb$/,
-    (request) => request.abort(),
-  );
-  await page.goto(route);
+for (const width of [1440, 390]) {
+  test(`the live opening stays onscreen when the wheel and scroll keys move at ${width}px [production]`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(currentBuild);
+    const hero = await waitForRoom(page, "#hero");
+    await expect(hero).toHaveAttribute("data-press-room", "strike");
+    const initial = await hero.boundingBox();
+    await page.mouse.move(width / 2, 460);
+    await page.mouse.wheel(60, 60);
+    await page.mouse.wheel(0, 2850);
+    await page.keyboard.press("PageDown");
+    await page.keyboard.press("End");
+    await page.mouse.wheel(0, -900);
+    await expect(hero).toHaveAttribute("data-press-room", "strike");
+    await expect(page.locator("#companies")).toBeHidden();
+    await expect(page.locator("#services")).toBeHidden();
+    expect(await hero.boundingBox()).toEqual(initial);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight),
+    ).toBeLessThanOrEqual(844);
+  });
 }
 
-test("fallback text, proof and art occupy separate planes at desktop and phone widths", async ({
+test("the Workflows lever changes the live opening canvas and restores it on return [production]", async ({
   page,
 }) => {
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await visitWithPressUnavailable(page, "/");
-    const composition = await page.evaluate(() => {
-      const copy = document
-        .querySelector(".hero-copy")!
-        .getBoundingClientRect();
-      const art = document
-        .querySelector(".exhibit-ground")!
-        .getBoundingClientRect();
-      const stage = document
-        .querySelector(".exhibit-stage")!
-        .getBoundingClientRect();
-      return {
-        disjoint: copy.right <= art.left || copy.bottom <= art.top,
-        centered:
-          Math.abs((art.top + art.bottom - stage.top - stage.bottom) / 2) < 1,
-        overflow: document.documentElement.scrollWidth > innerWidth,
-      };
-    });
-    expect(composition).toEqual({
-      disjoint: true,
-      centered: true,
-      overflow: false,
-    });
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.locator(".hero-proof")).toContainText("Paul Keely");
-  }
-});
-
-test("the collection switches by keyboard and fetches no model on selection", async ({
-  page,
-}) => {
-  const modelRequests: string[] = [];
-  page.on("request", (request) => {
-    const path = new URL(request.url()).pathname;
-    if (artPath.test(path) && !path.includes("foundry-"))
-      modelRequests.push(request.url());
-  });
-  await visitWithPressUnavailable(page, "/");
-  const jig = exhibit(page).getByRole("button", {
-    name: "Show Workflows study",
-  });
-  await jig.focus();
-  await jig.press("Enter");
-  await expect(jig).toBeFocused();
-  await expect(jig).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    exhibit(page).getByRole("button", { pressed: true }),
-  ).toHaveCount(1);
-  await expect(exhibit(page).locator("figcaption")).toContainText(
-    "The alignment jig",
-  );
-  await expect(exhibit(page).locator("img")).toHaveAttribute(
-    "src",
-    /workflows\.webp$/,
-  );
-  expect(modelRequests).toEqual([]);
-});
-
-test("review mode offers static study choices and retains stills across pages", async ({
-  page,
-}) => {
-  await page.goto("/?review");
-  await exhibit(page)
-    .getByRole("button", { name: "Show Automations study" })
-    .click();
-  await expect(exhibit(page)).toHaveAttribute("data-study", "automations");
-  await expect(turn(page)).toHaveCount(0);
-  await expect(exhibit(page).locator("canvas")).toHaveCount(0);
-  expect(
-    await exhibit(page)
-      .locator("img")
-      .evaluate((img) => img.getAnimations().length),
-  ).toBe(0);
-  await page.goto("/industries/private-equity/");
-  await expect(exhibit(page)).toHaveAttribute("data-study", "diligence");
-  await expect(turn(page)).toHaveCount(0);
-});
-
-test("the red mechanism changes actual rendered pixels, and the model turns", async ({
-  page,
-}) => {
-  await visitWithPressUnavailable(page, "/");
-  const supported = await hasWebGL(page);
-  const station = exhibit(page);
-  await station.getByRole("button", { name: "Show Automations study" }).click();
-  // Reduced motion applies deliberate input in one frame, making two views
-  // comparable without grabbing the intentionally intermediate poses.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const action = station.getByRole("button", { name: "Press to review" });
-  await action.click();
-  if (!supported) {
-    await expect(station.getByRole("status")).toContainText(
-      "The still is available.",
-    );
-    await expect(station.locator("img")).toBeVisible();
-    return;
-  }
-  await expect(station.getByRole("status")).toHaveText(
-    "Interactive view ready.",
-  );
-  const canvas = station.locator("canvas");
-  await expect(canvas).toBeVisible();
-  const lowered = await canvas.screenshot();
-  await action.click();
-  await expect(action).toHaveAttribute("aria-pressed", "false");
-  expect((await canvas.screenshot()).equals(lowered)).toBe(false);
-  const resting = await canvas.screenshot();
-  await turn(page).click();
-  expect((await canvas.screenshot()).equals(resting)).toBe(false);
-  await station.getByRole("button", { name: "Show Workshops study" }).click();
-  await expect(canvas).toHaveCount(0);
-  await expect(station.locator("img")).toHaveCSS("opacity", "1");
+  await page.goto(currentBuild);
+  const hero = await waitForRoom(page, "#hero");
+  const canvas = hero.locator("canvas").first();
+  const strike = await canvas.screenshot();
+  await hero
+    .getByRole("link", { name: "Workflows", exact: true })
+    .press("Enter");
+  await expect(hero).toHaveAttribute("data-press-room", "assembly", {
+    timeout: 20_000,
+  });
+  expect((await canvas.screenshot()).equals(strike)).toBe(false);
+  await hero.getByRole("link", { name: "Return to opening" }).press("Enter");
+  await expect(hero).toHaveAttribute("data-press-room", "strike", {
+    timeout: 20_000,
+  });
+  expect(await page.evaluate(() => scrollY)).toBe(0);
 });
 
-test("a failed model preserves the still and leaves the control available for retry", async ({
+test("review mode opens the same live scene and never the editorial fallback [production]", async ({
   page,
 }) => {
-  await page.route(artPath, (route) => route.abort());
-  await visitWithPressUnavailable(page, "/blog/");
-  await turn(page).click();
-  await expect(exhibit(page).getByRole("status")).toContainText(
-    "The still is available.",
-  );
-  await expect(exhibit(page).locator("img")).toHaveCSS("opacity", "1");
-  await expect(turn(page)).toBeEnabled();
-  await expect(exhibit(page).locator("canvas")).toHaveCount(0);
+  await page.goto(currentBuild + "?review");
+  const hero = await waitForRoom(page, "#hero");
+  await expect(page.getByRole("region", { name: "Review mode" })).toBeVisible();
+  await expect(hero.locator("[data-exhibit]")).toBeHidden();
+  await expect(page.locator("#testimonials")).toBeHidden();
+  await expect(
+    page.getByRole("combobox", { name: "Choose a room" }),
+  ).toBeVisible();
 });
 
-test("a late model cannot replace a study selected during download", async ({
-  page,
-}) => {
-  await visitWithPressUnavailable(page, "/");
-  let release!: () => void;
-  const delayed = new Promise<void>((resolve) => {
-    release = resolve;
+for (const room of ["hero", "audiences"]) {
+  test(`from ${room}, an unfinished room keeps the recorded scene and yields to a newer selection [production]`, async ({
+    page,
+  }) => {
+    let releaseModel = () => {};
+    let sawRequest = false;
+    const delayed = new Promise<void>((done) => {
+      releaseModel = done;
+    });
+    await page.route("**/company-register.glb", async (route) => {
+      sawRequest = true;
+      await delayed;
+      await route.continue().catch(() => {});
+    });
+    try {
+      const destination =
+        room === "hero" ? currentBuild : currentBuild + "#audiences";
+      await page.goto(destination);
+      await waitForRoom(page, `#${room}`);
+      const chooser = page.getByRole("combobox", { name: "Choose a room" });
+      await chooser.selectOption("companies");
+      await expect.poll(() => sawRequest).toBe(true);
+      await expect(page.locator(".scene-recovery")).toBeHidden();
+      const outgoing = page.locator("#current-entry .scene-frozen-frame");
+      await expect(outgoing).toBeVisible();
+      expect(
+        await outgoing.evaluate((element) => {
+          const canvas = element as HTMLCanvasElement;
+          const context = canvas.getContext("2d")!;
+          const colors = context.getImageData(
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+          ).data;
+          const sampled = new Set<string>();
+          for (let i = 0; i < colors.length; i += 4096)
+            sampled.add(colors.slice(i, i + 3).join(","));
+          return sampled.size;
+        }),
+      ).toBeGreaterThan(20);
+      await expect(page.locator("#companies")).toHaveAttribute(
+        "data-scene-preparing",
+        "",
+      );
+      await expect(page.locator("#companies h2")).toBeHidden();
+      await expect(page.locator(`#${room}`)).toBeHidden();
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+      await chooser.selectOption("testimonials");
+      await waitForRoom(page, "#testimonials");
+      await expect(outgoing).toHaveCount(0);
+      releaseModel();
+      await expect(currentRoom(page)).toHaveAttribute("id", "testimonials");
+      await expect(page.locator("#companies")).toBeHidden();
+    } finally {
+      releaseModel();
+    }
   });
-  await page.route("**/workshops.glb", async (route) => {
-    await delayed;
-    await route.continue().catch(() => undefined);
-  });
-  const request = page.waitForRequest("**/workshops.glb");
-  await turn(page).click();
-  await request;
-  await exhibit(page)
-    .getByRole("button", { name: "Show Workflows study" })
-    .click();
-  release();
-  await expect(exhibit(page)).toHaveAttribute("data-study", "workflows");
-  await expect(exhibit(page).locator("canvas")).toHaveCount(0);
-  await expect(exhibit(page).locator(".exhibit-tools")).not.toHaveAttribute(
-    "aria-busy",
-    "true",
-  );
-});
-
-test("a chapter cut waits for the decoded study and ignores the stale response", async ({
-  page,
-}) => {
-  await visitWithPressUnavailable(page, "/");
-  const station = exhibit(page);
-  let release!: () => void;
-  const delayed = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route("**/workflows.webp", async (route) => {
-    await delayed;
-    await route.continue().catch(() => undefined);
-  });
-  const held = page.waitForRequest("**/workflows.webp");
-  await station.getByRole("button", { name: "Show Workflows study" }).click();
-  await held;
-  await expect(station.locator("figcaption")).toContainText(
-    "The composing square",
-  );
-  await expect(station.locator("img")).toHaveAttribute(
-    "src",
-    /workshops\.webp$/,
-  );
-  await station.getByRole("button", { name: "Show Automations study" }).click();
-  await expect(station).toHaveAttribute("data-study", "automations");
-  release();
-  await expect(station.locator("img")).toHaveAttribute(
-    "src",
-    /automations\.webp$/,
-  );
-});
-
-test("a valid but empty object cannot replace the working still", async ({
-  page,
-}) => {
-  await page.route("**/workshops.glb", (route) =>
-    route.fulfill({
-      json: { asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [] }] },
-    }),
-  );
-  await visitWithPressUnavailable(page, "/");
-  await turn(page).click();
-  const station = exhibit(page);
-  await expect(station.getByRole("status")).toContainText(
-    "The still is available.",
-  );
-  await expect(station.locator("canvas")).toHaveCount(0);
-  await expect(station.locator("img")).toHaveCSS("opacity", "1");
-});
+}

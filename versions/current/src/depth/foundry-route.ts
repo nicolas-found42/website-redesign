@@ -1,6 +1,7 @@
 import { renderHomepage } from "../homepage";
 import { pageMeta, renderPage } from "../pages";
 import { routeFromPath, sitePath } from "../paths";
+import { landInScene, sceneScrollTop, scrollScene } from "./scene-viewport";
 
 type Route = "" | "resources";
 const cameraFragments = new Set(["hero", "press-workflows", "press-resources"]);
@@ -51,7 +52,7 @@ export function connectFoundryRoutes(root: HTMLElement, opening: HTMLElement) {
 
     if (push) {
       history.replaceState(
-        { ...entryState(), foundryScroll: scrollY, foundryKey: focus },
+        { ...entryState(), foundryScroll: sceneScrollTop(), foundryKey: focus },
         "",
       );
       history.pushState({}, "", url);
@@ -79,7 +80,7 @@ export function connectFoundryRoutes(root: HTMLElement, opening: HTMLElement) {
       "class",
       "aria-labelledby",
       "data-press-start",
-      "data-folio",
+      "data-press-name",
     ]) {
       const value = nextOpening.getAttribute(name);
       if (value === null) opening.removeAttribute(name);
@@ -104,9 +105,9 @@ export function connectFoundryRoutes(root: HTMLElement, opening: HTMLElement) {
     const newlyOpened = push && arrival.href === url.href;
     const target = documentAnchor(url);
     const state = entryState();
-    if (target) target.scrollIntoView({ behavior: "instant" });
+    if (target) landInScene(target, true);
     else if (!newlyOpened && typeof state.foundryScroll === "number")
-      scrollTo({ top: state.foundryScroll, behavior: "instant" });
+      scrollScene({ top: state.foundryScroll, behavior: "instant" });
     const key =
       !target && !newlyOpened && state.foundryKey
         ? Array.from(
@@ -114,11 +115,6 @@ export function connectFoundryRoutes(root: HTMLElement, opening: HTMLElement) {
           ).find((control) => control.dataset.pressKey === state.foundryKey)
         : undefined;
     if (key?.getClientRects().length) key.focus({ preventScroll: true });
-    else if (target) {
-      const label = target.querySelector<HTMLElement>("h2, h3") ?? target;
-      label.tabIndex = -1;
-      label.focus({ preventScroll: true });
-    }
   }
 
   return {

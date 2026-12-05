@@ -13,6 +13,7 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { openPortraitRelief } from "./portrait-relief";
+import { retainScenePainter } from "./scene-frame";
 import { roomDirectory } from "./room-directory";
 import { joinSharedHousing } from "./shared-housing";
 import { openCastFixture } from "./cast-fixture";
@@ -322,5 +323,9 @@ export async function mountCompanyRoom(room: HTMLElement, signal: AbortSignal) {
       .catch(() => undefined);
   }
   void document.fonts.ready.then(redraw);
+  retainScenePainter(canvas, () => {
+    cancelAnimationFrame(frame);
+    paint(performance.now());
+  });
   request();
 }

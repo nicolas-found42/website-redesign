@@ -1,5 +1,6 @@
 import { pageMeta, renderPage } from "../pages";
 import { routeFromPath } from "../paths";
+import { landInScene, sceneScrollTop, scrollScene } from "./scene-viewport";
 
 function roomAt(url: URL) {
   if (url.origin !== location.origin) return;
@@ -26,7 +27,10 @@ export function connectEditorialRooms(root: HTMLElement, region: HTMLElement) {
     if (push) {
       const state: unknown = history.state;
       const previous = state && typeof state === "object" ? state : {};
-      history.replaceState({ ...previous, foundryScroll: scrollY }, "");
+      history.replaceState(
+        { ...previous, foundryScroll: sceneScrollTop() },
+        "",
+      );
       history.pushState({}, "", url);
     }
     room = next;
@@ -61,16 +65,7 @@ export function connectEditorialRooms(root: HTMLElement, region: HTMLElement) {
   function land() {
     const target = document.getElementById(location.hash.slice(1));
     if (target) {
-      if (target.matches(".essay-list > article")) {
-        const details = target.querySelector("details");
-        if (details) details.open = true;
-      }
-      target.scrollIntoView({ behavior: "instant" });
-      const heading = target.querySelector("h2, h3");
-      if (heading instanceof HTMLElement) {
-        heading.tabIndex = -1;
-        heading.focus({ preventScroll: true });
-      }
+      landInScene(target, true);
       return;
     }
     const state: unknown = history.state;
@@ -80,7 +75,7 @@ export function connectEditorialRooms(root: HTMLElement, region: HTMLElement) {
       "foundryScroll" in state &&
       typeof state.foundryScroll === "number"
     ) {
-      scrollTo({ top: state.foundryScroll, behavior: "instant" });
+      scrollScene({ top: state.foundryScroll, behavior: "instant" });
     }
   }
 

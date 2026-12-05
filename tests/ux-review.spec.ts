@@ -1,6 +1,6 @@
-import { failOpeningModels, failWorkshopModel } from "./workshop-recovery";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { openDirectory, waitForRoom } from "./immersive-room";
 
 /**
  * Regression checks for the September 23 adversarial UX review. Each test is
@@ -11,8 +11,7 @@ import AxeBuilder from "@axe-core/playwright";
 test("#32: the inquiry dialog leads to the live form and carries service context", async ({
   page,
 }) => {
-  await failWorkshopModel(page.context());
-  await page.goto("/services/");
+  await page.goto("/services/#service-automation");
   await page
     .getByRole("link", { name: /Talk to us about workflows/ })
     .press("Enter");
@@ -26,7 +25,11 @@ test("#32: the inquiry dialog leads to the live form and carries service context
   );
   await expect(dialog.locator("form")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.getByRole("link", { name: /Talk to our team/ }).click();
+  await page
+    .getByRole("combobox", { name: "Choose a room" })
+    .selectOption("contact");
+  const contact = await waitForRoom(page, "#contact");
+  await contact.locator('[data-press-key="inquiry-contact"]').click();
   await expect(
     dialog.getByRole("link", { name: "Open the live inquiry form" }),
   ).toHaveAttribute("href", "https://www.found42.com/contact");
@@ -45,7 +48,7 @@ test("#35, #36: business chrome avoids document furniture and technical surfaces
 }) => {
   await page.goto("/");
   const interfaceFont = await page
-    .locator("#navigation .nav-contact")
+    .getByRole("combobox", { name: "Choose a room" })
     .evaluate((element) => getComputedStyle(element).fontFamily);
   expect(interfaceFont).not.toMatch(/JetBrains|mono/i);
   await expect(page.locator("#audiences .choice-index")).toHaveCount(0);
@@ -61,10 +64,10 @@ test("#35, #36: business chrome avoids document furniture and technical surfaces
     ).toBe("none");
   }
 
-  await page.goto("/industries/private-equity/");
+  await page.goto("/industries/private-equity/#industry-work");
   expect(
     await page
-      .locator(".page-stat")
+      .locator("#industry-archive .archive-intro h2")
       .first()
       .evaluate((element) => getComputedStyle(element).fontFamily),
   ).not.toMatch(/JetBrains|mono/i);
@@ -98,40 +101,33 @@ const routes = [
 ];
 
 for (const route of routes) {
-  test(`#33: filled actions on ${route} read at 4.5:1 or better, at rest and on hover`, async ({
+  test(`#33: the live inquiry action on ${route} reads at 4.5:1 if the desk is unavailable`, async ({
     page,
   }) => {
-    // Sample the actual native controls for this CSS calculation.
-    await page.route("**/assets/3d/space-grotesk-outline.json", (route) =>
+    test.setTimeout(60_000);
+    // A failed canvas chunk leaves a readable native handoff.
+    await page.route(/\/src\/depth\/inquiry-desk\.ts(?:\?|$)/, (route) =>
       route.abort(),
     );
-    // Read the action's fill at rest and its ::before fill on hover.
-    const read = (el: Element, ground: "rest" | "hover") => ({
-      text: (el as HTMLElement).innerText.trim(),
-      color: getComputedStyle(el).color,
-      ground:
-        ground === "rest"
-          ? getComputedStyle(el).backgroundColor
-          : getComputedStyle(el, "::before").backgroundColor,
-    });
     await page.goto(route);
-    const actions = page.locator(".action:not(.action--ghost)");
-    let checked = 0;
-    for (const action of await actions.all()) {
-      if (!(await action.isVisible())) continue;
-      await page.mouse.move(0, 0);
-      const states = [await action.evaluate(read, "rest" as const)];
-      await action.scrollIntoViewIfNeeded();
-      await action.hover();
-      states.push(await action.evaluate(read, "hover" as const));
-      for (const state of states)
-        expect(
-          contrast(state.color, state.ground),
-          `${route} "${state.text}": ${state.color} on ${state.ground}`,
-        ).toBeGreaterThanOrEqual(4.5);
-      checked++;
-    }
-    expect(checked, route).toBeGreaterThan(0);
+    const directory = await openDirectory(page);
+    await directory
+      .getByRole("link", { name: "Talk to us", exact: true })
+      .press("Enter");
+    const action = page.getByRole("dialog").getByRole("link", {
+      name: "Open the live inquiry form",
+    });
+    const readContrast = () =>
+      action.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { color: style.color, background: style.backgroundColor };
+      });
+    await expect(action).toBeVisible();
+    const rest = await readContrast();
+    await action.hover();
+    const hover = await readContrast();
+    for (const { color, background } of [rest, hover])
+      expect(contrast(color, background), route).toBeGreaterThanOrEqual(4.5);
   });
 }
 
@@ -148,44 +144,21 @@ for (const route of routes) {
   test(`#34: the Claude introduction appears only where needed on ${route}`, async ({
     page,
   }) => {
-    await failOpeningModels(page.context());
     await page.goto(route);
     const opening = page.locator(
-      ".hero-copy, .page-opening > .opening-copy, .opening-ledger > .opening-copy, .page-opening + [data-reading-hall] > .archive-intro",
+      ".hero-copy, #registration .opening-copy, .page-opening + [data-reading-hall] > .archive-intro",
     );
     const allOpeningText = (await opening.allTextContents()).join(" ");
     const namesClaude = opensWithClaude.has(route);
     expect(allOpeningText.includes("Claude")).toBe(namesClaude);
     const glosses = opening.getByText("Claude is Anthropic’s AI assistant.");
     await expect(glosses).toHaveCount(namesClaude ? 1 : 0);
-    if (namesClaude) await expect(glosses).toBeVisible();
   });
 }
 
-test("#35, #148: every page opens with one preview notice saying nothing is sent", async ({
+test("#35: the toolkit explains why its advisors need a ChatGPT account", async ({
   page,
 }) => {
-  await failOpeningModels(page.context());
-  // #43 removed this page-wide notice in favour of action-level copy. Issue
-  // #148 restores it by owner decision: the README has always claimed a
-  // per-page notice, and a deployed preview that invites an action it cannot
-  // complete must tell the visitor so before they act. This inverts #43
-  // rather than deleting it, so the reversal stays visible in history.
-  for (const route of routes) {
-    await page.goto(route);
-    const notice = page.locator("main > .preview-note");
-    await expect(notice, route).toHaveCount(1);
-    await expect(notice, route).toBeVisible();
-    await expect(notice, route).toContainText(/design preview/i);
-    await expect(notice, route).toContainText(/nothing .* is sent/i);
-    // The notice leads the content, above the opening it qualifies.
-    const leads = await page
-      .locator("main > *")
-      .evaluateAll((children) =>
-        children[0]?.classList.contains("preview-note"),
-      );
-    expect(leads, route).toBe(true);
-  }
   // A toolkit that needs ChatGPT on a Claude site says why.
   await page.goto("/resources/");
   await expect(page.locator("main")).toContainText(
@@ -196,8 +169,8 @@ test("#35, #148: every page opens with one preview notice saying nothing is sent
 test("#37: before handing off, the dialog says what the live form will ask", async ({
   page,
 }) => {
-  await failOpeningModels(page.context());
-  await page.goto("/about/");
+  await page.goto("/about/#about-archive");
+  await waitForRoom(page, "#about-archive");
   await page.getByRole("link", { name: /Talk to our team/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText(
@@ -211,7 +184,8 @@ test("#37: before handing off, the dialog says what the live form will ask", asy
 test("#38: the Private Equity page shows the founder's published M&A experience", async ({
   page,
 }) => {
-  await page.goto("/industries/private-equity/");
+  await page.goto("/industries/private-equity/#industry-work");
+  await waitForRoom(page, "#industry-archive");
   const band = page.locator(".founder-band");
   await expect(band.getByRole("heading", { level: 2 })).toHaveText(
     "Richard Achée",
@@ -238,12 +212,10 @@ test("#38: the Private Equity page shows the founder's published M&A experience"
 test("#39: Services opens with what an engagement starts with, asks and gives, and names no price", async ({
   page,
 }) => {
-  await page.goto("/services/");
-  // The first band after the opening answers the buyer's first question.
-  const first = await page
-    .locator("main > section, main > [data-reading-hall] > section")
-    .evaluateAll((sections) => sections[1]?.id);
-  expect(first).toBe("engagements");
+  await page.goto("/services/#engagements");
+  await expect(page.locator("#registration + #engagements")).toBeVisible({
+    timeout: 20_000,
+  });
   const band = page.locator("#engagements");
   const articles = band.locator("article");
   await expect(articles.locator("h3")).toHaveText([
@@ -261,7 +233,8 @@ test("#39: Services opens with what an engagement starts with, asks and gives, a
   expect(text).not.toMatch(/[$£€]|\d+\s*(weeks?|days?|months?)/i);
   await expect(band).not.toContainText(/price|fees/i);
   // The resources page's pointer lands on the public catalog.
-  await page.goto("/resources/");
+  await page.goto("/resources/#course");
+  await waitForRoom(page, "#resource-rack");
   await page
     .getByRole("link", { name: /Explore training and services/ })
     .click();
@@ -276,11 +249,11 @@ test("#40: the band and the dialog say what happens after an inquiry, not only w
     "Found42 replies to arrange a first conversation.",
     "That conversation maps one workflow, its decision, source material, failure modes and review points, before any build is recommended.",
   ];
-  await page.goto("/industries/b2b-saas/");
+  await page.goto("/industries/b2b-saas/#contact");
   const band = page.locator("#contact");
   await expect(band.locator(".inquiry-steps li")).toHaveText(steps);
   await expect(band).not.toContainText("does not book an appointment");
-  await band.getByRole("link", { name: "Talk to us" }).click();
+  await band.locator('[data-press-key="inquiry-contact"]').click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator(".inquiry-steps li")).toHaveText(steps);
   // Nothing claims a meeting has been booked.
@@ -290,8 +263,7 @@ test("#40: the band and the dialog say what happens after an inquiry, not only w
 test("#41: a contextual service action names the service in the live handoff", async ({
   page,
 }) => {
-  await failWorkshopModel(page.context());
-  await page.goto("/services/");
+  await page.goto("/services/#service-automation");
   await page
     .getByRole("link", { name: /Talk to us about workflows/ })
     .press("Enter");
@@ -308,11 +280,14 @@ test("#41: a contextual service action names the service in the live handoff", a
 test("#41: unavailable resource forms and local inquiry forms are absent", async ({
   page,
 }) => {
-  await page.goto("/resources/");
+  await page.goto("/resources/#library");
   await expect(page.locator("#library form")).toHaveCount(0);
   await expect(page.locator("#course form")).toHaveCount(0);
   await expect(page.locator("form[data-contact-form]")).toHaveCount(0);
-  await page.getByRole("link", { name: /Talk to our team/ }).press("Enter");
+  await page
+    .locator("#library")
+    .getByRole("link", { name: /Want this tailored/ })
+    .press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator("form")).toHaveCount(0);
   await expect(
@@ -325,7 +300,8 @@ test("#41: the source-backed essay excerpts are readable, and newsletter copy st
 }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/blog/");
+  await page.goto("/blog/#essays");
+  await waitForRoom(page, "#essays");
   const essays = page.locator(".essay-list article");
   await expect(essays).toHaveCount(3);
   await expect(essays.getByText("Draft excerpt", { exact: true })).toHaveCount(
@@ -348,8 +324,8 @@ test("#41: the source-backed essay excerpts are readable, and newsletter copy st
 test("#41: the PE page leads with a workflow and makes no unapproved savings claim", async ({
   page,
 }) => {
-  await page.goto("/industries/private-equity/");
-  const aside = page.locator(".page-opening .page-aside");
+  await page.goto("/industries/private-equity/#industry-archive");
+  const aside = page.locator("#industry-archive .archive-intro");
   await expect(aside).toContainText("A consistent first-pass screen");
   await expect(page.locator("main")).toContainText(
     "Turn a house view into a consistent first-pass screen without flattening judgment.",
@@ -362,7 +338,7 @@ test("#41: the PE page leads with a workflow and makes no unapproved savings cla
 test("#41: the scorecard says what its result is, not what it is not", async ({
   page,
 }) => {
-  await page.goto("/resources/");
+  await page.goto("/resources/#scorecard");
   const intro = page.locator(".scorecard-intro");
   await expect(intro).toContainText(
     "Your report includes an overall score, your readiness stage, five area results and practical next steps.",

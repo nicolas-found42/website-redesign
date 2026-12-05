@@ -318,6 +318,8 @@ function createHousing(
 }
 
 export function joinSharedHousing(room: HTMLElement) {
+  // Adjacent rooms have no layout coordinates when the viewport presents one.
+  if (room.closest("[data-scene-room]")) return;
   const main = room.closest("main");
   if (!main) return;
   const company = main.querySelector<HTMLElement>(":scope > #companies");

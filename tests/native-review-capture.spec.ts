@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { audienceHeading, showReviewTarget } from "./review-scene";
 
 const nativeCapture = Boolean(
   process.platform === "linux" &&
@@ -27,13 +28,15 @@ test.describe("native tab screenshot", () => {
     page,
   }) => {
     await page.goto("/?review");
-    const heading = page.locator("#audiences-title");
+    const heading = page.locator(audienceHeading);
+    await showReviewTarget(page, heading);
     // A visible marker lets the genuine capture prove selected-target context.
     await heading.evaluate((element) => {
       (element as HTMLElement).style.backgroundColor = "rgb(255, 0, 0)";
       (element as HTMLElement).style.padding = "24px";
+      (element as HTMLElement).style.position = "relative";
+      (element as HTMLElement).style.zIndex = "4";
     });
-    await heading.scrollIntoViewIfNeeded();
     await page.getByRole("button", { name: "Add feedback" }).click();
     await heading.click();
     const form = page.getByRole("dialog");

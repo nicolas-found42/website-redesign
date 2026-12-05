@@ -16,6 +16,7 @@ import { roomDirectory } from "./room-directory";
 import { openCastFixture } from "./cast-fixture";
 import { releaseModel } from "./model-view";
 import { openPortraitRelief } from "./portrait-relief";
+import { retainScenePainter } from "./scene-frame";
 
 export async function mountTestimonialRoom(
   room: HTMLElement,
@@ -268,7 +269,7 @@ export async function mountTestimonialRoom(
     cancelAnimationFrame(frame);
     observer.disconnect();
     room.removeEventListener("testimonialchange", select);
-    window.removeEventListener("scroll", scroll);
+    window.removeEventListener("scroll", scroll, true);
     signal.removeEventListener("abort", close);
     canvas.removeEventListener("webglcontextlost", close);
     directory?.dispose();
@@ -289,7 +290,7 @@ export async function mountTestimonialRoom(
   const observer = new ResizeObserver(invalidate);
   observer.observe(room);
   room.addEventListener("testimonialchange", select);
-  window.addEventListener("scroll", scroll, { passive: true });
+  window.addEventListener("scroll", scroll, { capture: true, passive: true });
   void roomDirectory(room, scene, camera, request, signal)
     .then((fixture) => {
       if (closed) fixture.dispose();
@@ -317,5 +318,9 @@ export async function mountTestimonialRoom(
       .catch(() => undefined);
   }
   void document.fonts.ready.then(invalidate);
+  retainScenePainter(canvas, () => {
+    cancelAnimationFrame(frame);
+    draw();
+  });
   draw();
 }

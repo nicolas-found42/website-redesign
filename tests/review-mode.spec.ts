@@ -2,6 +2,13 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import {
+  audienceContext,
+  audienceHeading,
+  audienceTitle,
+  showReviewTarget,
+  sceneServiceLink,
+} from "./review-scene";
 
 // Each scenario owns its browser context; shard the large file by test.
 test.describe.configure({ mode: "parallel" });
@@ -25,6 +32,7 @@ const saved = (page: Page) =>
 
 /** Starts picking and chooses `target`; returns the open feedback form. */
 async function pick(page: Page, target: Locator) {
+  await showReviewTarget(page, target);
   await page.getByRole("button", { name: "Add feedback" }).click();
   await target.click();
   await expect(panel(page)).toBeVisible();
@@ -48,7 +56,7 @@ test("visitors never load review mode; a review link does [production]", async (
   page.on("request", (request) => requested.push(request.url()));
   await page.goto(`${production}/`);
   // The mounted page confirms that main.ts has evaluated its review-link check.
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("#app[data-immersive]")).toBeAttached();
   await expect(page.locator("#found42-review")).toHaveCount(0);
   expect(requested.filter((url) => /\/assets\/review-/.test(url))).toEqual([]);
 
@@ -63,7 +71,7 @@ test("the bar and the form say which version the feedback is for and that it is 
   await page.goto("/?review");
   const bar = page.getByRole("region", { name: "Review mode" });
   await expect(bar).toContainText("version current");
-  const form = await pick(page, page.locator("#hero-title"));
+  const form = await pick(page, page.locator(audienceHeading));
   await expect(form).toContainText("Your feedback on version current");
   await expect(form).toContainText(
     "It is posted publicly on GitHub with your feedback.",
@@ -71,15 +79,11 @@ test("the bar and the form say which version the feedback is for and that it is 
 });
 
 test("a review link stays on across pages until Exit", async ({ page }) => {
-  // This scenario picks or follows a link in the expanded desktop header.
   await page.setViewportSize({ width: 1440, height: 720 });
   await page.goto("/?review");
   const bar = page.getByRole("region", { name: "Review mode" });
   await expect(bar).toBeVisible();
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name: "Services", exact: true })
-    .click();
+  await (await sceneServiceLink(page)).click();
   await expect(page).toHaveURL(/\/services\/$/);
   await expect(bar).toBeVisible();
 
@@ -94,7 +98,6 @@ test("rewording a heading records its exact words, new words and place", async (
 }) => {
   await page.goto("/?review");
   const heading = page.locator("#audiences-title");
-  await heading.scrollIntoViewIfNeeded();
   const form = await pick(page, heading);
 
   await expect(form.getByRole("heading", { level: 2 })).toHaveText(
@@ -163,7 +166,7 @@ test("vague or unchanged answers are refused with what is missing", async ({
   page,
 }) => {
   await page.goto("/?review");
-  const form = await pick(page, page.locator("#hero-title"));
+  const form = await pick(page, page.locator(audienceHeading));
   await form.getByRole("button", { name: "Save feedback" }).click();
 
   // #122: the first Save gives one piece of guidance, not four at once.
@@ -198,24 +201,41 @@ test("vague or unchanged answers are refused with what is missing", async ({
 test("while picking, a press chooses a link instead of following it", async ({
   page,
 }) => {
-  // This scenario picks or follows a link in the expanded desktop header.
   await page.setViewportSize({ width: 1440, height: 720 });
   await page.goto("/?review");
-  const services = page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name: "Services", exact: true });
-  const form = await pick(page, services);
-  await expect(page).toHaveURL(/\/\?review$/);
+  const executives = page.locator(
+    '#audiences .reading-jumps a[href="#audience-executives"]',
+  );
+  const form = await pick(page, executives);
+  await expect(page).toHaveURL(/\/\?review#audiences$/);
   const title = form.getByRole("heading", { level: 2 });
-  await expect(title).toHaveText("You picked a link “Services”");
+  await expect(title).toHaveText("You picked a link “C-level executives”");
 
   await form.getByRole("button", { name: "Larger area" }).click();
-  await expect(title).not.toHaveText("You picked a link “Services”");
+  await expect(title).not.toHaveText("You picked a link “C-level executives”");
   await form.getByRole("button", { name: "Smaller area" }).click();
-  await expect(title).toHaveText("You picked a link “Services”");
+  await expect(title).toHaveText("You picked a link “C-level executives”");
   await expect(
     form.getByRole("button", { name: "Smaller area" }),
   ).toBeDisabled();
+});
+
+test("Escape closes the review dialog before the open Directory", async ({
+  page,
+}) => {
+  await page.goto("/?review");
+  const link = await sceneServiceLink(page);
+  await page.getByRole("button", { name: "Add feedback" }).click();
+  await link.click();
+  const form = panel(page);
+  await expect(form).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(form).toBeHidden();
+  await expect(link).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(link).toBeHidden();
 });
 
 test("layout feedback names the section it should move next to", async ({
@@ -223,7 +243,6 @@ test("layout feedback names the section it should move next to", async ({
 }) => {
   await page.goto("/?review");
   const heading = page.locator("#resources-title");
-  await heading.scrollIntoViewIfNeeded();
   const form = await pick(page, heading);
   await form.getByRole("radio", { name: /Layout/ }).check();
   await form.getByRole("radio", { name: "Move it", exact: true }).check();
@@ -252,7 +271,7 @@ test("the sent file reads plainly and carries data the import script reads", asy
   browserName,
 }, testInfo) => {
   await page.goto("/?review");
-  const form = await pick(page, page.locator("#hero-title"));
+  const form = await pick(page, page.locator(audienceHeading));
   await form.getByLabel("Change it to").fill("Claude training for your team.");
   await answer(form, { name: "Adejoke Test" });
   await form.getByRole("button", { name: "Save feedback" }).click();
@@ -276,10 +295,10 @@ test("the sent file reads plainly and carries data the import script reads", asy
   const text = readFileSync(file, "utf8");
   expect(text).toContain("# Website feedback from Adejoke Test");
   expect(text).toContain(
-    "**Where:** Home › Top of the page › Heading “Train teams. Build useful skills. Automate the work.”",
+    `**Where:** ${audienceContext} › Heading “${audienceTitle}”`,
   );
   expect(text).toContain("**Change it to**\n> Claude training for your team.");
-  expect(text).toContain("`#hero-title`");
+  expect(text).toContain("`#audiences-title`");
 
   // One engine is enough to prove the script reads what every engine writes.
   if (browserName !== "chromium") return;
@@ -299,7 +318,7 @@ test("the sent file reads plainly and carries data the import script reads", asy
     }),
   ).toThrow(/does not name a version/);
   expect(dryRun).toContain(
-    "━━ [current] Wording: Home › Heading “Train teams. Build useful skills. Automate the work.”",
+    `━━ [current] Wording: Home › Heading “${audienceTitle}”`,
   );
   expect(dryRun).toContain("Reported by **Adejoke Test**");
   expect(dryRun).toContain("1 issue would be opened");
@@ -307,7 +326,7 @@ test("the sent file reads plainly and carries data the import script reads", asy
 
 test("saved feedback can be found, edited and deleted", async ({ page }) => {
   await page.goto("/?review");
-  const form = await pick(page, page.locator("#hero-title"));
+  const form = await pick(page, page.locator(audienceHeading));
   await form.getByLabel("Change it to").fill("First version.");
   await answer(form);
   await form.getByRole("button", { name: "Save feedback" }).click();
@@ -341,14 +360,14 @@ test("on a phone the bar and form fit the screen", async ({ page }) => {
   expect(box.x).toBeGreaterThanOrEqual(16);
   expect(box.x + box.width).toBeLessThanOrEqual(390 - 16);
 
-  const form = await pick(page, page.locator("#hero-title"));
+  const form = await pick(page, page.locator(audienceHeading));
   const sheet = (await form.boundingBox())!;
   // The sheet spans the screen, less any scrollbar an engine reserves.
   expect(sheet.x).toBe(0);
   expect(sheet.width).toBeGreaterThanOrEqual(370);
   expect(sheet.y + sheet.height).toBeLessThanOrEqual(844);
   // The chosen heading stays visible above the sheet.
-  const heading = (await page.locator("#hero-title").boundingBox())!;
+  const heading = (await page.locator(audienceHeading).boundingBox())!;
   expect(heading.y).toBeLessThan(sheet.y);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
@@ -364,7 +383,7 @@ test("review mode meets the site's accessibility bar", async ({ page }) => {
       .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
       .analyze();
   expect((await audit()).violations).toEqual([]);
-  await pick(page, page.locator("#hero-title"));
+  await pick(page, page.locator(audienceHeading));
   expect((await audit()).violations).toEqual([]);
 });
 
@@ -401,7 +420,7 @@ test("Send publishes a saved draft in one click and shows its public receipt", a
     .getByRole("region", { name: "Review mode" })
     .getByRole("button", { name: /Send/ });
   await expect(send).toBeDisabled();
-  const form = await pick(page, page.locator("#hero-title"));
+  const form = await pick(page, page.locator(audienceHeading));
   await form.getByLabel("Change it to").fill("Training for your team.");
   await answer(form);
   await form.getByRole("button", { name: "Save feedback" }).click();
@@ -421,11 +440,66 @@ test("Send publishes a saved draft in one click and shows its public receipt", a
 });
 
 async function saveWording(page: Page, proposed: string) {
-  const form = await pick(page, page.getByRole("heading", { level: 1 }));
+  const heading = new URL(page.url()).pathname.endsWith("/services/")
+    ? "#engagements-title"
+    : audienceHeading;
+  const form = await pick(page, page.locator(heading));
   await form.getByLabel("Change it to").fill(proposed);
   await answer(form);
   await form.getByRole("button", { name: "Save feedback" }).click();
 }
+
+test("Show on page reopens the inactive room that owns a saved target", async ({
+  page,
+}) => {
+  await page.goto("/?review");
+  await saveWording(page, "Make the audience heading clearer.");
+  const rooms = page.getByRole("combobox", { name: "Choose a room" });
+  await rooms.selectOption("hero");
+  await expect(
+    page.locator("#hero[data-scene-ready]:not([hidden])"),
+  ).toBeVisible({
+    timeout: 20_000,
+  });
+  const pin = page.getByRole("button", { name: /^Feedback 1:/ });
+  await expect(pin).toBeHidden();
+
+  await page.getByRole("button", { name: /My feedback/ }).click();
+  await panel(page).getByRole("button", { name: "Show on page" }).click();
+  await expect(rooms).toHaveValue("audiences");
+  await expect(
+    page.locator("#audiences[data-scene-ready]:not([hidden])"),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(audienceHeading)).toBeInViewport();
+  await expect(pin).toBeVisible();
+});
+
+test("review pins and list use the new route after the shared editorial camera moves", async ({
+  page,
+}) => {
+  await page.goto("/about/?review");
+  const originalDocument = await page.evaluate(() => performance.timeOrigin);
+  await page.getByRole("link", { name: "Operator notes", exact: true }).click({
+    timeout: 20_000,
+  });
+  await expect(page).toHaveURL(/\/blog\/$/);
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(
+    originalDocument,
+  );
+  const form = await pick(page, page.locator("#essay-1 h2"));
+  await form.getByLabel("Change it to").fill("Make this Blog title clearer.");
+  await answer(form);
+  await form.getByRole("button", { name: "Save feedback" }).click();
+  await expect(
+    page.getByRole("button", { name: /^Feedback 1:/ }),
+  ).toBeVisible();
+  expect((await saved(page)).items[0].target.page).toBe("/blog/");
+  await page.getByRole("button", { name: /My feedback/ }).click();
+  await expect(
+    panel(page).getByRole("button", { name: "Show on page" }),
+  ).toBeVisible();
+});
+
 const sendButton = (page: Page) =>
   page
     .getByRole("region", { name: "Review mode" })
@@ -498,7 +572,8 @@ test("a content conflict offers an explicit new draft independently of message w
 test("a mixed receipt retains the failed draft across pages and reloads", async ({
   page,
 }) => {
-  // This scenario picks or follows a link in the expanded desktop header.
+  // This flow opens rooms on two routes, then reloads the immersive page.
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 720 });
   await page.route("https://review-submission.test/submit", async (route) => {
     const result = await confirmedResponse(route.request().postDataJSON());
@@ -511,10 +586,7 @@ test("a mixed receipt retains the failed draft across pages and reloads", async 
   });
   await page.goto("/?review");
   await saveWording(page, "A clearer opening.");
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name: "Services", exact: true })
-    .click();
+  await (await sceneServiceLink(page)).click();
   await saveWording(page, "A clearer Services heading.");
   await sendButton(page).click();
   await expect(panel(page)).toContainText("1 item published. 1 draft remains");
@@ -971,7 +1043,6 @@ test("a reviewer previews, replaces and removes a genuine screenshot on desktop 
     await page.setViewportSize(viewport);
     await page.goto("/?review");
     const heading = page.locator("#audiences-title");
-    await heading.scrollIntoViewIfNeeded();
     const png = await page.screenshot({ type: "png" });
     const form = await pick(page, heading);
     await form.getByLabel("Attach screenshot file").setInputFiles({
@@ -1006,7 +1077,6 @@ test("a reviewer previews, replaces and removes a genuine screenshot on desktop 
 async function saveScreenshotFeedback(page: Page) {
   await page.goto("/?review");
   const heading = page.locator("#audiences-title");
-  await heading.scrollIntoViewIfNeeded();
   const png = await page.screenshot({ type: "png" });
   const form = await pick(page, heading);
   await form

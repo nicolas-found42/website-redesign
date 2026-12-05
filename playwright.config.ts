@@ -3,6 +3,9 @@ export default defineConfig({
   testDir: "./tests",
   fullyParallel: !process.env.CI,
   workers: 2,
+  // Hosted workers can take longer to paint a software-rendered 3D room.
+  // Keep the assertions and explicit per-test clocks intact.
+  ...(process.env.CI ? { timeout: 60_000, expect: { timeout: 15_000 } } : {}),
   reporter: process.env.CI
     ? [
         ["dot"],

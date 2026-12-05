@@ -1,3 +1,4 @@
+import { scrollSceneBy } from "./scene-viewport";
 import {
   AmbientLight,
   DirectionalLight,
@@ -204,7 +205,7 @@ export function prepareReportCast(
     if (viewportWidth !== innerWidth && anchor) {
       const box = anchor.panel.getBoundingClientRect();
       if (box.height)
-        scrollBy({
+        scrollSceneBy({
           top: box.top + anchor.through * box.height - readerY,
           behavior: "instant",
         });
@@ -305,7 +306,7 @@ export function prepareReportCast(
     childList: true,
   });
   panelNodes.forEach((panel) => observer.observe(panel));
-  addEventListener("scroll", schedule, { passive: true });
+  addEventListener("scroll", schedule, { capture: true, passive: true });
   addEventListener("resize", schedule);
   report.addEventListener("toggle", schedule, true);
   schedule();
@@ -315,7 +316,7 @@ export function prepareReportCast(
     cancelAnimationFrame(scheduled);
     observer.disconnect();
     content.disconnect();
-    removeEventListener("scroll", schedule);
+    removeEventListener("scroll", schedule, true);
     removeEventListener("resize", schedule);
     report.removeEventListener("toggle", schedule, true);
     panelNodes.forEach(invalidate);

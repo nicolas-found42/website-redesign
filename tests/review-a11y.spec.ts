@@ -1,4 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
+import {
+  audienceContext,
+  audienceHeading,
+  audienceTitle,
+  showReviewTarget,
+} from "./review-scene";
 
 /**
  * Review-mode visual accessibility (#124) and colour semantics (#128), plus the
@@ -10,11 +16,13 @@ import { test, expect, type Page } from "@playwright/test";
 
 const VIEW = "#found42-review";
 
-/** Starts picking and opens the form on the hero heading. */
+/** Starts picking and opens the form on a heading in the audience room. */
 async function openForm(page: Page) {
   await page.goto("/?review");
+  const heading = page.locator(audienceHeading);
+  await showReviewTarget(page, heading);
   await page.getByRole("button", { name: "Add feedback" }).click();
-  await page.locator("#hero-title").click();
+  await heading.click();
   const form = page.getByRole("dialog");
   await expect(form).toBeVisible();
   return form;
@@ -419,13 +427,11 @@ test("#126: the pinned quote names the surrounding context, not just the words",
   await page.setViewportSize({ width: 390, height: 844 });
   await openForm(page);
   // The quote carries its own words…
-  await expect(page.locator(`${VIEW} .current`)).toContainText(
-    "Train teams. Build useful skills. Automate the work.",
-  );
+  await expect(page.locator(`${VIEW} .current`)).toContainText(audienceTitle);
   // …and where they sit on the page, so the reviewer can place them without
   // collapsing the sheet to re-read the dimmed page behind it.
   const context = page.locator(`${VIEW} [data-current-where]`);
-  await expect(context).toHaveText("Home › Top of the page");
+  await expect(context).toHaveText(audienceContext);
   expect(
     await page.evaluate((view) => {
       const root = document.querySelector(view)!.shadowRoot!;
@@ -439,7 +445,7 @@ test("#126: the pinned quote names the surrounding context, not just the words",
         text: where.textContent,
       };
     }, VIEW),
-  ).toEqual({ inside: true, visible: true, text: "Home › Top of the page" });
+  ).toEqual({ inside: true, visible: true, text: audienceContext });
 });
 
 test("#126: pinned/scroll styling keeps the pinned phone geometry", async ({
@@ -449,22 +455,25 @@ test("#126: pinned/scroll styling keeps the pinned phone geometry", async ({
   // move the sheet or hide the chosen heading behind it.
   await page.setViewportSize({ width: 390, height: 844 });
   const form = await openForm(page);
-  const geometry = await page.evaluate((view) => {
-    const root = document.querySelector(view)!.shadowRoot!;
+  const geometry = await page.evaluate(
+    ({ view, headingSelector }) => {
+      const root = document.querySelector(view)!.shadowRoot!;
 
-    const sheet = root.querySelector(".panel[open]")!.getBoundingClientRect();
-    const heading = document
-      .querySelector("#hero-title")!
-      .getBoundingClientRect();
-    return {
-      x: +sheet.x.toFixed(1),
-      width: +sheet.width.toFixed(1),
-      bottom: +(sheet.y + sheet.height).toFixed(1),
-      sheetY: +sheet.y.toFixed(1),
-      headingY: +heading.y.toFixed(1),
-      scrollWidth: document.documentElement.scrollWidth,
-    };
-  }, VIEW);
+      const sheet = root.querySelector(".panel[open]")!.getBoundingClientRect();
+      const heading = document
+        .querySelector(headingSelector)!
+        .getBoundingClientRect();
+      return {
+        x: +sheet.x.toFixed(1),
+        width: +sheet.width.toFixed(1),
+        bottom: +(sheet.y + sheet.height).toFixed(1),
+        sheetY: +sheet.y.toFixed(1),
+        headingY: +heading.y.toFixed(1),
+        scrollWidth: document.documentElement.scrollWidth,
+      };
+    },
+    { view: VIEW, headingSelector: audienceHeading },
+  );
   expect(geometry.x).toBe(0);
   expect(geometry.width).toBeGreaterThanOrEqual(370);
   expect(geometry.bottom).toBeLessThanOrEqual(844);

@@ -1,4 +1,5 @@
 import { expect as assert, test } from "@playwright/test";
+import { waitForRoom } from "./immersive-room";
 
 const expect = assert.configure({ timeout: 15_000 });
 test.describe.configure({ timeout: 60_000 });
@@ -33,24 +34,30 @@ test("the ordinary Chromium dev page enters the working 3D press", async ({
   ).toBe(true);
 });
 
-test("the opening stays operable after the press asset fails [production]", async ({
+test("a failed model keeps room recovery operable without a flat page [production]", async ({
   page,
 }) => {
-  const model = page.waitForRequest(/\/foundry-(portrait|landscape)\.glb$/);
-  await page.route(/\/foundry-(portrait|landscape)\.glb$/, (route) =>
-    route.abort(),
-  );
+  const model = /\/foundry-(portrait|landscape)\.glb$/;
+  await page.route(model, (route) => route.abort());
   await page.goto(version);
-  await model;
   await expect(page.locator("[data-press-live]")).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Train teams. Build useful skills. Automate the work.",
-  );
-  await page
-    .locator("#hero")
-    .getByRole("link", { name: "Talk to us", exact: true })
-    .click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.locator("#current-entry picture img")).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: /couldn’t open/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reload room" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "All versions" })).toBeVisible();
+  await expect(
+    page.locator(".site-header, .services-stage, [data-exhibit]"),
+  ).toHaveCount(0);
+  await expect(page.locator("#hero")).toHaveAttribute("inert", "");
+  await page.mouse.wheel(0, 8000);
+  expect(
+    await page.evaluate(() => [
+      scrollY,
+      document.scrollingElement!.scrollHeight - innerHeight,
+    ]),
+  ).toEqual([0, 0]);
 });
 
 test("a delayed first model frame still enters the 3D press [production]", async ({
@@ -87,10 +94,12 @@ test("a delayed first model frame still enters the 3D press [production]", async
   ).toBeVisible({ timeout: 20_000 });
 });
 
-test("a late 3D entrance keeps a pressed scorecard key in place [production]", async ({
+test("a scorecard anchor waits inside the selected room during a delayed renderer [production]", async ({
   page,
+  browserName,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  // eslint-disable-next-line playwright/no-skipped-test -- This checks live authored WebGL.
+  test.skip(browserName !== "chromium", "Requires the live scorecard hall.");
   const outline = "**/space-grotesk-reading.json";
   let release!: () => void;
   const pending = new Promise<void>((resume) => (release = resume));
@@ -99,75 +108,57 @@ test("a late 3D entrance keeps a pressed scorecard key in place [production]", a
     await route.continue();
   });
   const requested = page.waitForRequest(outline);
-  await page.goto(version + "resources/", { waitUntil: "domcontentloaded" });
   try {
+    await page.goto(version + "resources/#scorecard", {
+      waitUntil: "domcontentloaded",
+    });
     await requested;
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    const answer = page.getByRole("button", { name: "ChatGPT", exact: true });
-    await answer.scrollIntoViewIfNeeded();
-    const before = await answer.boundingBox();
-    if (!before) throw new Error("The scorecard key has no bounds.");
-    await page.mouse.move(
-      before.x + before.width / 2,
-      before.y + before.height / 2,
-    );
-    await page.mouse.down();
+    const scorecard = page.locator("#scorecard");
+    await expect(scorecard).toHaveAttribute("inert", "");
+    await expect(page.locator("#current-entry picture img")).toBeVisible();
+    await expect(page.locator(".scene-recovery")).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: "ChatGPT", exact: true }),
+    ).toHaveCount(0);
+    await page.mouse.wheel(0, 6000);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
     release();
-    await expect(
-      page.locator("#scorecard[data-hall-live] > canvas"),
-    ).toBeVisible({ timeout: 30_000 });
-    await expect(
-      page.locator("#scorecard-app[data-scorecard-proof] canvas"),
-    ).toBeVisible();
-    const after = await answer.boundingBox();
-    expect(Math.abs((after?.y ?? Infinity) - before.y)).toBeLessThanOrEqual(2);
-    await page.mouse.up();
+    await waitForRoom(page, "#scorecard");
+    await page.getByRole("button", { name: "ChatGPT", exact: true }).click();
     await expect(page.getByText("Question 2 of 18")).toBeVisible();
   } finally {
     release();
   }
 });
 
-test("the live entrance preserves a native navigation click already in progress [production]", async ({
+test("a slow opening cannot replace a later room selection [production]", async ({
   page,
+  browserName,
 }) => {
-  await page.setViewportSize({ width: 1366, height: 720 });
+  // eslint-disable-next-line playwright/no-skipped-test -- This checks selection while a live GLB request is pending.
+  test.skip(browserName !== "chromium", "Requires the live consultation room.");
+  const asset = /\/foundry-(portrait|landscape)\.glb$/;
   let release!: () => void;
   const loading = new Promise<void>((resume) => (release = resume));
-  await page.route(
-    /\/(?:foundry-landscape\.glb|space-grotesk-reading\.json)$/,
-    async (route) => {
-      await loading;
-      try {
-        await route.continue();
-      } catch {
-        // The preserved navigation can leave before an asset finishes.
-      }
-    },
-  );
-  await page.goto(version + "resources/", { waitUntil: "domcontentloaded" });
+  await page.route(asset, async (route) => {
+    await loading;
+    await route.continue().catch(() => undefined);
+  });
+  const requested = page.waitForRequest(asset);
   try {
-    const services = page
-      .getByRole("banner")
-      .getByRole("link", { name: "Services", exact: true });
-    const bounds = await services.boundingBox();
-    if (!bounds) throw new Error("The native navigation has no bounds.");
-    await page.mouse.move(
-      bounds.x + bounds.width / 2,
-      bounds.y + bounds.height / 2,
-    );
-    await page.mouse.down();
+    await page.goto(version, { waitUntil: "domcontentloaded" });
+    await requested;
+    await page
+      .getByRole("combobox", { name: "Choose a room" })
+      .selectOption("contact");
+    await waitForRoom(page, "#contact");
     release();
-    await expect(
-      page
-        .locator(
-          ".page-opening[data-world-mounted] > [data-press-stage] > canvas, .page-opening [data-world-mounted] > canvas",
-        )
-        .first(),
-    ).toBeVisible();
-    await expect(services).toBeInViewport();
-    await page.mouse.up();
-    await expect(page).toHaveURL(version + "services/");
+    await expect(page.locator("#hero")).toBeHidden();
+    await expect(page.locator("#contact")).toHaveAttribute(
+      "data-scene-ready",
+      "",
+    );
+    expect(await page.evaluate(() => scrollY)).toBe(0);
   } finally {
     release();
   }
@@ -305,6 +296,7 @@ for (const [width, height] of [
     await page.getByRole("button", { name: "Claude", exact: true }).click();
     await expect(page.getByText("Question 2 of 18")).toBeVisible();
     await page.goBack();
+    const resumedDispatch = await canvas.elementHandle();
 
     await entrance
       .getByRole("link", { name: "Return to assembly", exact: true })
@@ -312,16 +304,15 @@ for (const [width, height] of [
     await expect(page).toHaveURL(version + "#press-workflows");
     await expect(entrance).toHaveAttribute("data-press-moving", "");
     await expect(entrance).toHaveAttribute("data-press-room", "assembly");
-    expect(await original.evaluate((surface) => surface.isConnected)).toBe(
-      true,
-    );
+    expect(
+      await resumedDispatch?.evaluate((surface) => surface.isConnected),
+    ).toBe(true);
     await page.goBack();
     await expect(entrance).toHaveAttribute("data-press-room", "dispatch");
     await expect(page.getByText("Question 2 of 18")).toBeAttached();
-    const final = await canvas.elementHandle();
-    expect(
-      await original.evaluate((surface, rest) => surface === rest, final),
-    ).toBe(true);
+    expect(await original.evaluate((surface) => surface.isConnected)).toBe(
+      false,
+    );
   });
 }
 
@@ -354,49 +345,34 @@ test("a pending gate model does not block the existing assembly [production]", a
   }
 });
 
-test("Back follows the latest resource anchor after the camera lands [production]", async ({
+test("Back follows the latest resource anchor across active rooms [production]", async ({
   page,
   browserName,
 }) => {
-  // eslint-disable-next-line playwright/no-skipped-test -- Requires the live worker and deferred visual arrival.
+  // eslint-disable-next-line playwright/no-skipped-test -- Requires the live dispatch and reading rooms.
   test.skip(browserName !== "chromium", "Requires the worker-backed passage.");
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1366, height: 900 });
-  await page.goto(version + "#press-workflows");
-  const entrance = page.locator(
-    "#main > [data-press][data-press-live]:first-of-type",
-  );
-  // The headless software renderer can still be presenting the room at 15s.
-  const expectRoom = (room: "assembly" | "dispatch") =>
-    expect(entrance).toHaveAttribute("data-press-room", room, {
-      timeout: 30_000,
-    });
-  await expectRoom("assembly");
-  await entrance
-    .getByRole("link", { name: "Free resources", exact: true })
-    .click();
-  await expectRoom("dispatch");
-  await entrance
+  await page.goto(version + "resources/");
+  const opening = await waitForRoom(page, "#opening");
+  await opening
     .getByRole("link", { name: "AI Readiness Scorecard", exact: true })
     .click();
-  await expect(page).toHaveURL(version + "resources/#scorecard");
-  await entrance
+  await waitForRoom(page, "#scorecard");
+  await page
+    .getByRole("combobox", { name: "Choose a room" })
+    .selectOption("opening");
+  await waitForRoom(page, "#opening");
+  await opening
     .getByRole("link", { name: "C-Level AI Toolkit", exact: true })
     .click();
   await expect(page).toHaveURL(version + "resources/#toolkit");
-  await entrance
-    .getByRole("link", { name: "Return to assembly", exact: true })
-    .click();
-  await expect(page).toHaveURL(version + "#press-workflows");
-  await expectRoom("assembly");
+  await waitForRoom(page, "#resource-rack");
+  await expect(page.locator("#toolkit h2")).toBeInViewport();
 
   await page.goBack();
-  await expect(page).toHaveURL(version + "resources/#toolkit");
-  await expect(entrance).toHaveAttribute("data-press-moving", "");
-  await expectRoom("dispatch");
+  await waitForRoom(page, "#opening");
   await page.goBack();
   await expect(page).toHaveURL(version + "resources/#scorecard");
-  await expectRoom("dispatch");
+  await waitForRoom(page, "#scorecard");
   await expect(page.locator("#scorecard h2")).toBeInViewport();
 });
 
@@ -457,32 +433,22 @@ test("a late landscape model cannot replace the portrait stage [production]", as
   }
 });
 
-test("unsupported supplemental lettering retains native copy and forced colors [production]", async ({
+test("forced colors keeps the modeled room and its semantic heading [production]", async ({
   page,
   browserName,
 }) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- Checks a live press with deliberately unavailable supplemental glyphs.
+  test.skip(browserName !== "chromium", "Requires the live press.");
   await page.route("**/space-grotesk-outline.json", (route) =>
     route.fulfill({ json: {} }),
   );
-  if (browserName === "chromium") {
-    const glyphs = page.waitForResponse("**/space-grotesk-outline.json");
-    await page.goto(version + "about/");
-    const press = page.locator("[data-press-live]");
-    await expect(press.locator("[data-press-stage] canvas")).toBeVisible();
-    await glyphs;
-  } else {
-    await page.goto(version + "about/");
-  }
-
-  await expect(page.locator("[data-masthead-live]")).toHaveCount(0);
-  await expect(
-    page.getByRole("banner").getByRole("link", { name: "Found42 home" }),
-  ).toBeVisible();
   await page.emulateMedia({ forcedColors: "active" });
-  await expect(page.locator("[data-press-stage] canvas")).toHaveCount(0);
-  const title = page.getByRole("heading", { level: 1 });
-  await expect(title).toBeVisible();
-  await expect(title).not.toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  await page.goto(version + "about/");
+  await waitForRoom(page, "#opening");
+  await expect(
+    page.getByRole("heading", { name: "Built for operators." }),
+  ).toBeAttached();
+  await expect(page.locator(".site-header, [data-exhibit]")).toHaveCount(0);
 });
 
 test("the narrow essay press keeps each physical tap on its own plate [production]", async ({
@@ -492,26 +458,14 @@ test("the narrow essay press keeps each physical tap on its own plate [productio
   const context = await browser.newContext({
     viewport: { width: 320, height: 568 },
     hasTouch: true,
-    isMobile: true,
+    isMobile: browserName !== "firefox",
     reducedMotion: "reduce",
   });
   try {
     const page = await context.newPage();
     await page.goto(version + "blog/");
-    if (browserName !== "chromium") {
-      const essay = page.locator("#essay-2 summary");
-      await essay.tap();
-      await expect(page.locator("#essay-2 details")).toHaveAttribute(
-        "open",
-        "",
-      );
-      return;
-    }
-    const live = page.locator("[data-press-live]");
-    const stage = live.locator("[data-press-stage]");
-    await stage.evaluate((element) =>
-      element.scrollIntoView({ block: "center", behavior: "instant" }),
-    );
+    const live = page.locator("#opening[data-press-live][data-scene-ready]");
+    await expect(live.locator("canvas")).toBeVisible();
     const essay = live.locator('[data-press-key="blog-essay-2"]');
     const targets = await live.locator("[data-press-key]").evaluateAll((keys) =>
       keys.map((key) => {
@@ -535,6 +489,9 @@ test("the narrow essay press keeps each physical tap on its own plate [productio
     }
     await essay.tap();
     await expect(page).toHaveURL(version + "blog/#essay-2");
+    await expect(
+      page.locator("#essays[data-scene-ready] canvas"),
+    ).toBeVisible();
     await expect(page.locator("#essay-2 details")).toHaveAttribute("open", "");
     await expect(page.locator("#essay-3 details")).not.toHaveAttribute("open");
   } finally {
@@ -561,23 +518,23 @@ test("resizing a live press leaves the document within the viewport [production]
       `page width after resizing to ${width}`,
     ).toBeLessThanOrEqual(width);
   }
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator(".scene-navigation")).toBeVisible();
+  expect(
+    await page.evaluate(() => [
+      scrollY,
+      document.scrollingElement!.scrollHeight - innerHeight,
+    ]),
+  ).toEqual([0, 0]);
 });
 
 test("editorial rooms keep one world during route and history changes [production]", async ({
   page,
   browserName,
 }) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- Checks actual retained WebGL across camera history.
+  test.skip(browserName !== "chromium", "Requires live editorial rooms.");
   test.setTimeout(100_000);
   await page.goto(version + "about/");
-  if (browserName !== "chromium") {
-    await expect(
-      page.getByRole("heading", { name: "Built for operators." }),
-    ).toBeVisible();
-    await page.goto(version + "blog/#essay-2");
-    await expect(page.locator("#essay-2 summary")).toBeVisible();
-    return;
-  }
   const live = page.locator("[data-press-live]");
   const canvas = live.locator("[data-press-stage] canvas");
   await expect(canvas).toHaveCount(1);
@@ -610,10 +567,12 @@ test("editorial rooms keep one world during route and history changes [productio
   });
   await page.goForward();
   const essay = live.locator('[data-press-key="blog-essay-2"]');
+  await expect(essay).toBeVisible({ timeout: 26_000 });
+  expect(await surface?.evaluate((node) => node.isConnected)).toBe(true);
   await essay.click();
   await expect(page).toHaveURL(version + "blog/#essay-2");
+  await waitForRoom(page, "#essays");
   await expect(page.locator("#essay-2 details")).toHaveAttribute("open", "");
-  expect(await surface?.evaluate((node) => node.isConnected)).toBe(true);
   await surface?.dispose();
 });
 
@@ -623,6 +582,7 @@ test("the real scorecard carries its result into the proof and keeps its actions
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto(version + "resources/#scorecard");
+  await waitForRoom(page, "#scorecard");
   const host = page.getByRole("group", { name: "AI Readiness Scorecard" });
   for (let step = 1; step <= 18; step++) {
     await expect(host.getByText(`Question ${step} of 18`)).toBeVisible();

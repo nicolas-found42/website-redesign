@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { waitForRoom } from "./immersive-room";
 
 test("meeting journey reads in order and separates audiences from delivery", async ({
   page,
@@ -24,6 +25,8 @@ test("meeting journey reads in order and separates audiences from delivery", asy
       .locator("main section[id]")
       .evaluateAll((nodes) => nodes.map((n) => n.id)),
   ).toEqual([
+    "opening",
+    "registration",
     "scorecard",
     "toolkit",
     "playbook",
@@ -40,7 +43,8 @@ test("the scorecard provides its report locally and retires the original provide
   page,
 }) => {
   test.setTimeout(60_000);
-  await page.goto("/resources/");
+  await page.goto("/resources/#scorecard");
+  await waitForRoom(page, "#scorecard");
   const app = page.getByRole("group", { name: "AI Readiness Scorecard" });
   await expect(app).toContainText("Question 1 of 18");
   await expect(page.locator('a[href*="scoreapp"]')).toHaveCount(0);
@@ -49,6 +53,7 @@ test("the scorecard provides its report locally and retires the original provide
   for (let question = 1; question <= 18; question++) {
     await expect(app.getByText(`Question ${question} of 18`)).toBeVisible();
     await app.locator("[data-readiness-answer]").last().press("Enter");
+    await expect(app.locator("h3")).toBeFocused();
   }
   await app.getByRole("button", { name: /See my report/ }).click();
   await expect(app).toContainText("Stage 3 of 3: Ready to scale");

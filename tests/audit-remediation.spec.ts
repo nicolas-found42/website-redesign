@@ -1,4 +1,3 @@
-import { failOpeningModels } from "./workshop-recovery";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -14,15 +13,25 @@ const box = async (page: Page, selector: string) => {
   return bounds!;
 };
 
+const offsets = (page: Page) =>
+  page.locator("#app[data-immersive]").evaluate((element) => ({
+    document: window.scrollY,
+    room: element.scrollTop,
+  }));
+
+async function consultation(page: Page) {
+  await page.goto("/#contact");
+  return page.locator("#contact").getByRole("link", { name: "Talk to us" });
+}
+
 test("F01: a wheel over the inquiry dialog scrolls the dialog, not the page behind it", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 560 });
-  await page.goto("/resources/");
-  await page.getByRole("link", { name: /Talk to our team/ }).press("Enter");
+  await (await consultation(page)).press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  const beforeWheel = await page.evaluate(() => scrollY);
+  const beforeWheel = await offsets(page);
   // The dialog is taller than the window, which is the case that failed.
   expect(await dialog.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(
     true,
@@ -33,45 +42,39 @@ test("F01: a wheel over the inquiry dialog scrolls the dialog, not the page behi
   await expect
     .poll(() => dialog.evaluate((el) => el.scrollTop))
     .toBeGreaterThan(0);
-  expect(await page.evaluate(() => scrollY)).toBe(beforeWheel);
+  expect(await offsets(page)).toEqual(beforeWheel);
 });
 
-test("F01: a wheel over the open mobile menu scrolls the menu, not the page", async ({
+test("F01: a wheel over the open Directory leaves the viewport fixed and links reachable", async ({
   page,
 }) => {
-  await failOpeningModels(page.context());
-  await page.setViewportSize({ width: 900, height: 360 });
+  await page.setViewportSize({ width: 390, height: 568 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Menu" }).click();
-  const nav = page.locator("#navigation");
-  expect(await nav.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(
-    true,
-  );
-  await page.mouse.move(450, 200);
-  await page.mouse.wheel(0, 400);
-  await expect
-    .poll(() => nav.evaluate((el) => el.scrollTop))
-    .toBeGreaterThan(0);
-  expect(await page.evaluate(() => scrollY)).toBe(0);
-  await expect(nav.getByRole("link", { name: /Talk to us/ })).toBeInViewport();
-  // The toggle sits above the panel, not inside it: a wheel there must not
-  // move the page behind the menu either.
-  const toggle = await page.locator(".menu-toggle").boundingBox();
+  const hero = page.locator("#hero");
+  await expect(hero).toHaveAttribute("data-scene-ready", "", {
+    timeout: 18_000,
+  });
+  const nav = hero.getByRole("navigation", { name: "Found42 directory" });
+  await nav.getByRole("button", { name: "Site directory" }).click();
+  const inquiry = nav.getByRole("link", { name: "Talk to us" });
+  await expect(inquiry).toBeInViewport();
+  const bounds = await inquiry.boundingBox();
   await page.mouse.move(
-    toggle!.x + toggle!.width / 2,
-    toggle!.y + toggle!.height / 2,
+    bounds!.x + bounds!.width / 2,
+    bounds!.y + bounds!.height / 2,
   );
-  await page.mouse.wheel(0, 400);
-  await page.waitForTimeout(600);
-  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.mouse.wheel(0, 1250);
+  await expect(
+    nav.getByRole("button", { name: "Close directory" }),
+  ).toBeInViewport();
+  expect(await offsets(page)).toEqual({ document: 0, room: 0 });
+  await expect(inquiry).toBeInViewport();
 });
 
 test("F02, F06: the inquiry backdrop and focus dismissal still work", async ({
   page,
 }) => {
-  await failOpeningModels(page.context());
-  await page.goto("/resources/");
-  const trigger = page.getByRole("link", { name: /Talk to our team/ });
+  const trigger = await consultation(page);
   await trigger.click();
   const dialog = page.getByRole("dialog");
   // A click inside the dialog's own box never dismisses it…
@@ -87,8 +90,7 @@ test("F02, F06: the inquiry backdrop and focus dismissal still work", async ({
 test("F03, F17: the live inquiry handoff is accessible and honest", async ({
   page,
 }) => {
-  await page.goto("/resources/");
-  await page.getByRole("link", { name: /Talk to our team/ }).click();
+  await (await consultation(page)).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText(
     "consultation inquiry, not reserving a meeting",
@@ -104,81 +106,69 @@ test("F03, F17: the live inquiry handoff is accessible and honest", async ({
   expect(result.violations).toEqual([]);
 });
 
-test("F05: the open menu shows how to close it", async ({ page }) => {
-  await failOpeningModels(page.context());
+test("F05: the 3D Directory provides an explicit close action and handles Escape", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const toggle = page.locator(".menu-toggle");
-  await expect(toggle).toHaveAccessibleName("Menu");
-  await toggle.click();
-  await expect(toggle).toHaveAccessibleName("Close menu");
-  await expect(toggle.locator(".icon").last()).toBeVisible();
-  await expect(toggle.locator(".icon").first()).toBeHidden();
-  await toggle.click();
-  await expect(toggle).toHaveAccessibleName("Menu");
-  await expect(toggle.locator(".icon").first()).toBeVisible();
+  const nav = page
+    .locator("#hero")
+    .getByRole("navigation", { name: "Found42 directory" });
+  const open = nav.getByRole("button", { name: "Site directory" });
+  const close = nav.getByRole("button", { name: "Close directory" });
+  await open.click();
+  await expect(close).toBeVisible();
+  await close.press("Escape");
+  await expect(close).toBeHidden();
+  await expect(open).toBeFocused();
+  await open.press("Enter");
+  await close.click();
+  await expect(open).toBeVisible();
 });
 
-test("F07: a control reached by tabbing backwards is not left under the sticky header", async ({
+test("F07: backwards tabbing in the Services catalog keeps the focused link inside its viewport", async ({
   page,
   browserName,
 }) => {
-  await failOpeningModels(page.context());
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/resources/");
-  await page.locator("#contact .contact-action").focus();
+  await page.goto("/services/#formats");
+  const catalog = page.locator("#training-catalog");
+  await expect(catalog).toHaveAttribute("data-hall-live", "", {
+    timeout: 18_000,
+  });
+  const formatLinks = page
+    .locator("#formats")
+    .getByRole("link", { name: /^Inquire about/ });
+  await formatLinks.nth(3).focus();
   const back =
     browserName === "webkit" && process.platform === "darwin"
       ? "Alt+Shift+Tab"
       : "Shift+Tab";
-  for (let step = 0; step < 30; step++) {
+  for (const previous of [2, 1, 0]) {
     await page.keyboard.press(back);
-    // Firefox scrolls a focused text field's caret into view a frame or two
-    // after focus lands. Pressed faster than that — no visitor is — the late
-    // scroll lands after focus has moved on and drags the page back to the
-    // field, leaving the next control off-screen. Two frames is a keypress at
-    // human speed.
-    await page.evaluate(
-      () =>
-        new Promise((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve)),
-        ),
-    );
-    // Some engines bring the focused control into view a frame later; the
-    // assertion is about where it comes to rest.
-    await page.waitForFunction(() => {
-      const box = document.activeElement!.getBoundingClientRect();
-      return box.bottom > 0 && box.top < innerHeight;
-    });
-    const { top, header, inHeader, skip, label } = await page.evaluate(() => {
-      const active = document.activeElement as HTMLElement;
-      return {
-        label: active.textContent,
-        top: active.getBoundingClientRect().top,
-        header: document.querySelector(".site-header")!.getBoundingClientRect()
-          .bottom,
-        inHeader: !!active.closest(".site-header"),
-        skip: active.matches(".skip-link, body, #main"),
-      };
-    });
-    if (inHeader || skip) break;
-    expect(top, `step ${step}: ${label}`).toBeGreaterThanOrEqual(header - 1);
+    await expect(formatLinks.nth(previous)).toBeFocused();
+    await expect(formatLinks.nth(previous)).toBeInViewport();
   }
+  expect((await offsets(page)).document).toBe(0);
 });
 
 test("F10, F12: the resources column is centered, and industry grids draw one rule", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
+  await page.goto("/#resources");
+  await expect(page.locator(".home-annex")).toHaveAttribute(
+    "data-hall-live",
+    "",
+  );
   const grid = await box(page, ".resource-grid");
   const resources = await box(page, ".resources");
   const leftInset = grid.x - resources.x;
   const rightInset = resources.x + resources.width - (grid.x + grid.width);
   expect(Math.abs(leftInset - rightInset)).toBeLessThanOrEqual(1);
 
-  await page.goto("/industries/private-equity/");
+  await page.goto("/industries/private-equity/#industry-work");
   const industryHead = await box(page, ".on-ink .section-head");
   const industryGrid = await box(page, ".industry-grid");
   expect(
@@ -200,6 +190,9 @@ test("F15: page openings do not skip a heading level", async ({ page }) => {
     "/blog/",
   ]) {
     await page.goto(path);
+    await expect(
+      page.locator("[data-scene-room]:not([hidden])"),
+    ).toHaveAttribute("data-scene-ready", "", { timeout: 18_000 });
     const result = await new AxeBuilder({ page })
       .withRules(["heading-order"])
       .analyze();

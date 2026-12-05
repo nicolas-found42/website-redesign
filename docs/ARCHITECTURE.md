@@ -59,11 +59,16 @@ The production base is `/website-redesign/`. The hub is `/index.html`; each
 version publishes under `/website-redesign/<slug>/`, and Pages serves the hub's
 own `/404.html` for every missing path. The build also emits `versions.json`
 and `previews/`. The hub and each version's rendered pages carry
-`noindex, nofollow`. JavaScript
-enhances those pages; normal anchors handle navigation and browser history.
-Unknown paths render a dedicated missing-page view rather than the homepage.
-Forms are disabled until their validation handlers are attached, preventing
-accidental native submission when scripts fail.
+`noindex, nofollow`. Current's direct entries carry route titles and
+descriptions and paint a responsive still of the opening scene. The browser
+module mounts the site's rooms and interactions. When JavaScript is disabled
+or the entry module fails, the still keeps a link back to the hub. Other
+versions keep their own rendering strategy. Unknown paths return the hub's
+missing-page view.
+
+Current keeps the frame from the outgoing room while it releases that renderer
+and draws the next room. The new room takes over once its canvas has painted.
+The fixed scene viewport retains reading scroll within the selected room.
 
 `.github/workflows/pages.yml` verifies PRs and deploys **only `dist`** after a
 merge to `main`. Audit captures, research, scripts and tests are outside the

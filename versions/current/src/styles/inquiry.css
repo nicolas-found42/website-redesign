@@ -125,6 +125,35 @@
 .site-dialog .inquiry-next {
   margin-top: 8px;
 }
+
+/* Keep the handoff readable if the desk cannot be rendered. */
+.site-dialog[data-inquiry-surface]:not([data-inquiry-desk]) {
+  color: #302922;
+  background: #cbbfac;
+  border-color: #263943;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 0 0 4px #263943,
+    inset 0 0 0 7px #ad9070;
+}
+.site-dialog[data-inquiry-surface]:not([data-inquiry-desk])
+  :is(.action, .dialog-close) {
+  color: #512a23;
+  background: #c9aa88;
+  border-color: #947552;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #947552;
+}
+#app .site-dialog[data-inquiry-surface] .action {
+  transition: none;
+}
+#app[data-immersive] .site-dialog[data-inquiry-surface] .action {
+  /* The native hit area and focus outline share the cast key's position. */
+  translate: none;
+}
+.site-dialog[data-inquiry-surface] .action::before {
+  content: none;
+}
 .direct-contact {
   margin-top: 20px;
 }

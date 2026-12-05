@@ -1,7 +1,6 @@
 import { claudeGloss, destinationRegister } from "../content";
 import { arrow, icon } from "../icons";
 import { sitePath } from "../paths";
-import { folioGrip, workingObjects } from "../depth/exhibit-markup";
 import { dispatchLinks, pressStage } from "../depth/press-markup";
 
 /**
@@ -28,13 +27,11 @@ export function hero() {
     <a class="action action--ghost" href="${sitePath("resources/")}" data-press-key="resources" data-press-controls="strike">Explore free resources ${arrow}</a>
    </div>
   </div>
-  ${workingObjects("workshops", true)}
   <figure class="hero-proof" aria-labelledby="hero-proof-title">
    <p class="note" id="hero-proof-title" data-press-copy="participant-heading">What a participant said</p>
    <blockquote><p data-press-copy="quotation">“What stood out in the C-Level AI workshop was how practical it was.”</p></blockquote>
    <figcaption data-press-copy="attribution">Paul Keely · Co-founder and Managing Director, Palladium Security LLC</figcaption>
   </figure>
-  ${folioGrip("companies")}
  </div>
  <nav class="press-chapters" aria-label="Press chapters">
   <a href="${sitePath("services/#service-training")}" data-press-key="workshops" data-press-controls="strike">Workshops</a>
@@ -48,7 +45,7 @@ export function hero() {
   ${dispatchLinks(true)}
  </nav>
 </section>
-<div class="opening-brief" data-press data-press-start="chapter" data-press-asset="briefing" data-press-position="0.22" data-press-name="Opening brief">
+<div id="opening-brief" class="opening-brief" data-press data-press-start="chapter" data-press-asset="briefing" data-press-position="0.22" data-press-name="Opening brief">
  ${pressStage("briefing")}
 </div>`;
 }
