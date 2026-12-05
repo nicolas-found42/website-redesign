@@ -29,7 +29,7 @@ import { openWorldDirectory } from "./world-directory";
 import { openPortraitRelief } from "./portrait-relief";
 import { directoryMotion } from "./directory-motion";
 import { joinSharedHousing } from "./shared-housing";
-import { keepReadingPosition } from "./keep-reading-position";
+import { keepReadingPosition, waitForInquiry } from "./keep-reading-position";
 
 const typeNodes =
   "h1, h2, h3, h4, p, dt, dd, li:not(:has(a)), figcaption, summary, a";
@@ -148,6 +148,7 @@ export async function prepareReadingHall(
   let covered: { start: number; end: number } | undefined;
   let inView = false;
   let closed = false;
+  let awaitingInquiry = false;
   let travelUntil = 0;
   let last = performance.now();
   let previousGate = -1;
@@ -431,7 +432,21 @@ export async function prepareReadingHall(
 
   function draw() {
     frame = 0;
-    if (closed) return;
+    if (closed || awaitingInquiry) return;
+    const promoting =
+      !hall.hasAttribute("data-hall-live") ||
+      (directory && !hall.hasAttribute("data-world-mounted"));
+    if (promoting) {
+      const waiting = waitForInquiry(hall, signal);
+      if (waiting) {
+        awaitingInquiry = true;
+        void waiting.then(() => {
+          awaitingInquiry = false;
+          changed();
+        });
+        return;
+      }
+    }
     // A compositor scroll or native scroll anchor can land between DOM
     // events. Inspect coverage until the last visible leaf leaves the screen.
     if (inView) request();
@@ -567,10 +582,7 @@ export async function prepareReadingHall(
     housingOffset = rect.top;
     renderer.render(scene, camera);
     covered = { start, end: start + full };
-    if (
-      !hall.hasAttribute("data-hall-live") ||
-      (directory && !hall.hasAttribute("data-world-mounted"))
-    )
+    if (promoting)
       keepReadingPosition(hall, () => {
         hall.dataset.hallLive = "";
         if (directory) hall.dataset.worldMounted = "";
@@ -642,7 +654,8 @@ export async function prepareReadingHall(
     };
   }
   function request() {
-    if (!closed && !frame) frame = requestAnimationFrame(draw);
+    if (!closed && !awaitingInquiry && !frame)
+      frame = requestAnimationFrame(draw);
   }
   function changed() {
     revision = true;

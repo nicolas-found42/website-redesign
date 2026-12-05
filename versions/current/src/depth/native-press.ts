@@ -1,4 +1,4 @@
-import { keepReadingPosition } from "./keep-reading-position";
+import { keepReadingPosition, waitForInquiry } from "./keep-reading-position";
 
 const chrome = "#found42-hub-strip, .site-header, .preview-note";
 const active = new Map<
@@ -16,19 +16,34 @@ export function waitForNativePress(surface: HTMLElement) {
 export function trackNativePress(root: HTMLElement) {
   const listeners = new AbortController();
   const { signal } = listeners;
+  let awaitingInquiry = false;
+
+  function releaseChrome() {
+    if (
+      signal.aborted ||
+      awaitingInquiry ||
+      !document.body.hasAttribute("data-native-chrome-press") ||
+      Array.from(active.values()).some(({ control }) => control.closest(chrome))
+    )
+      return;
+    const waiting = waitForInquiry(root, signal);
+    if (waiting) {
+      awaitingInquiry = true;
+      void waiting.then(() => {
+        awaitingInquiry = false;
+        releaseChrome();
+      });
+    } else {
+      keepReadingPosition(root, () => {
+        delete document.body.dataset.nativeChromePress;
+      });
+    }
+  }
 
   function release(id: number) {
     active.get(id)?.release();
     active.delete(id);
-    if (
-      document.body.hasAttribute("data-native-chrome-press") &&
-      !Array.from(active.values()).some(({ control }) =>
-        control.closest(chrome),
-      )
-    )
-      keepReadingPosition(root, () => {
-        delete document.body.dataset.nativeChromePress;
-      });
+    releaseChrome();
   }
 
   function clear() {
@@ -67,5 +82,6 @@ export function trackNativePress(root: HTMLElement) {
   return () => {
     listeners.abort();
     clear();
+    delete document.body.dataset.nativeChromePress;
   };
 }

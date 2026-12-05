@@ -1,3 +1,20 @@
+/** Delay a layout promotion while the native inquiry owns the viewport. */
+export function waitForInquiry(surface: HTMLElement, signal: AbortSignal) {
+  const inquiry = surface
+    .closest("#app")
+    ?.querySelector<HTMLDialogElement>(".site-dialog[open]");
+  if (!inquiry || signal.aborted) return;
+  return new Promise<void>((resume) => {
+    const ready = () => {
+      inquiry.removeEventListener("close", ready);
+      signal.removeEventListener("abort", ready);
+      resume();
+    };
+    inquiry.addEventListener("close", ready, { once: true });
+    signal.addEventListener("abort", ready, { once: true });
+  });
+}
+
 /** Keep the section under the reader still while a surface changes the flow. */
 export function keepReadingPosition(surface: HTMLElement, change: () => void) {
   const main = surface.closest("#app")?.querySelector("#main");

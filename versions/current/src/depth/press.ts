@@ -2,7 +2,7 @@ import { directoryMotion } from "./directory-motion";
 import type { PageMotion } from "../motion-preference";
 import type { PressScreen } from "./press-frame";
 import { connectEditorialRooms } from "./editorial-route";
-import { keepReadingPosition } from "./keep-reading-position";
+import { keepReadingPosition, waitForInquiry } from "./keep-reading-position";
 import { waitForNativePress } from "./native-press";
 
 const shots = {
@@ -108,20 +108,6 @@ export function mountPress(
   let rebuildVersion = 0;
   const observer = new ResizeObserver(() => size());
 
-  // Hold changes in the surrounding layout while the inquiry is active.
-  function inquiryClosed(signal: AbortSignal) {
-    const dialog = root.querySelector<HTMLDialogElement>(".site-dialog[open]");
-    if (!dialog || signal.aborted) return;
-    return new Promise<void>((resume) => {
-      const ready = () => {
-        signal.removeEventListener("abort", ready);
-        resume();
-      };
-      dialog.addEventListener("close", ready, { once: true, signal });
-      signal.addEventListener("abort", ready, { once: true });
-    });
-  }
-
   function disposeView() {
     request?.abort();
     request = undefined;
@@ -209,7 +195,7 @@ export function mountPress(
         if (view === screen && !region!.hasAttribute("data-press-live")) {
           const pressed = waitForNativePress(region!);
           if (pressed) await pressed;
-          const waiting = inquiryClosed(painting);
+          const waiting = waitForInquiry(region!, painting);
           if (waiting) await waiting;
         }
         // A reply for the outgoing room has its own set of physical keys.
@@ -331,7 +317,7 @@ export function mountPress(
 
   async function rebuild() {
     const version = ++rebuildVersion;
-    const waiting = inquiryClosed(signal);
+    const waiting = waitForInquiry(region!, signal);
     if (waiting) await waiting;
     if (version !== rebuildVersion || signal.aborted) return;
     const previousFocus = links.find((link) => link === document.activeElement);
@@ -359,7 +345,7 @@ export function mountPress(
         },
         copy,
       );
-      const attaching = inquiryClosed(loading.signal);
+      const attaching = waitForInquiry(region!, loading.signal);
       if (attaching) await attaching;
       if (loading.signal.aborted) {
         press.dispose();

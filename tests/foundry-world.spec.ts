@@ -457,3 +457,43 @@ test("the consultation room waits to reveal its first frame while a visitor is i
     timeout: 18_000,
   });
 });
+
+test("the registration hall waits to change layout until an inquiry closes [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- This check asserts the loaded WebGL registration hall.
+  test.skip(browserName !== "chromium", "Requires the live registration hall.");
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.route("**/foundry-landscape.glb", (route) => route.abort());
+  const outline = "**/space-grotesk-reading.json";
+  let release!: () => void;
+  const cast = new Promise<void>((resume) => (release = resume));
+  await page.route(outline, async (route) => {
+    await cast;
+    await route.continue();
+  });
+  const outlineRequested = page.waitForRequest(outline);
+  await page.goto(current + "resources/");
+  const registration = page.locator(".opening-ledger");
+  const dialog = page.getByRole("dialog");
+  try {
+    await outlineRequested;
+    await registration
+      .getByRole("link", { name: /Talk to our team/ })
+      .press("Enter");
+    await expect(dialog).toBeVisible();
+    const before = await page.evaluate(() => scrollY);
+    release();
+    await expect(
+      registration.locator(":scope > .reading-hall-canvas"),
+    ).toBeAttached();
+    await expect(registration).not.toHaveAttribute("data-hall-live", "");
+    await expect(registration).not.toHaveAttribute("data-world-mounted", "");
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+    await dialog.getByRole("button", { name: /Close dialog/ }).click();
+    await expect(registration).toHaveAttribute("data-hall-live", "");
+  } finally {
+    release();
+  }
+});
