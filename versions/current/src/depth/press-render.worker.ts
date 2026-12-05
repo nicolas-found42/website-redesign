@@ -2,7 +2,9 @@ import { renderShot, type PressInput, type PressOutput } from "./press-frame";
 import { preparePress } from "./press-view";
 
 let press: Awaited<ReturnType<typeof preparePress>> | undefined;
-const output = (event: PressOutput) => self.postMessage(event);
+let surface: OffscreenCanvas | undefined;
+const output = (event: PressOutput, transfer: Transferable[] = []) =>
+  self.postMessage(event, { transfer });
 
 async function receive(message: PressInput) {
   if (message.type === "open") {
@@ -14,10 +16,14 @@ async function receive(message: PressInput) {
       message.portrait,
       new AbortController().signal,
       message.canvas,
+      message.copy,
     );
+    surface = message.canvas;
     output({ type: "opened" });
-  } else if (press) {
-    output({ type: "frame", positions: renderShot(press, message.shot) });
+  } else if (press && surface) {
+    const positions = renderShot(press, message.shot);
+    const image = surface.transferToImageBitmap();
+    output({ type: "frame", positions, image }, [image]);
   }
 }
 

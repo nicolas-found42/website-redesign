@@ -1,8 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { readField } from "./drawing";
+import { failWorkshopModel } from "./workshop-recovery";
 
 // These scenarios exercise several native scrolls and complete drawing transitions.
 test.setTimeout(90_000);
+
+test.beforeEach(({ context }) => failWorkshopModel(context));
 
 const textLayout = (element: Element) => {
   const field = element.getBoundingClientRect();

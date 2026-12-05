@@ -1,0 +1,112 @@
+import { expect, test } from "@playwright/test";
+
+const current = "http://127.0.0.1:4179/website-redesign/current/";
+test.describe.configure({ timeout: 60_000 });
+
+for (const width of [320, 1366]) {
+  test(`the visitor finds and leaves the modeled rooms at ${width}px [production]`, async ({
+    page,
+    browserName,
+  }) => {
+    // eslint-disable-next-line playwright/no-skipped-test -- The visitor scene requires the Chromium release project's WebGL path.
+    test.skip(
+      browserName !== "chromium",
+      "This check examines rendered WebGL pixels.",
+    );
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 900 });
+    await page.goto(current);
+    const entrance = page.locator("#hero[data-press-live][data-world-mounted]");
+    await expect(entrance).toBeVisible({ timeout: 18_000 });
+    const canvas = entrance.locator("[data-press-stage] canvas");
+    await expect(canvas).toBeVisible();
+    const actualColors = await canvas.evaluate((node) => {
+      const sample = document.createElement("canvas");
+      sample.width = sample.height = 24;
+      const pen = sample.getContext("2d")!;
+      pen.drawImage(node as HTMLCanvasElement, 0, 0, 24, 24);
+      const data = pen.getImageData(0, 0, 24, 24).data;
+      const colors = new Set<number>();
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 128) continue;
+        colors.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+      }
+      return colors.size;
+    });
+    expect(actualColors).toBeGreaterThan(30);
+    await expect(page.locator(".site-header")).toHaveCSS(
+      "clip-path",
+      "inset(50%)",
+    );
+    const brief = page.locator(".opening-brief");
+    await brief.evaluate((element) =>
+      element.scrollIntoView({ block: "start", behavior: "instant" }),
+    );
+    await expect(brief).toHaveAttribute("data-press-live", "", {
+      timeout: 18_000,
+    });
+    await expect(entrance.locator(".hero-inner")).toHaveCSS(
+      "display",
+      "contents",
+    );
+    await entrance.evaluate((element) =>
+      element.scrollIntoView({ block: "start", behavior: "instant" }),
+    );
+    await entrance.getByRole("button", { name: "Site directory" }).click();
+    await expect(entrance).toHaveAttribute("data-world-open", "", {
+      timeout: 12_000,
+    });
+    await expect(
+      entrance.getByRole("button", { name: "Close directory" }),
+    ).toBeVisible();
+    await entrance.getByRole("link", { name: "Services", exact: true }).click();
+    await expect(page).toHaveURL(current + "services/");
+
+    const workshop = page.locator("#services");
+    await workshop.evaluate((element) =>
+      element.scrollIntoView({ block: "start", behavior: "instant" }),
+    );
+    await expect(workshop).toHaveAttribute("data-floor-live", "", {
+      timeout: 18_000,
+    });
+    const floor = workshop.locator("[data-workshop-floor]");
+    await floor
+      .getByRole("button", { name: "Automations", exact: true })
+      .click();
+    await expect(floor).toHaveAttribute("data-floor-room", "2");
+    await expect(page).toHaveURL(current + "services/#service-product");
+    await page.goBack();
+    await expect(floor).toHaveAttribute("data-floor-room", "0");
+    await expect(page).toHaveURL(current + "services/");
+
+    const contact = page.locator("#contact");
+    await contact.evaluate((element) =>
+      element.scrollIntoView({ block: "start", behavior: "instant" }),
+    );
+    await expect(contact).toHaveAttribute("data-press-live", "", {
+      timeout: 18_000,
+    });
+    await expect(contact.locator(".contact-grid")).toBeHidden();
+    await contact.locator('[data-press-key="inquiry-contact"]').click();
+    const inquiry = page.getByRole("dialog");
+    await expect(inquiry).toBeVisible();
+    await inquiry.getByRole("button", { name: /close/i }).click();
+
+    const departure = page.locator("footer.site-footer");
+    await departure.evaluate((element) =>
+      element.scrollIntoView({ block: "start", behavior: "instant" }),
+    );
+    await expect(departure).toHaveAttribute("data-press-live", "", {
+      timeout: 18_000,
+    });
+    await expect(departure.locator(".wrap")).toBeHidden();
+    await expect(departure.locator("[data-press-stage]")).toHaveCSS(
+      "height",
+      width === 320 ? "568px" : "900px",
+    );
+    await expect(
+      departure.getByRole("link", { name: "Contact Found42", exact: true }),
+    ).toHaveAttribute("href", "https://www.found42.com/contact");
+    await departure.getByRole("link", { name: "About", exact: true }).click();
+    await expect(page).toHaveURL(current + "about/");
+  });
+}

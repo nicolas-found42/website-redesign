@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readField } from "./drawing";
+import { failWorkshopModel } from "./workshop-recovery";
 
 /**
  * The working-system drawing.
@@ -81,6 +82,7 @@ test("a completed choice rests in the same still composition as a fresh page", a
   page,
   context,
 }) => {
+  await failWorkshopModel(context);
   await page.goto("/#services");
   await page.evaluate(() => document.fonts.ready);
   await page.getByRole("button", { name: "Workflows", exact: true }).click();
@@ -120,6 +122,7 @@ for (const interruption of ["queued", "moving"]) {
     page,
     context,
   }) => {
+    await failWorkshopModel(context);
     await page.goto("/#services");
     await page.evaluate(() => document.fonts.ready);
     // Four choices in one task, so the last transition is genuinely in flight

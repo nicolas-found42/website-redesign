@@ -950,7 +950,12 @@ test("the contributor workflows use one neutral reviewer icon and no role figure
   page,
 }) => {
   for (const width of [628, 1920]) {
-    await open(page, "/", width, width === 1920 ? "no-preference" : "reduce");
+    await open(
+      page,
+      "/#audiences",
+      width,
+      width === 1920 ? "no-preference" : "reduce",
+    );
     await page
       .getByRole("button", { name: /Individual Contributors and Teams/ })
       .first()
@@ -960,6 +965,11 @@ test("the contributor workflows use one neutral reviewer icon and no role figure
         ? '.audience-art [data-audience-scene="1"] .scene-field'
         : "#audience-contributors .scene-field",
     );
+    await page
+      .locator("#audience-contributors")
+      .evaluate((element) =>
+        element.scrollIntoView({ block: "center", behavior: "instant" }),
+      );
     await expect(field).toBeVisible();
     await expect
       .poll(async () => (await field.evaluate(readField)).animating, {

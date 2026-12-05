@@ -1,3 +1,4 @@
+import { directoryMotion } from "./directory-motion";
 import type { PageMotion } from "../motion-preference";
 import type { PressScreen } from "./press-frame";
 import { connectEditorialRooms } from "./editorial-route";
@@ -19,12 +20,27 @@ const shots = {
 } as const;
 type Room = keyof typeof shots;
 
-export function mountPress(root: HTMLElement, preference: PageMotion) {
-  const stage = root.querySelector<HTMLElement>("[data-press-stage]");
+export function mountPress(
+  root: HTMLElement,
+  preference: PageMotion,
+  stage = root.querySelector<HTMLElement>("[data-press-stage]"),
+) {
   if (!stage) return () => {};
   const region = stage.closest<HTMLElement>("[data-press]");
   const status = stage.querySelector<HTMLElement>("[role=status]");
+  const directory = stage.querySelector<HTMLElement>("[data-world-directory]");
+  const directoryControls = Array.from(
+    directory?.querySelectorAll<HTMLElement>("[data-world-key]") ?? [],
+  );
+  const directoryKeys = directoryControls.map(
+    (control) => control.dataset.worldKey!,
+  );
   if (!region || !status) return () => {};
+  const shutter = directoryMotion(
+    region,
+    paint,
+    () => preference.matches || document.hidden,
+  );
 
   const portrait = matchMedia("(max-width: 700px)");
   const contrast = matchMedia("(forced-colors: active)");
@@ -36,7 +52,10 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
   const asset =
     requested === "editorial" ||
     requested === "industries" ||
-    requested === "services"
+    requested === "services" ||
+    requested === "departure" ||
+    requested === "briefing" ||
+    requested === "consultation"
       ? requested
       : "foundry";
   let chapter =
@@ -55,6 +74,17 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
 
   const editorial =
     asset === "editorial" ? connectEditorialRooms(root, region) : undefined;
+  const copySource =
+    asset === "briefing" ? root.querySelector("#hero") : region;
+  const lettering = Object.fromEntries(
+    Array.from(
+      copySource?.querySelectorAll<HTMLElement>("[data-press-copy]") ?? [],
+    ).map((source) => [
+      source.dataset.pressCopy!,
+      source.textContent?.trim() ?? "",
+    ]),
+  );
+  const copy = Object.keys(lettering).length ? lettering : undefined;
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   let request: AbortController | undefined;
@@ -86,6 +116,10 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     view = undefined;
     latestFrame = undefined;
     delete region!.dataset.pressLive;
+    delete region!.dataset.worldMounted;
+    shutter.reset();
+    for (const control of directoryControls)
+      delete control.dataset.worldVisible;
     delete region!.dataset.pressSizing;
     delete region!.dataset.pressMoving;
     delete region!.dataset.workflows;
@@ -135,6 +169,7 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     if (width < 1 || height < 1) return;
     const progress = current;
     const frameKeys = keyNames;
+    const expanded = shutter.progress;
     const frame = { width, height, ratio: devicePixelRatio };
     latestFrame = frame;
     drawing = true;
@@ -142,11 +177,17 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
       .render({
         frame,
         progress,
-        keys: frameKeys,
+        keys: [...frameKeys, ...directoryKeys],
+        directory: expanded,
       })
       .then((positions) => {
         // A reply for the outgoing room has its own set of physical keys.
-        if (view !== screen || frameKeys !== keyNames) return;
+        if (
+          view !== screen ||
+          frameKeys !== keyNames ||
+          expanded !== shutter.progress
+        )
+          return;
         if (!animation && handoff?.position === progress) {
           const next = handoff.url;
           handoff = undefined;
@@ -160,6 +201,26 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
           link.style.setProperty("--press-key-top", `${position.top}px`);
           link.style.setProperty("--press-key-width", `${position.width}px`);
           link.style.setProperty("--press-key-height", `${position.height}px`);
+        }
+        const operable = positions[expanded ? "directory-close" : "directory"];
+        if (operable) {
+          region!.dataset.worldMounted = "";
+          shutter.presented(expanded);
+        }
+        for (const control of directoryControls) {
+          const position = positions[control.dataset.worldKey!];
+          if (!position) {
+            delete control.dataset.worldVisible;
+            continue;
+          }
+          control.style.setProperty("--world-key-left", `${position.left}px`);
+          control.style.setProperty("--world-key-top", `${position.top}px`);
+          control.style.setProperty("--world-key-width", `${position.width}px`);
+          control.style.setProperty(
+            "--world-key-height",
+            `${position.height}px`,
+          );
+          control.dataset.worldVisible = "";
         }
         if (!animation && progress === roomTime()) {
           if (
@@ -250,6 +311,7 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
           lost = true;
           restoreOpening();
         },
+        copy,
       );
       if (loading.signal.aborted) {
         press.dispose();
@@ -335,6 +397,7 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     keyNames = Array.from(byKey.keys());
     if (view) {
       editorialArrival = true;
+      if (shutter.progress) shutter.move(false);
       if (!url.hash) scrollTo({ top: 0, behavior: "instant" });
       move(chapter.time, chapter.label ?? "the next room", links[0]);
     } else editorial.land();
@@ -366,6 +429,18 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     if (region.dataset.pressStart !== "dispatch")
       bind("return-assembly", "assembly");
   }
+  directory?.addEventListener(
+    "click",
+    (event) => {
+      if (!(event.target instanceof HTMLElement)) return;
+      const action = event.target.closest<HTMLButtonElement>(
+        "button[data-world-key]",
+      );
+      if (!action || !view) return;
+      shutter.move(action.dataset.worldKey === "directory");
+    },
+    { signal },
+  );
   root.addEventListener(
     "click",
     (event) => {
@@ -380,7 +455,7 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
         return;
       const path =
         editorial && view
-          ? "[data-press-key], #navigation a"
+          ? "[data-press-key], #navigation a, [data-world-directory] a"
           : "[data-press-key]";
       const link = event.target.closest<HTMLAnchorElement>(path);
       if (
@@ -400,7 +475,8 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
       if (!view) return;
       const url = new URL(link.href);
       if (
-        (across !== undefined || link.closest("#navigation")) &&
+        (across !== undefined ||
+          link.closest("#navigation, [data-world-directory]")) &&
         enterEditorialRoom(url, true)
       ) {
         event.preventDefault();

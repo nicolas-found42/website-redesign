@@ -283,60 +283,6 @@
   outline-offset: 2px;
 }
 
-.brand-outline {
-  display: none;
-}
-
-[data-masthead-measure] .brand {
-  position: relative;
-}
-
-[data-masthead-measure] .brand-outline {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  color: transparent;
-  font: 700 clamp(1.22rem, 1.85vw, 1.95rem) / 1 var(--font-display);
-}
-
-[data-masthead-measure] .brand-outline > span:first-child {
-  margin-inline-start: 3px;
-}
-
-#app [data-masthead-live].site-header {
-  isolation: isolate;
-  background: transparent;
-  border-bottom-color: transparent;
-}
-
-[data-masthead-measure] .masthead-cast {
-  display: none;
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-[data-masthead-live] .masthead-cast {
-  display: block;
-}
-
-[data-masthead-live] .brand img {
-  opacity: 0;
-}
-
-#app [data-masthead-live] :is(#navigation a, .menu-toggle-label) {
-  color: transparent;
-}
-
-#app [data-masthead-live] :is(.nav-contact, .menu-toggle) {
-  background-color: transparent;
-  border-color: transparent;
-}
-
 .scorecard-result {
   position: relative;
   isolation: isolate;
@@ -380,4 +326,108 @@
 #app [data-scorecard-proof] .scorecard-open .action::before,
 #app .scorecard-result [data-report-cast] .action::before {
   content: none;
+}
+
+/* In a running room the controls occupy their projected locations. */
+.world-directory,
+.world-directory > [data-world-key] {
+  display: none;
+}
+[data-world-mounted] .world-directory {
+  display: contents;
+}
+[data-world-mounted] [data-world-visible] {
+  position: absolute;
+  z-index: 4;
+  top: var(--world-key-top);
+  left: clamp(
+    0px,
+    var(--world-key-left),
+    max(0px, 100% - var(--world-key-width))
+  );
+  display: block;
+  width: min(100%, var(--world-key-width));
+  height: var(--world-key-height);
+  overflow: hidden;
+  text-indent: 150%;
+  white-space: nowrap;
+  color: transparent;
+  background: none;
+  border: 0;
+}
+[data-world-moving] .world-directory > [data-world-key],
+[data-world-open] [data-press-key] {
+  pointer-events: none;
+}
+html:has(#app [data-world-mounted]) {
+  scroll-padding-top: 0;
+}
+
+body:has(#app [data-world-mounted])
+  :is(#found42-hub-strip, #app > .site-header, .preview-note) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#app footer.site-footer[data-press-live] {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+#app footer.site-footer[data-press-live] > .wrap {
+  display: none;
+}
+#app footer.site-footer .press-stage {
+  height: 100svh;
+}
+#app :is(.hero, .page-opening)[data-press] .press-stage {
+  height: 100svh;
+}
+#app #services[data-floor-live] > .wrap:has(.services-foot) {
+  display: none;
+}
+[data-world-open] > :is([data-floor-select], [data-floor-contact]),
+[data-floor-moving] > :is([data-floor-select], [data-floor-contact]) {
+  pointer-events: none;
+}
+
+/* The first worker frame must have a visible surface in the compositor. */
+#app [data-press-sizing] .press-stage {
+  position: relative;
+  visibility: visible;
+}
+#app .contact[data-press-live] {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+#app .contact[data-press-live] > :is(.contact-grid, .contact-accent) {
+  display: none;
+}
+#app .contact[data-press-live] .press-stage {
+  height: 100svh;
+}
+
+#app .opening-brief .press-stage {
+  height: 100svh;
+}
+
+[data-press-live].hero:has(+ .opening-brief[data-press-live])
+  .hero-inner[data-folio] {
+  display: contents;
+}
+
+[data-press-live].hero:has(+ .opening-brief[data-press-live])
+  :is(.hero-eyebrow, .hero-lead, .hero-gloss, .hero-proof) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

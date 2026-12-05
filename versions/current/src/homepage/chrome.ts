@@ -1,6 +1,7 @@
 import { arrow, icon } from "../icons";
 import { destinationRegister, directContact } from "../content";
 import { sitePath } from "../paths";
+import { pressStage } from "../depth/press-markup";
 const nav = [
   ["Free resources", "resources/"],
   ["Services", "services/"],
@@ -13,7 +14,7 @@ const audiences = [
   ["Software companies", "industries/b2b-saas/"],
 ] as const;
 const logo = () =>
-  `<a class="brand" href="${sitePath()}" aria-label="Found42 home"><img src="${sitePath("assets/found42-logo.png")}" alt="Found42" width="1024" height="1024"><span aria-hidden="true" class="brand-outline"><span>FOUND</span><span class="brand-number">42</span></span></a>`;
+  `<a class="brand" href="${sitePath()}" aria-label="Found42 home"><img src="${sitePath("assets/found42-logo.png")}" alt="Found42" width="1024" height="1024"></a>`;
 /**
  * The one notice of what the preview is and cannot do, at the top of every
  * content page, so individual resources and forms need not each repeat it
@@ -44,7 +45,36 @@ export function siteFooter() {
     links: readonly (readonly [string, string])[],
   ) =>
     `<div class="footer-group"><h2>${title}</h2><ul>${links.map(([t, p]) => `<li><a href="${p}">${t}</a></li>`).join("")}</ul></div>`;
-  return `<footer class="site-footer on-ink" data-ground="ink"><div class="wrap"><div class="footer-grid"><div class="footer-mark">${logo()}<p>Practical AI. Built around the work.</p></div>${group(
+  const departure = [
+    ["footer-resources", "Free resources", sitePath("resources/")],
+    ["footer-services", "Services", sitePath("services/")],
+    ["footer-about", "About", sitePath("about/")],
+    ["footer-blog", "Blog", sitePath("blog/")],
+    ["footer-pe", "Private equity", sitePath("industries/private-equity/")],
+    [
+      "footer-portfolio",
+      "Portfolio companies",
+      sitePath("industries/portfolio-companies/"),
+    ],
+    ["footer-software", "Software companies", sitePath("industries/b2b-saas/")],
+    ["footer-contact", "Contact Found42", destinationRegister.liveInquiry],
+    [
+      "footer-email",
+      `Email ${directContact.email}`,
+      `mailto:${directContact.email}`,
+    ],
+    ["footer-phone", `Call ${directContact.phone}`, `tel:${directContact.tel}`],
+    [
+      "footer-privacy",
+      "Privacy Policy",
+      "https://www.found42.com/privacy-policy",
+    ],
+    ["footer-terms", "Terms of Use", "https://www.found42.com/terms-of-use"],
+  ];
+  return `<footer class="site-footer on-ink" data-ground="ink" data-press data-press-start="chapter" data-press-asset="departure" data-press-position="0.92" data-press-name="Departure">
+  ${pressStage("departure")}
+  <nav class="press-chapters" aria-label="Departure directory">${departure.map(([key, label, url]) => `<a data-press-controls="chapter" data-press-key="${key}" href="${url}">${label}</a>`).join("")}</nav>
+  <div class="wrap"><div class="footer-grid"><div class="footer-mark">${logo()}<p>Practical AI. Built around the work.</p></div>${group(
     "Explore",
     nav.map(([t, p]) => [t, sitePath(p)] as const),
   )}${group(

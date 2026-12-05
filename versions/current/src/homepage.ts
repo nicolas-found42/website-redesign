@@ -240,8 +240,9 @@ export function mountPage(
   });
 
   /* ── The scroll-linked services sequence ── */
+  const review = reviewRequested();
   if (root.querySelector(".services-art"))
-    disposers.push(mountServices(root, { motionPreference }));
+    disposers.push(mountServices(root, { motionPreference, review }));
 
   /* ── The audience gallery and any scene drawn on its own ── */
   if (root.querySelector("[data-scene-host]"))
@@ -254,26 +255,27 @@ export function mountPage(
   disposers.push(mountReveals(root, { motionPreference }));
   disposers.push(mountSmoothScroll({ motionPreference }));
 
-  const review = reviewRequested();
   disposers.push(mountExhibits(root, motionPreference, review));
-  const press = root.querySelector<HTMLElement>("[data-press]");
-  if (press && !review) {
-    disposers.push(mountPress(root, motionPreference));
-    let disposeMasthead: (() => void) | undefined;
-    const masthead = new MutationObserver(() => {
-      if (disposeMasthead || !press.hasAttribute("data-press-live")) return;
-      disposeMasthead = mountModeledSurface([header], async (signal) => {
-        const { modelMasthead } = await import("./depth/press-masthead");
-        if (!signal.aborted) await modelMasthead(header, signal);
-      });
-    });
-    masthead.observe(press, {
-      attributes: true,
-      attributeFilter: ["data-press-live"],
-    });
+  if (!review) {
+    const pressRooms = new Map<HTMLElement, () => void>();
+    const refreshPressRooms = () => {
+      for (const [stage, dispose] of pressRooms) {
+        if (root.contains(stage)) continue;
+        dispose();
+        pressRooms.delete(stage);
+      }
+      for (const stage of root.querySelectorAll<HTMLElement>(
+        "[data-press-stage]",
+      )) {
+        if (!stage.closest("[data-workshop-floor]") && !pressRooms.has(stage))
+          pressRooms.set(stage, mountPress(root, motionPreference, stage));
+      }
+    };
+    root.addEventListener("editorialroomchange", refreshPressRooms);
+    refreshPressRooms();
     disposers.push(() => {
-      masthead.disconnect();
-      disposeMasthead?.();
+      root.removeEventListener("editorialroomchange", refreshPressRooms);
+      for (const dispose of pressRooms.values()) dispose();
     });
   }
   let disposeProofs: (() => void) | undefined;

@@ -104,3 +104,27 @@ the gltfpack command above to retain the light coordinates. Convert the
 1024 × 1024 linear RGB data to lossless WebP. The existing portrait and
 landscape atlas normalization rounds to 7.9. Keep that scale in sync
 with the shader if the light rig changes.
+
+## Workshop, briefing, consultation and departure
+
+`foundry/service-floor.py` builds the three working bays with their own
+rails, shutters, training benches, approval mechanisms and controls.
+`foundry/briefing.py` builds the opening brief and participant record.
+`foundry/consultation.py` builds the inquiry ledger and meeting key.
+`foundry/departure.py` builds the exit drawers for the site's contact,
+company and legal destinations. Each source uses the Studio brief to
+select separate portrait or landscape blocking.
+
+Export these scenes with `foundry/export-camera.py`. Pack them with
+Meshopt compressed attributes (`-cc -ce ext -kn -km -ke -vpi -vp 16`).
+Workshop Floor also has an orientation-specific illumination atlas, so
+keep the second UV set in its source scene. Briefing and consultation text registers
+use the `lettering`, `lineWidth`, `columnHeight` and `typeSize` extras
+to cast text from the underlying page. Authored `actionId` and
+`hitSurface` extras align the link targets to the modeled keys.
+
+The directory is procedural geometry in the camera's scene. Inspect
+the closed latch, moving drawers and final key locations in both
+orientations. The worker sends the rendered frame with its projected
+coordinates. The browser presents the image before applying the
+corresponding action targets.

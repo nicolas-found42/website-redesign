@@ -1,3 +1,4 @@
+import { mountWorkshopFloor } from "../depth/workshop-floor";
 import { mountSystem } from "../system";
 import { schematics } from "../schematic";
 import type { MotionPreference } from "../motion-preference";
@@ -23,12 +24,39 @@ const ARRIVAL = 0.55;
  */
 export function mountServices(
   root: ParentNode,
-  { motionPreference }: { motionPreference: MotionPreference },
+  {
+    motionPreference,
+    review,
+  }: { motionPreference: MotionPreference; review: boolean },
 ) {
   const section = root.querySelector<HTMLElement>("#services");
   const host = section?.querySelector<HTMLElement>(".services-art");
   if (!section || !host) return () => {};
+  if (review) return mountServiceDrawings(section, host, motionPreference);
 
+  let disposeDrawings: (() => void) | undefined = mountServiceDrawings(
+    section,
+    host,
+    motionPreference,
+  );
+  const disposeFloor = mountWorkshopFloor(section, motionPreference, (live) => {
+    if (live) {
+      disposeDrawings?.();
+      disposeDrawings = undefined;
+    } else
+      disposeDrawings ??= mountServiceDrawings(section, host, motionPreference);
+  });
+  return () => {
+    disposeFloor();
+    disposeDrawings?.();
+  };
+}
+
+function mountServiceDrawings(
+  section: HTMLElement,
+  host: HTMLElement,
+  motionPreference: MotionPreference,
+) {
   const articles = [
     ...section.querySelectorAll<HTMLElement>("[data-service-article]"),
   ];
