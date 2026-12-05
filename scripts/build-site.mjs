@@ -75,7 +75,10 @@ async function capturePreviews(versions) {
           const stage = page.locator("[data-press-stage]");
           if (await stage.count()) {
             await page
-              .locator("[data-press-live] [data-press-stage] canvas")
+              .locator(
+                "[data-press-live] [data-press-stage] canvas, canvas[data-scene-ready]",
+              )
+              .first()
               .waitFor({ timeout: 24_000 });
             await page.evaluate(
               () =>
