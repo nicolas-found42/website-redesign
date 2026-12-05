@@ -334,9 +334,24 @@ test("editorial rooms keep one world during route and history changes [productio
   const canvas = live.locator("[data-press-stage] canvas");
   await expect(canvas).toHaveCount(1);
   const surface = await canvas.elementHandle();
+  await live.evaluate((room) => {
+    const watchMotion = new MutationObserver((changes) => {
+      if (
+        room.hasAttribute("data-press-moving") ||
+        changes.some((change) => change.oldValue !== null)
+      ) {
+        room.setAttribute("data-seen-editorial-motion", "");
+        watchMotion.disconnect();
+      }
+    });
+    watchMotion.observe(room, {
+      attributeFilter: ["data-press-moving"],
+      attributeOldValue: true,
+    });
+  });
   await live.getByRole("link", { name: "Operator notes" }).click();
   await expect(page).toHaveURL(version + "blog/");
-  await expect(live).toHaveAttribute("data-press-moving", "");
+  await expect(live).toHaveAttribute("data-seen-editorial-motion", "");
   await page.goBack();
   await expect(page).toHaveURL(version + "about/");
   await expect(

@@ -1,3 +1,4 @@
+import { failOpeningModels } from "./workshop-recovery";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -138,6 +139,7 @@ test("#33: every filled action reads at 4.5:1 or better, at rest and on hover", 
 test("#34: every opening that names Claude says what Claude is, once", async ({
   page,
 }) => {
+  await failOpeningModels(page.context());
   const named: string[] = [];
   for (const route of routes) {
     await page.goto(route);
@@ -166,6 +168,7 @@ test("#34: every opening that names Claude says what Claude is, once", async ({
 test("#35, #148: every page opens with one preview notice saying nothing is sent", async ({
   page,
 }) => {
+  await failOpeningModels(page.context());
   // #43 removed this page-wide notice in favour of action-level copy. Issue
   // #148 restores it by owner decision: the README has always claimed a
   // per-page notice, and a deployed preview that invites an action it cannot
@@ -196,6 +199,7 @@ test("#35, #148: every page opens with one preview notice saying nothing is sent
 test("#37: before handing off, the dialog says what the live form will ask", async ({
   page,
 }) => {
+  await failOpeningModels(page.context());
   await page.goto("/about/");
   await page.getByRole("link", { name: /Talk to our team/ }).click();
   const dialog = page.getByRole("dialog");

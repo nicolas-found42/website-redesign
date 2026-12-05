@@ -118,6 +118,7 @@ async function settle(page: import("@playwright/test").Page) {
 
 for (const width of [390, 768, 1440])
   test(`accessible content and layout at ${width}px`, async ({ page }) => {
+    await failOpeningModels(page.context());
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");

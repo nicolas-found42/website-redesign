@@ -126,7 +126,7 @@ export function mountReadingSequence({
       if (!jumpRetried) {
         jumpRetried = true;
         updateRail();
-        show(expecting, { scroll: true });
+        land(expecting, "instant");
       } else {
         expecting = undefined;
         chosen = false;
@@ -221,7 +221,7 @@ export function mountReadingSequence({
   const holdLanding = new ResizeObserver(() => {
     if (!narrow.matches || !chosen || !jumpStarted) return;
     if (expecting !== undefined || atRequestedArticle(current)) return;
-    articles[current].scrollIntoView({ behavior: "auto", block: "start" });
+    land(current, "instant");
   });
   holdLanding.observe(document.body);
   const onPreference = () => {

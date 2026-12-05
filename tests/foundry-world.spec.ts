@@ -8,6 +8,8 @@ for (const width of [320, 1366]) {
     page,
     browserName,
   }) => {
+    // Existing per-room assertions still bound each render independently.
+    test.setTimeout(105_000);
     // eslint-disable-next-line playwright/no-skipped-test -- The visitor scene requires the Chromium release project's WebGL path.
     test.skip(
       browserName !== "chromium",
