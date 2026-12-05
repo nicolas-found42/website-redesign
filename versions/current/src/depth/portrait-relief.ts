@@ -2,6 +2,7 @@ import {
   CanvasTexture,
   LinearFilter,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   SRGBColorSpace,
@@ -11,10 +12,11 @@ import {
 export async function openPortraitRelief(
   source: HTMLImageElement,
   signal: AbortSignal,
+  logo = false,
 ) {
   await source.decode();
   signal.throwIfAborted();
-  const resolution = 128;
+  const resolution = logo ? 40 : 128;
   const photo = document.createElement("canvas");
   photo.width = photo.height = resolution;
   const ink = photo.getContext("2d", { willReadFrequently: true });
@@ -61,10 +63,29 @@ export async function openPortraitRelief(
     points.setZ(i, (0.039 * average + 0.026 * broadFace) * edges);
   }
   face.computeVertexNormals();
-  const printed = new CanvasTexture(photo);
+  // Sample the relief separately so fine marks keep their original contours.
+  const artwork = logo ? document.createElement("canvas") : photo;
+  if (logo) {
+    const scale = Math.min(
+      1,
+      256 / Math.max(source.naturalWidth, source.naturalHeight),
+    );
+    artwork.width = Math.max(1, Math.round(source.naturalWidth * scale));
+    artwork.height = Math.max(1, Math.round(source.naturalHeight * scale));
+    artwork
+      .getContext("2d")
+      ?.drawImage(source, 0, 0, artwork.width, artwork.height);
+  }
+  const printed = new CanvasTexture(artwork);
   printed.colorSpace = SRGBColorSpace;
   printed.magFilter = LinearFilter;
-  const surface = new MeshStandardMaterial({ map: printed, roughness: 0.88 });
+  const surface = logo
+    ? new MeshBasicMaterial({
+        map: printed,
+        transparent: true,
+        toneMapped: false,
+      })
+    : new MeshStandardMaterial({ map: printed, roughness: 0.88 });
   const figure = new Mesh(face, surface);
   figure.castShadow = true;
   figure.receiveShadow = true;

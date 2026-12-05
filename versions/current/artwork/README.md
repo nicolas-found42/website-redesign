@@ -152,3 +152,17 @@ npx --yes --package=gltfpack@1.3.0 gltfpack \
 ```
 
 Use the same export and pack steps for `archive-machine.glb`.
+
+## Company register, testimonial carrier, and resource dispatch
+
+Use the same Studio export and packing steps for the mechanisms authored in
+`foundry/company-register.py`, `foundry/testimonial-carousel.py`, and
+`foundry/dispatch-rack.py`. Preserve node names during packing. The testimonial
+carrier seats one of the five quotes on each stop. The company register uses
+the current company marks and names on its 3D plates. The dispatch rack is used
+at the entrance to the resource library and the service catalog.
+
+The published type assets use Space Grotesk outlines. Generate the separate
+500-weight reading outline with the optional weight argument to
+`lettering.py`. The company artwork uses separate geometry and color sampling,
+so sampling the height field leaves the original marks legible.

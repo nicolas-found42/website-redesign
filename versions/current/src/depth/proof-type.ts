@@ -7,6 +7,8 @@ import {
 } from "three";
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { loadLettering } from "./solid-lettering";
+import { FontLoader, type Font } from "three/addons/loaders/FontLoader.js";
+import { sitePath } from "../paths";
 import { castNativeLettering } from "./native-lettering";
 
 const individual = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -20,14 +22,21 @@ type GlyphPose = {
 };
 
 export async function openProofType() {
-  const font = await loadLettering();
+  const [display, running] = await Promise.all([
+    loadLettering(),
+    new FontLoader()
+      .loadAsync(sitePath("assets/3d/space-grotesk-reading.json"))
+      .catch(() => undefined),
+  ]);
   // The Latin subset has no arrow. Draw the stock navigation mark as a real die.
-  font.data.glyphs["→"] = {
+  const arrow = {
     ha: 790,
     x_min: 80,
     x_max: 710,
     o: "m 80 322 l 565 322 l 420 467 l 480 527 l 710 297 l 480 67 l 420 127 l 565 272 l 80 272 l 80 322",
   };
+  display.data.glyphs["→"] = arrow;
+  if (running) running.data.glyphs["→"] = arrow;
   const dies = new Map<
     string,
     { geometry: ExtrudeGeometry; advance: number }
@@ -42,11 +51,11 @@ export async function openProofType() {
   const metrics = document.createElement("canvas").getContext("2d");
   if (!metrics) throw new Error("Font metrics unavailable.");
 
-  function die(value: string, style: CSSStyleDeclaration) {
+  function die(value: string, style: CSSStyleDeclaration, font: Font) {
     const glyph = value.normalize("NFC");
     const outline = font.data.glyphs[glyph];
     const key = outline
-      ? glyph
+      ? `${font === running ? "reading" : "display"} ${glyph}`
       : `${style.fontStyle} ${style.fontWeight} ${style.fontFamily} ${style.direction} ${glyph}`;
     const previous = dies.get(key);
     if (previous) return previous;
@@ -80,6 +89,8 @@ export async function openProofType() {
     >();
     for (const element of nodes) {
       const style = getComputedStyle(element);
+      const font =
+        running && Number(style.fontWeight) < 650 ? running : display;
       const size = parseFloat(style.fontSize);
       metrics!.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const height = metrics!.measureText("Hp");
@@ -94,7 +105,7 @@ export async function openProofType() {
           range.setEnd(text, index + segment.length);
           const box = range.getBoundingClientRect();
           if (!box.width || !box.height) return;
-          const letter = die(segment, style);
+          const letter = die(segment, style, font);
           if (!letter?.advance) return;
           let record = glyphs.get(letter.geometry);
           if (!record) {

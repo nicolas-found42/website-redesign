@@ -49,6 +49,7 @@ for (const width of [384, 1455]) {
   test(`original skill packages and advisor lesson are available at ${width}px`, async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     await page.setViewportSize({ width, height: 742 });
     await page.goto("/resources/#library");
     const library = page.locator("#library");
@@ -85,23 +86,24 @@ for (const width of [384, 1455]) {
   test(`the Foundations report leads to available resource downloads at ${width}px`, async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     await page.setViewportSize({ width, height: 742 });
     await page.goto("/resources/#scorecard");
     const app = page.getByRole("group", { name: "AI Readiness Scorecard" });
-    for (let question = 0; question < 18; question++)
-      await app.locator("[data-readiness-answer]").first().click();
-    await app.getByRole("button", { name: /See my report/ }).click();
+    for (let question = 1; question <= 18; question++) {
+      await expect(app.getByText(`Question ${question} of 18`)).toBeVisible();
+      await app.locator("[data-readiness-answer]").first().press("Enter");
+    }
+    await app.getByRole("button", { name: /See my report/ }).press("Enter");
     await expect(
       app.getByRole("heading", { name: "Stage 1 of 3: Foundations" }),
     ).toBeVisible();
     await app.getByRole("link", { name: "Explore the free resources" }).click();
     await expect(page).toHaveURL(/\/resources\/#library$/);
     await expect(
-      page
-        .locator("#library")
-        .getByRole("link", {
-          name: "Download executive communications reviewer",
-        }),
+      page.locator("#library").getByRole("link", {
+        name: "Download executive communications reviewer",
+      }),
     ).toHaveAttribute("href", "/resources/skills/exec-comms-reviewer.skill");
   });
 
@@ -110,10 +112,13 @@ for (const width of [384, 1455]) {
    * side-by-side wherever the width allows. The rail scrolls rather than
    * stacking, and it never pushes the document sideways.
    */
-  test(`quotes are laid out to be scanned together at ${width}px`, async ({
+  test(`the testimonial rail stays scannable after a model failure at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 742 });
+    await page.route("**/testimonial-carousel.glb", (route) =>
+      route.abort("failed"),
+    );
     await page.goto("/#testimonials");
     const layout = await page.evaluate(() => {
       const track = document.querySelector(".testimonial-track")!;

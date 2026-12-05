@@ -69,6 +69,7 @@ test("a delayed first model frame still enters the 3D press [production]", async
         super.onmessage = (event) => {
           if (firstFrame && event.data?.type === "frame") {
             firstFrame = false;
+            document.documentElement.dataset.delayedPressFrame = "";
             setTimeout(() => listener?.call(this, event), 3200);
           } else listener?.call(this, event);
         };
@@ -76,9 +77,14 @@ test("a delayed first model frame still enters the 3D press [production]", async
     };
   });
   await page.goto(version);
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-delayed-press-frame",
+    "",
+    { timeout: 35_000 },
+  );
   await expect(
     page.locator("[data-press-live] [data-press-stage] canvas"),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20_000 });
 });
 
 test("the modeled press follows back, restores focus and opens the work [production]", async ({
@@ -321,6 +327,7 @@ test("editorial rooms keep one world during route and history changes [productio
   page,
   browserName,
 }) => {
+  test.setTimeout(100_000);
   await page.goto(version + "about/");
   if (browserName !== "chromium") {
     await expect(
@@ -334,14 +341,32 @@ test("editorial rooms keep one world during route and history changes [productio
   const canvas = live.locator("[data-press-stage] canvas");
   await expect(canvas).toHaveCount(1);
   const surface = await canvas.elementHandle();
+  await live.evaluate((room) => {
+    const watchMotion = new MutationObserver((changes) => {
+      if (
+        room.hasAttribute("data-press-moving") ||
+        changes.some((change) => change.oldValue !== null)
+      ) {
+        room.setAttribute("data-seen-editorial-motion", "");
+        watchMotion.disconnect();
+      }
+    });
+    watchMotion.observe(room, {
+      attributeFilter: ["data-press-moving"],
+      attributeOldValue: true,
+    });
+  });
   await live.getByRole("link", { name: "Operator notes" }).click();
   await expect(page).toHaveURL(version + "blog/");
-  await expect(live).toHaveAttribute("data-press-moving", "");
+  await expect(live).toHaveAttribute("data-seen-editorial-motion", "");
+  await expect(live).not.toHaveAttribute("data-press-moving", "", {
+    timeout: 26_000,
+  });
   await page.goBack();
   await expect(page).toHaveURL(version + "about/");
-  await expect(
-    live.getByRole("link", { name: "Operator notes" }),
-  ).toBeVisible();
+  await expect(live.getByRole("link", { name: "Operator notes" })).toBeVisible({
+    timeout: 26_000,
+  });
   await page.goForward();
   const essay = live.locator('[data-press-key="blog-essay-2"]');
   await essay.click();

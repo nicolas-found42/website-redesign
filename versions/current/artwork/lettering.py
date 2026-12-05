@@ -39,8 +39,8 @@ class OutlinePen(BasePen):
         pass
 
 
-def convert(source, destination):
-    font = instantiateVariableFont(TTFont(source), {"wght": 700})
+def convert(source, destination, weight=700):
+    font = instantiateVariableFont(TTFont(source), {"wght": int(weight)})
     glyphs = font.getGlyphSet()
     characters = font.getBestCmap()
     scale = 1000 / font["head"].unitsPerEm
@@ -66,4 +66,4 @@ def convert(source, destination):
 
 
 if __name__ == "__main__":
-    convert(*sys.argv[1:3])
+    convert(*sys.argv[1:4])

@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { failOpeningModels } from "./workshop-recovery";
 
 test("each audience has a complete article and a direct jump to it", async ({
   page,
 }) => {
+  await failOpeningModels(page.context());
   for (const route of ["/", "/services/"]) {
     await page.goto(route + "#audiences");
     const section = page.locator("#audiences");

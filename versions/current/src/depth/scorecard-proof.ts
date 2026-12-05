@@ -60,6 +60,8 @@ export async function prepareScorecardProof(
   let lastFrame: { width: number; height: number; ratio: number } | undefined;
   let shapeWidth = 0;
   let closed = false;
+  const tray = host instanceof HTMLDetailsElement ? host : undefined;
+  const display = tray?.querySelector("summary") ?? host;
 
   function clear() {
     for (const meter of fieldMeters) meter.remove();
@@ -106,12 +108,14 @@ export async function prepareScorecardProof(
     const form = host.querySelector<HTMLFormElement>(
       "[data-readiness-personalize]",
     );
+    const concealed = tray && !tray.open;
+    const controlSelector = form
+      ? ".scorecard-open :is(input, select, button)"
+      : concealed
+        ? ":scope > summary"
+        : ":scope > summary, .assessment-body button";
     const controls = Array.from(
-      host.querySelectorAll<HTMLElement>(
-        form
-          ? ".scorecard-open :is(input, select, button)"
-          : ".assessment-body button",
-      ),
+      host.querySelectorAll<HTMLElement>(controlSelector),
     );
     reportSurface?.();
     reportSurface = undefined;
@@ -122,7 +126,9 @@ export async function prepareScorecardProof(
     }
     const copy = Array.from(
       host.querySelectorAll<HTMLElement>(
-        ".assessment-rail, .assessment-body :is(h3, p, label, button)",
+        concealed
+          ? ":scope > summary"
+          : ":scope > summary, :scope > p, .assessment-rail, .assessment-body :is(h3, p, label, button)",
       ),
     );
     const bounds = host.getBoundingClientRect();
@@ -131,6 +137,13 @@ export async function prepareScorecardProof(
     if (shapeWidth !== width) {
       releaseShapes();
       shapeWidth = width;
+    }
+    if (tray) {
+      const base = new Mesh(keyShape(width, height, false), body);
+      base.position.set(width / 2, -height / 2, -14);
+      const stock = new Mesh(keyShape(width - 2, height - 2, true), face);
+      stock.position.set(width / 2, -height / 2, -9);
+      keys.add(base, stock);
     }
     for (const control of controls) {
       const box = control.getBoundingClientRect();
@@ -179,7 +192,7 @@ export async function prepareScorecardProof(
     }
     lettering = type.make(copy, bounds);
     scene.add(lettering.group);
-    if (!canvas.isConnected) host.prepend(canvas);
+    if (!canvas.isConnected) display.prepend(canvas);
     const ratio = Math.min(
       1.4,
       devicePixelRatio,
@@ -217,7 +230,8 @@ export async function prepareScorecardProof(
     delete host.dataset.scorecardProof;
     schedule();
   });
-  update.observe(host, { childList: true });
+  update.observe(host, { childList: true, subtree: Boolean(tray) });
+  tray?.addEventListener("toggle", schedule, { signal });
   for (const event of ["focusin", "focusout", "input", "change"])
     host.addEventListener(event, schedule, { signal });
 

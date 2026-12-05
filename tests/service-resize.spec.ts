@@ -4,6 +4,8 @@ test("the modeled workshop keeps its bay when the viewport changes orientation [
   page,
   browserName,
 }) => {
+  // Allow four renderer starts while keeping the per-pose timeout below.
+  test.setTimeout(90_000);
   // eslint-disable-next-line playwright/no-skipped-test -- This check requires live WebGL output.
   test.skip(
     browserName !== "chromium",

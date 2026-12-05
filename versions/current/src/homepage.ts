@@ -1,3 +1,4 @@
+import { directoryKeys } from "./depth/press-markup";
 import { mountInteractions } from "./interactions";
 import { previewNotice, siteHeader, siteFooter } from "./homepage/chrome";
 import { hero } from "./homepage/hero";
@@ -33,8 +34,11 @@ ${companiesSection()}
 ${audiencesSection()}
 ${servicesSection({ allServicesLink: true })}
 ${testimonialsSection()}
+<div class="reading-world home-annex" data-reading-hall data-reading-machine="dispatch">
+${directoryKeys()}
 ${founderSection()}
 ${resourcesSection()}
+</div>
 ${inquirySection()}
 </main>
 ${siteFooter()}`;
@@ -251,6 +255,24 @@ export function mountPage(
   disposers.push(mountSmoothScroll({ motionPreference }));
 
   disposers.push(mountExhibits(root, motionPreference, review));
+  const companyRoom = root.querySelector<HTMLElement>("#companies");
+  if (!review && companyRoom)
+    disposers.push(
+      mountModeledSurface([companyRoom], async (signal) => {
+        const { mountCompanyRoom } = await import("./depth/company-room");
+        if (!signal.aborted) await mountCompanyRoom(companyRoom, signal);
+      }),
+    );
+  const testimonialRoom = root.querySelector<HTMLElement>("#testimonials");
+  if (!review && testimonialRoom)
+    disposers.push(
+      mountModeledSurface([testimonialRoom], async (signal) => {
+        const { mountTestimonialRoom } =
+          await import("./depth/testimonial-room");
+        if (!signal.aborted)
+          await mountTestimonialRoom(testimonialRoom, signal);
+      }),
+    );
   if (!review) {
     const pressRooms = new Map<HTMLElement, () => void>();
     const refreshPressRooms = () => {
@@ -273,22 +295,32 @@ export function mountPage(
       for (const dispose of pressRooms.values()) dispose();
     });
   }
-  let disposeHall: (() => void) | undefined;
+  const hallDisposers = new Map<HTMLElement, () => void>();
   const refreshHall = () => {
-    disposeHall?.();
-    const hall = root.querySelector<HTMLElement>("[data-reading-hall]");
-    if (hall && !review) {
-      disposeHall = mountModeledSurface([hall], async (signal) => {
-        const { prepareReadingHall } = await import("./depth/reading-hall");
-        if (!signal.aborted) await prepareReadingHall(hall, signal);
-      });
+    if (review) return;
+    for (const [hall, dispose] of hallDisposers) {
+      if (root.contains(hall)) continue;
+      dispose();
+      hallDisposers.delete(hall);
+    }
+    for (const hall of root.querySelectorAll<HTMLElement>(
+      "[data-reading-hall]",
+    )) {
+      if (hallDisposers.has(hall)) continue;
+      hallDisposers.set(
+        hall,
+        mountModeledSurface([hall], async (signal) => {
+          const { prepareReadingHall } = await import("./depth/reading-hall");
+          if (!signal.aborted) await prepareReadingHall(hall, signal);
+        }),
+      );
     }
   };
   root.addEventListener("editorialroomchange", refreshHall);
   refreshHall();
   disposers.push(() => {
     root.removeEventListener("editorialroomchange", refreshHall);
-    disposeHall?.();
+    for (const dispose of hallDisposers.values()) dispose();
   });
   let disposeProofs: (() => void) | undefined;
   const refreshProofs = () => {
@@ -309,16 +341,17 @@ export function mountPage(
     root.removeEventListener("editorialroomchange", refreshProofs);
     disposeProofs?.();
   });
-  const scorecard = root.querySelector<HTMLElement>("#scorecard-app");
-  if (scorecard && !review) {
-    disposers.push(
-      mountModeledSurface([scorecard], async (signal) => {
-        const { prepareScorecardProof } =
-          await import("./depth/scorecard-proof");
-        if (!signal.aborted) await prepareScorecardProof(scorecard, signal);
-      }),
-    );
-  }
+  if (!review)
+    for (const worksheet of root.querySelectorAll<HTMLElement>(
+      "#scorecard-app, [data-workflow-tray]",
+    ))
+      disposers.push(
+        mountModeledSurface([worksheet], async (signal) => {
+          const { prepareScorecardProof } =
+            await import("./depth/scorecard-proof");
+          if (!signal.aborted) await prepareScorecardProof(worksheet, signal);
+        }),
+      );
 
   return () => disposers.forEach((dispose) => dispose());
 }

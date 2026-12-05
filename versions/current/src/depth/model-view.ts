@@ -14,22 +14,28 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 export function releaseModel(group: Group) {
+  const owned = new Set<BufferGeometry | Material>();
   group.traverse((object) => {
     if (!(object instanceof Mesh)) return;
     const mesh = object as Mesh<BufferGeometry, Material | Material[]>;
-    mesh.geometry.dispose();
+    owned.add(mesh.geometry);
     const materials = Array.isArray(mesh.material)
       ? mesh.material
       : [mesh.material];
-    materials.forEach((material) => material.dispose());
+    for (const material of materials) owned.add(material);
   });
+  for (const resource of owned) resource.dispose();
 }
 
-export async function prepareModel(url: string, signal: AbortSignal) {
+export async function prepareModel(
+  url: string,
+  signal: AbortSignal,
+  loader = new GLTFLoader(),
+) {
   const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`Model response ${response.status}`);
   const bytes = await response.arrayBuffer();
-  const model = await new GLTFLoader().parseAsync(bytes, "");
+  const model = await loader.parseAsync(bytes, "");
   let hasGeometry = false;
   model.scene.traverse((object) => {
     if (object instanceof Mesh) {
