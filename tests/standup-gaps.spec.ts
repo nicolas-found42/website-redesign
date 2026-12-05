@@ -18,17 +18,17 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/#services");
     const services = page.locator("#services");
-    await services
-      .getByRole("button", { name: "Automations", exact: true })
-      .click();
+    const select = services.getByRole("button", {
+      name: "Automations",
+      exact: true,
+    });
+    await select.press("Enter");
+    await expect(select).toHaveAttribute("aria-pressed", "true");
     const automation = services.getByRole("heading", {
       name: "Automations",
       exact: true,
     });
     await expect(automation).toBeInViewport();
-    await expect(
-      services.getByRole("button", { name: "Automations", exact: true }),
-    ).toHaveAttribute("aria-pressed", "true");
   });
 }
 

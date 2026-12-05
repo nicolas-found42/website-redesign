@@ -8,6 +8,7 @@ import {
 import type { PressAsset } from "./press-view";
 
 const OPEN_TIMEOUT = 12_000;
+const FIRST_FRAME_TIMEOUT = 18_000;
 const FRAME_TIMEOUT = 10_000;
 
 async function openWorker(
@@ -30,6 +31,7 @@ async function openWorker(
   let deadline = 0;
   let finished = false;
   let opened = false;
+  let presented = false;
   const send = (event: PressInput, transfers: Transferable[] = []) =>
     worker.postMessage(event, transfers);
   let resolve!: () => void;
@@ -81,6 +83,7 @@ async function openWorker(
           unavailable();
           break;
         }
+        presented = true;
         response?.(result.positions);
         response = undefined;
         rejectFrame = undefined;
@@ -114,7 +117,10 @@ async function openWorker(
         }
         response = accept;
         rejectFrame = fail;
-        deadline = window.setTimeout(close, FRAME_TIMEOUT);
+        deadline = window.setTimeout(
+          close,
+          presented ? FRAME_TIMEOUT : FIRST_FRAME_TIMEOUT,
+        );
         send({ type: "draw", shot });
       });
     },

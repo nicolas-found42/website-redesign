@@ -67,7 +67,9 @@ test("assessment branches, Back and Retake preserve source behavior", async ({
 }) => {
   test.setTimeout(60_000);
   await page.goto("/resources/#scorecard");
-  await page.locator(".workflow-preview summary").click();
+  const disclosure = page.locator(".workflow-preview");
+  await disclosure.locator("summary").press("Enter");
+  await expect(disclosure).toHaveAttribute("open", "");
   const host = page.locator("#assessment");
   for (const [choice, title] of [
     [0, "Clarify before building"],

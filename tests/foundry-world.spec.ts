@@ -62,6 +62,11 @@ for (const width of [320, 1366]) {
     ).toBeVisible();
     await entrance.getByRole("link", { name: "Services", exact: true }).click();
     await expect(page).toHaveURL(current + "services/");
+    await expect(page.locator(".page-opening[data-press]")).toHaveAttribute(
+      "data-press-live",
+      "",
+      { timeout: 18_000 },
+    );
 
     const workshop = page.locator("#services");
     await workshop.evaluate((element) =>
