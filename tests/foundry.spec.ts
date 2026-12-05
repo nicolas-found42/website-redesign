@@ -115,7 +115,7 @@ test("a late 3D entrance keeps a pressed scorecard key in place [production]", a
     release();
     await expect(
       page.locator("#scorecard[data-hall-live] > canvas"),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 30_000 });
     await expect(
       page.locator("#scorecard-app[data-scorecard-proof] canvas"),
     ).toBeVisible();
@@ -360,17 +360,22 @@ test("Back follows the latest resource anchor after the camera lands [production
 }) => {
   // eslint-disable-next-line playwright/no-skipped-test -- Requires the live worker and deferred visual arrival.
   test.skip(browserName !== "chromium", "Requires the worker-backed passage.");
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto(version + "#press-workflows");
   const entrance = page.locator(
     "#main > [data-press][data-press-live]:first-of-type",
   );
-  await expect(entrance).toHaveAttribute("data-press-room", "assembly");
+  // The headless software renderer can still be presenting the room at 15s.
+  const expectRoom = (room: "assembly" | "dispatch") =>
+    expect(entrance).toHaveAttribute("data-press-room", room, {
+      timeout: 30_000,
+    });
+  await expectRoom("assembly");
   await entrance
     .getByRole("link", { name: "Free resources", exact: true })
     .click();
-  await expect(entrance).toHaveAttribute("data-press-room", "dispatch");
+  await expectRoom("dispatch");
   await entrance
     .getByRole("link", { name: "AI Readiness Scorecard", exact: true })
     .click();
@@ -383,15 +388,15 @@ test("Back follows the latest resource anchor after the camera lands [production
     .getByRole("link", { name: "Return to assembly", exact: true })
     .click();
   await expect(page).toHaveURL(version + "#press-workflows");
-  await expect(entrance).toHaveAttribute("data-press-room", "assembly");
+  await expectRoom("assembly");
 
   await page.goBack();
   await expect(page).toHaveURL(version + "resources/#toolkit");
   await expect(entrance).toHaveAttribute("data-press-moving", "");
-  await expect(entrance).toHaveAttribute("data-press-room", "dispatch");
+  await expectRoom("dispatch");
   await page.goBack();
   await expect(page).toHaveURL(version + "resources/#scorecard");
-  await expect(entrance).toHaveAttribute("data-press-room", "dispatch");
+  await expectRoom("dispatch");
   await expect(page.locator("#scorecard h2")).toBeInViewport();
 });
 
