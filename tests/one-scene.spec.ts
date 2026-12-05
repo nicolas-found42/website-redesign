@@ -86,6 +86,11 @@ const rooms: Array<[string, string, RegExp]> = [
 ];
 
 test.describe("one scene [production]", () => {
+  // Every journey is a software-rendered flight, and CI runner load moves a
+  // test's duration by 1.6x or more between runs of the same commit, so the
+  // 60 s default is too tight for any test that makes more than one flight.
+  test.describe.configure({ timeout: 300_000 });
+
   test("opens on the opening press as the home screen, with no room picker", async ({
     page,
   }) => {
@@ -98,7 +103,6 @@ test.describe("one scene [production]", () => {
   });
 
   test("every page is a room in the same canvas", async ({ page }) => {
-    test.setTimeout(240_000);
     await open(page);
     for (const [path, label, heading] of rooms) {
       await travel(page, path);
@@ -115,7 +119,7 @@ test.describe("one scene [production]", () => {
   });
 
   test("going from any page to any other flies there", async ({ page }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(420_000);
     await open(page);
     const stops = ["", "services/", "about/", "resources/"];
     // One closed walk that crosses every ordered pair of distinct stops once.
