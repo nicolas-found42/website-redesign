@@ -1,13 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { failOpeningModels } from "./workshop-recovery";
+import { waitForRoom } from "./immersive-room";
 
 test("each audience has a complete article and a direct jump to it", async ({
   page,
+  browserName,
 }) => {
-  await failOpeningModels(page.context());
+  // eslint-disable-next-line playwright/no-skipped-test -- Projected reading controls require live WebGL.
+  test.skip(
+    browserName !== "chromium",
+    "Checks the modeled audience workbench.",
+  );
   for (const route of ["/", "/services/"]) {
     await page.goto(route + "#audiences");
-    const section = page.locator("#audiences");
+    const section = await waitForRoom(page, "#audiences");
     const directory = section.getByRole("navigation", {
       name: "Choose an audience",
     });
@@ -37,7 +42,9 @@ test("the playbook page explains the verified request route", async ({
 }) => {
   await page.goto("/resources/#playbook");
   await expect(
-    page.getByRole("link", { name: /Request the published AI Failure Modes/ }),
+    page.locator(
+      '#playbook a[href="https://www.found42.com/ai-failure-modes-playbook"]',
+    ),
   ).toHaveAttribute(
     "href",
     "https://www.found42.com/ai-failure-modes-playbook",

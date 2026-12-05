@@ -268,7 +268,7 @@ export async function mountTestimonialRoom(
     cancelAnimationFrame(frame);
     observer.disconnect();
     room.removeEventListener("testimonialchange", select);
-    window.removeEventListener("scroll", scroll);
+    window.removeEventListener("scroll", scroll, true);
     signal.removeEventListener("abort", close);
     canvas.removeEventListener("webglcontextlost", close);
     directory?.dispose();
@@ -289,7 +289,7 @@ export async function mountTestimonialRoom(
   const observer = new ResizeObserver(invalidate);
   observer.observe(room);
   room.addEventListener("testimonialchange", select);
-  window.addEventListener("scroll", scroll, { passive: true });
+  window.addEventListener("scroll", scroll, { capture: true, passive: true });
   void roomDirectory(room, scene, camera, request, signal)
     .then((fixture) => {
       if (closed) fixture.dispose();

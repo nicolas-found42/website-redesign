@@ -21,7 +21,7 @@ export async function roomDirectory(
   let visible = false;
   function press(event: Event) {
     if (!(event.target instanceof HTMLButtonElement)) return;
-    motion.move(event.target.dataset.worldKey === "directory");
+    motion.move(event.target.dataset.worldKey === "directory", event);
   }
   nav?.addEventListener("click", press);
   return {

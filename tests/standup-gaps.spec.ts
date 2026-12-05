@@ -11,107 +11,90 @@ import { readFile } from "node:fs/promises";
 const phone = { width: 390, height: 844 };
 
 for (const width of [320, 390]) {
-  test(`the service links still jump to offers if the model is unavailable (${width}px)`, async ({
+  test(`an unavailable workshop offers recovery and restores the selected offer (${width}px)`, async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     await failWorkshopModel(page.context());
     await page.setViewportSize({ width, height: 844 });
-    await page.goto("/#services");
+    await page.goto("/#service-product");
+    const rooms = page.getByRole("combobox", { name: "Choose a room" });
+    await expect(rooms).toHaveValue("services");
+    const retry = page.getByRole("button", { name: "Reload room" });
+    await expect(retry).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("#services .services-stage")).toBeHidden();
+
+    await page.context().unroute("**/assets/3d/service-floor-*.glb");
+    await retry.click();
     const services = page.locator("#services");
-    const select = services.getByRole("button", {
+    const selected = services.getByRole("button", {
       name: "Automations",
       exact: true,
     });
-    await select.press("Enter");
-    await expect(select).toHaveAttribute("aria-pressed", "true");
-    const automation = services.getByRole("heading", {
-      name: "Automations",
-      exact: true,
+    await expect(selected).toHaveAttribute("aria-pressed", "true", {
+      timeout: 20_000,
     });
-    await expect(automation).toBeInViewport();
+    await expect(selected).toBeInViewport();
+    await expect(retry).toBeHidden();
+    await expect(page).toHaveURL(/#service-product$/);
   });
 }
 
 for (const height of [500, 600])
-  test(`a short-phone choice survives scroll settlement and yields to reading (${height}px)`, async ({
+  test(`short-phone workshop choices stay in the scene and restore with Back (${height}px)`, async ({
     browser,
   }) => {
+    test.setTimeout(60_000);
     const context = await browser.newContext({
       viewport: { width: 320, height },
       hasTouch: true,
     });
-    await failWorkshopModel(context);
     const page = await context.newPage();
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/#services");
-    await expect(page.locator("[data-service-article]")).toHaveCount(3);
+    await page.goto("/#service-training");
     await page.evaluate(
       () => (document.documentElement.style.fontSize = "200%"),
     );
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-      document
-        .querySelector("#services")!
-        .scrollIntoView({ behavior: "instant" });
+    const services = page.locator("#services[data-scene-ready]");
+    const workshops = services.getByRole("button", {
+      name: "Workshops",
+      exact: true,
     });
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000);
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const section = document.querySelector<HTMLElement>("#services")!;
-          const rail = section.querySelector<HTMLElement>(".services-aside")!;
-          const measured = Number.parseFloat(
-            section.style.getPropertyValue("--services-rail"),
-          );
-          return Math.abs(measured - rail.offsetHeight);
-        }),
-      )
-      .toBeLessThan(1);
-    const automations = page.getByRole("button", {
+    const automations = services.getByRole("button", {
       name: "Automations",
       exact: true,
     });
+    await expect(workshops).toHaveAttribute("aria-pressed", "true", {
+      timeout: 20_000,
+    });
     await automations.tap();
     await expect(automations).toHaveAttribute("aria-pressed", "true");
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const box = document
-            .querySelector('[data-service-article="2"]')!
-            .getBoundingClientRect();
-          return box.top < innerHeight - 20 && box.bottom > 20;
-        }),
-      )
-      .toBe(true);
-    // A short viewport can still show the previous article at its midpoint.
-    // A completed rail jump remains the reader's explicit choice at rest.
-    await expect(page.locator('[data-service-article="2"]')).toHaveClass(
-      /is-current/,
-    );
-    await page.evaluate(() => window.dispatchEvent(new Event("scrollend")));
-    await expect(automations).toHaveAttribute("aria-pressed", "true");
-    await page.evaluate(() => window.dispatchEvent(new Event("wheel")));
-    await page.evaluate(() =>
-      document
-        .querySelector('[data-service-article="1"]')!
-        .scrollIntoView({ block: "center", behavior: "instant" }),
-    );
-    await expect(
-      page.getByRole("button", { name: "Workflows", exact: true }),
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(automations).toBeInViewport();
+    await expect(page).toHaveURL(/#service-product$/);
+    await page.goBack();
+    await expect(workshops).toHaveAttribute("aria-pressed", "true");
+    await expect(workshops).toBeInViewport();
+    await expect(page).toHaveURL(/#service-training$/);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
     await context.close();
   });
 
-test("the homepage's published playbook is one click from its full inventory", async ({
+test("the homepage's Dispatch links to the full inventory and the published playbook", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#resources");
   await expect(page.locator("#resources h3")).toHaveText([
     "AI Readiness Scorecard",
     "C-Level AI Toolkit",
   ]);
   await page.getByRole("link", { name: "All free resources" }).click();
-  const entry = page.getByRole("link", {
+  await expect(page).toHaveURL(/\/resources\/$/);
+  const dispatch = page.locator(".page-opening[data-scene-ready]");
+  await dispatch
+    .getByRole("link", { name: "AI Failure Modes Playbook" })
+    .press("Enter");
+  await expect(page).toHaveURL(/\/resources\/#playbook$/);
+  const entry = page.locator("#playbook").getByRole("link", {
     name: "Request the published AI Failure Modes Playbook",
   });
   await expect(entry).toHaveAttribute(
@@ -148,6 +131,7 @@ test("the scorecard keeps answers and optional personalization local", async ({
   for (let question = 2; question <= 18; question++) {
     await expect(app.getByText(`Question ${question} of 18`)).toBeVisible();
     await app.locator('[data-readiness-answer="0"]').press("Enter");
+    await expect(app.locator("h3")).toBeFocused();
   }
   const typed = 'Board pack <img src=x onerror="window.injected=true">';
   await app.getByLabel("First name (optional)").fill(typed);
@@ -173,6 +157,7 @@ test("the scorecard keeps answers and optional personalization local", async ({
     .analyze();
   expect(audit.violations).toEqual([]);
   await app.getByRole("button", { name: "Change my answers" }).click();
+  await expect(app.locator("h3")).toBeInViewport();
   await expect(
     app.getByRole("button", { name: "ChatGPT", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -196,6 +181,7 @@ test("a pending PDF download keeps the report that was visible before retaking",
   for (let question = 1; question <= 18; question++) {
     await expect(app.getByText(`Question ${question} of 18`)).toBeVisible();
     await app.locator('[data-readiness-answer="0"]').press("Enter");
+    await expect(app.locator("h3")).toBeFocused();
   }
   await app.getByRole("button", { name: /See my report/ }).click();
   await expect(app).toContainText("Stage 1 of 3: Foundations");
@@ -227,23 +213,24 @@ test("a pending PDF download keeps the report that was visible before retaking",
   expect(remote).toEqual([]);
 });
 
-test("the header is lifted however the page got past the opening", async ({
+test("direct room entry and modeled reading keep the document viewport fixed", async ({
   browser,
 }) => {
   const context = await browser.newContext({ viewport: phone });
   const page = await context.newPage();
-  const header = page.locator(".site-header");
-  // Opened at an anchor, and jumped far down before the first frame: in both
-  // the opening goes from below the viewport to above it without crossing it.
-  await page.goto("/#services");
-  await expect(header).toHaveClass(/is-lifted/);
-  await page.goto("/");
-  await page.evaluate(() =>
-    window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }),
-  );
-  await expect(header).toHaveClass(/is-lifted/);
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  await expect(header).not.toHaveClass(/is-lifted/);
+  await page.goto("/resources/#scorecard");
+  const room = page.locator("#scorecard[data-scene-ready]");
+  await expect(room).toBeVisible({ timeout: 20_000 });
+  const chooser = page.getByRole("combobox", { name: "Choose a room" });
+  await expect(chooser).toHaveValue("scorecard");
+  await page.mouse.move(200, 400);
+  await page.mouse.wheel(0, 380);
+  await expect
+    .poll(() => page.locator("#app").evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  await expect(chooser).toHaveValue("scorecard");
+  await expect(page).toHaveURL(/\/resources\/#scorecard$/);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
   await context.close();
 });
 
@@ -256,15 +243,18 @@ test("every scorecard state reflows at 320px with doubled text, before the fonts
   await page.route(/\.woff2(\?|$)/, (route) => route.abort());
   await page.setViewportSize({ width: 320, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/resources/");
+  await page.goto("/resources/#scorecard");
   await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
   const fits = () =>
-    page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    page
+      .locator("#app")
+      .evaluate((room) => room.scrollWidth <= room.clientWidth);
   const app = page.getByRole("group", { name: "AI Readiness Scorecard" });
   expect(await fits()).toBe(true);
   for (let step = 1; step <= 18; step++) {
     await expect(app.getByText(`Question ${step} of 18`)).toBeVisible();
     await app.locator("[data-readiness-answer]").first().press("Enter");
+    await expect(app.locator("h3")).toBeFocused();
     expect(await fits()).toBe(true);
   }
   expect(await fits()).toBe(true);

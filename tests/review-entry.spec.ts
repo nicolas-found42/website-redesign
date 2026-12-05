@@ -78,7 +78,7 @@ test("a first-time visitor without the param sees no entry and fetches no review
       failures.push(`${response.status()} ${response.url()}`);
   });
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("#app[data-immersive]")).toBeAttached();
   await expect(entry(page)).toHaveCount(0);
   await expect(reviewHost(page)).toHaveCount(0);
   expect(requested.filter(reviewChunk)).toEqual([]);

@@ -1,7 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const current = "http://127.0.0.1:4179/website-redesign/current/";
+const activeRoom = "[data-scene-room]:not([hidden])";
 test.describe.configure({ timeout: 60_000 });
+
+async function selectRoom(page: Page, selector: string) {
+  const room = page.locator(selector);
+  await expect(room).toHaveAttribute("data-scene-room", "");
+  const id = (await room.getAttribute("id"))!;
+  await page.getByRole("combobox", { name: "Choose a room" }).selectOption(id);
+  await expect(page.locator(activeRoom)).toHaveAttribute("id", id);
+}
 
 for (const width of [320, 1366]) {
   test(`the visitor finds and leaves the modeled rooms at ${width}px [production]`, async ({
@@ -35,24 +44,18 @@ for (const width of [320, 1366]) {
       return colors.size;
     });
     expect(actualColors).toBeGreaterThan(30);
-    await expect(page.locator(".site-header")).toHaveCSS(
-      "clip-path",
-      "inset(50%)",
-    );
+    await expect(page.locator(".site-header")).toBeHidden();
+    await page.mouse.move(width / 2, 270);
+    await page.mouse.wheel(0, 1800);
+    await expect(entrance).toBeInViewport({ ratio: 0.9 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     const brief = page.locator(".opening-brief");
-    await brief.evaluate((element) =>
-      element.scrollIntoView({ block: "start", behavior: "instant" }),
-    );
+    await selectRoom(page, ".opening-brief");
     await expect(brief).toHaveAttribute("data-press-live", "", {
       timeout: 18_000,
     });
-    await expect(entrance.locator(".hero-inner")).toHaveCSS(
-      "display",
-      "contents",
-    );
-    await entrance.evaluate((element) =>
-      element.scrollIntoView({ block: "start", behavior: "instant" }),
-    );
+    await expect(entrance).toBeHidden();
+    await selectRoom(page, "#hero");
     await entrance.getByRole("button", { name: "Site directory" }).click();
     await expect(entrance).toHaveAttribute("data-world-open", "", {
       timeout: 12_000,
@@ -69,9 +72,7 @@ for (const width of [320, 1366]) {
     );
 
     const workshop = page.locator("#services");
-    await workshop.evaluate((element) =>
-      element.scrollIntoView({ block: "start", behavior: "instant" }),
-    );
+    await selectRoom(page, "#services");
     await expect(workshop).toHaveAttribute("data-floor-live", "", {
       timeout: 18_000,
     });
@@ -87,12 +88,10 @@ for (const width of [320, 1366]) {
     await expect(floor).toHaveAttribute("data-floor-room", "0", {
       timeout: 12_000,
     });
-    await expect(page).toHaveURL(current + "services/");
+    await expect(page).toHaveURL(current + "services/#services");
 
     const contact = page.locator("#contact");
-    await contact.evaluate((element) =>
-      element.scrollIntoView({ block: "start", behavior: "instant" }),
-    );
+    await selectRoom(page, "#contact");
     await expect(contact).toHaveAttribute("data-press-live", "", {
       timeout: 18_000,
     });
@@ -103,9 +102,7 @@ for (const width of [320, 1366]) {
     await inquiry.getByRole("button", { name: /close/i }).click();
 
     const departure = page.locator("footer.site-footer");
-    await departure.evaluate((element) =>
-      element.scrollIntoView({ block: "start", behavior: "instant" }),
-    );
+    await selectRoom(page, "footer.site-footer");
     await expect(departure).toHaveAttribute("data-press-live", "", {
       timeout: 18_000,
     });
@@ -122,7 +119,7 @@ for (const width of [320, 1366]) {
   });
 }
 
-test("the workshop keeps a service chosen while its model loads [production]", async ({
+test("a cold Workshop link keeps its selected bay without exposing the native Services layout [production]", async ({
   page,
   browserName,
 }) => {
@@ -137,12 +134,17 @@ test("the workshop keeps a service chosen while its model loads [production]", a
     await modelPermission;
     await route.continue();
   });
+  const requested = page.waitForRequest("**/service-floor-portrait.glb");
   try {
-    await page.goto(current + "services/#services");
+    await page.goto(current + "services/#service-product");
+    await requested;
     const stage = page.locator("#services");
-    await stage
-      .getByRole("button", { name: "Automations", exact: true })
-      .click();
+    await expect(stage).toHaveAttribute("inert", "");
+    await expect(stage.locator(".services-stage")).toBeHidden();
+    await expect(
+      page.getByRole("status").filter({ hasText: /Opening/ }),
+    ).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     permitModel();
     await expect(stage.locator("[data-workshop-floor]")).toHaveAttribute(
       "data-floor-room",
@@ -171,17 +173,8 @@ test("the audience latch stays at its entrance on small screens [production]", a
   const latch = room.getByRole("button", { name: "Site directory" });
   const guide = room.getByRole("navigation", { name: "Choose an audience" });
   const executives = guide.getByRole("link", { name: "C-level executives" });
-  const enter = () =>
-    room.evaluate((element) =>
-      window.scrollTo({
-        top: scrollY + element.getBoundingClientRect().top,
-        behavior: "instant",
-      }),
-    );
-  await enter();
   await expect(room).toHaveAttribute("data-hall-live", "", { timeout: 18_000 });
   await expect(room).toHaveAttribute("data-world-mounted", "");
-  await enter();
   await expect(latch).toBeVisible({ timeout: 18_000 });
   await latch.click();
   await expect(room).toHaveAttribute("data-world-open", "");
@@ -199,18 +192,16 @@ test("the audience latch stays at its entrance on small screens [production]", a
   await expect(latch).toBeVisible();
   await latch.click();
   await expect(room).toHaveAttribute("data-world-open", "");
-  await room.evaluate((element) =>
-    window.scrollTo({
-      top: scrollY + element.getBoundingClientRect().bottom - 80,
-      behavior: "instant",
-    }),
-  );
+  await selectRoom(page, "#services");
+  await expect(room).toBeHidden();
+  await selectRoom(page, "#audiences");
   await expect(room).not.toHaveAttribute("data-world-open", "");
+  await expect(latch).toBeVisible();
   await expect(executives).toHaveCSS("pointer-events", "auto");
   await expect(room.locator(".system-svg")).toHaveCount(0);
 });
 
-test("the testimonial carrier keeps the selected leaf when it starts [production]", async ({
+test("the testimonial carrier starts directly in its modeled room and keeps the selected leaf [production]", async ({
   page,
   browserName,
 }) => {
@@ -223,17 +214,22 @@ test("the testimonial carrier keeps the selected leaf when it starts [production
     await pendingModel;
     await route.continue();
   });
+  const requested = page.waitForRequest("**/testimonial-carousel.glb");
   try {
     await page.goto(current + "#testimonials");
+    await requested;
     const room = page.locator("#testimonials");
+    await expect(room).toHaveAttribute("inert", "");
     const next = room.getByRole("button", { name: "Next testimonial" });
-    await next.click();
-    await expect(room.locator("[data-testimonial-count]")).toHaveText("2 / 5");
+    await expect(next).toBeHidden();
     allowModel();
     await expect(room).toHaveAttribute("data-testimonial-seated", "yes", {
       timeout: 18_000,
     });
+    await expect(room).toHaveAttribute("data-testimonial-index", "0");
+    await next.click();
     await expect(room).toHaveAttribute("data-testimonial-index", "1");
+    await expect(room.locator("[data-testimonial-count]")).toHaveText("2 / 5");
     await next.click();
     await expect(room).toHaveAttribute("data-testimonial-index", "2");
     await expect(room).toHaveAttribute("data-testimonial-seated", "yes");
@@ -256,20 +252,7 @@ test("the company directory covers the modeled conveyor [production]", async ({
     timeout: 18_000,
   });
   const latch = register.getByRole("button", { name: "Site directory" });
-  await expect
-    .poll(
-      async () => {
-        await register.evaluate((element) =>
-          window.scrollTo({
-            top: scrollY + element.getBoundingClientRect().top,
-            behavior: "instant",
-          }),
-        );
-        return latch.isVisible();
-      },
-      { timeout: 18_000 },
-    )
-    .toBe(true);
+  await expect(latch).toBeInViewport({ timeout: 18_000 });
   await expect(strip).toHaveCSS("pointer-events", "auto");
   await latch.click();
   await expect(register).toHaveAttribute("data-world-open", "");
@@ -279,7 +262,7 @@ test("the company directory covers the modeled conveyor [production]", async ({
 });
 
 for (const width of [320, 1366]) {
-  test(`Resources keeps its modeled room edges aligned at ${width}px [production]`, async ({
+  test(`Resources opens each independent room at full viewport width at ${width}px [production]`, async ({
     page,
     browserName,
   }) => {
@@ -295,6 +278,7 @@ for (const width of [320, 1366]) {
       response.url().endsWith("/registration-bridge.glb"),
     );
     await page.goto(current + "resources/");
+    await selectRoom(page, ".opening-ledger");
     const ledger = page.locator(".opening-ledger");
     await expect(ledger).toHaveAttribute("data-hall-live", "", {
       timeout: 18_000,
@@ -305,6 +289,7 @@ for (const width of [320, 1366]) {
         "data-press-live",
         "",
       );
+    await expect(ledger).toHaveCSS("width", `${width}px`);
     await ledger
       .getByRole("link", { name: /Take the AI Readiness Scorecard/ })
       .click();
@@ -314,6 +299,8 @@ for (const width of [320, 1366]) {
     await expect(scorecard).toHaveAttribute("data-hall-live", "", {
       timeout: 18_000,
     });
+    await expect(scorecard).toHaveCSS("width", `${width}px`);
+    await expect(ledger).toBeHidden();
     const questionnaire = scorecard.getByRole("group", {
       name: "AI Readiness Scorecard",
     });
@@ -321,34 +308,18 @@ for (const width of [320, 1366]) {
       .getByRole("button", { name: "Claude", exact: true })
       .click();
     await expect(questionnaire.getByText("Question 2 of 18")).toBeVisible();
-    await dispatch.evaluate((element) =>
-      element.scrollIntoView({ block: "start", behavior: "instant" }),
-    );
+    await selectRoom(page, '[data-reading-machine="dispatch"]');
     await expect(dispatch).toHaveAttribute("data-hall-live", "", {
       timeout: 18_000,
     });
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const room = (selector: string) =>
-            document.querySelector(selector)!.getBoundingClientRect();
-          const ledger = room(".opening-ledger");
-          const scorecard = room("#scorecard");
-          const dispatch = room('[data-reading-machine="dispatch"]');
-          return [
-            scorecard.top - ledger.bottom,
-            dispatch.top - scorecard.bottom,
-            innerWidth - ledger.width,
-            innerWidth - scorecard.width,
-            innerWidth - dispatch.width,
-          ];
-        }),
-      )
-      .toEqual([0, 0, 0, 0, 0]);
+    await expect(dispatch).toHaveCSS("width", `${width}px`);
+    await expect(scorecard).toBeHidden();
+    await expect(page.locator(activeRoom)).toHaveCount(1);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 }
 
-test("the entrance finishes loading without moving an open inquiry [production]", async ({
+test("a cold Resources entrance hides the native inquiry while leaving room navigation available [production]", async ({
   page,
   browserName,
 }) => {
@@ -376,27 +347,21 @@ test("the entrance finishes loading without moving an open inquiry [production]"
   try {
     await page.goto(current + "resources/");
     await openingModel;
-    await page
-      .locator(".opening-ledger")
-      .getByRole("link", { name: /Talk to our team/ })
-      .press("Enter");
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    const before = await page.evaluate(() => scrollY);
+    await expect(page.locator("#opening")).toHaveAttribute("inert", "");
+    await expect(page.locator(".site-header")).toBeHidden();
+    await expect(
+      page.getByRole("combobox", { name: "Choose a room" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Talk to our team/ }),
+    ).toBeHidden();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     release();
     await expect(page.locator("html")).toHaveAttribute(
       "data-opening-prepared",
       "",
       { timeout: 22_000 },
     );
-    const bounds = (await dialog.boundingBox())!;
-    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 200);
-    await page.mouse.wheel(0, 400);
-    await expect
-      .poll(() => dialog.evaluate((node) => node.scrollTop))
-      .toBeGreaterThan(0);
-    expect(await page.evaluate(() => scrollY)).toBe(before);
-    await dialog.getByRole("button", { name: /Close dialog/ }).click();
     await expect(page.locator(".page-opening")).toHaveAttribute(
       "data-press-live",
       "",
@@ -407,11 +372,11 @@ test("the entrance finishes loading without moving an open inquiry [production]"
   }
 });
 
-test("the consultation room waits to reveal its first frame while a visitor is inquiring [production]", async ({
+test("the consultation inquiry becomes available with the first modeled frame [production]", async ({
   page,
   browserName,
 }) => {
-  // eslint-disable-next-line playwright/no-skipped-test -- This intercepts a real worker-backed frame arriving behind the inquiry.
+  // eslint-disable-next-line playwright/no-skipped-test -- This intercepts a real worker-backed consultation frame.
   test.skip(
     browserName !== "chromium",
     "Requires the worker-backed consultation room.",
@@ -439,33 +404,30 @@ test("the consultation room waits to reveal its first frame while a visitor is i
   await page.goto(current + "#contact");
   await page.waitForFunction(
     () => Boolean((window as InquiryWindow).releaseInquiryFrame),
+    undefined,
     { timeout: 25_000 },
   );
   const room = page.locator("#contact");
   await expect(room).toHaveAttribute("data-press-sizing", "");
-  await room
-    .locator(".contact-grid")
-    .getByRole("link", { name: "Talk to us" })
-    .click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
+  await expect(room.locator(".contact-grid")).toBeHidden();
+  await expect(room.getByRole("link", { name: "Talk to us" })).toBeHidden();
   await page.evaluate(() => (window as InquiryWindow).releaseInquiryFrame!());
-  await expect(room).not.toHaveAttribute("data-press-live", "");
-  await expect(room.locator(".contact-grid")).toBeVisible();
-  await dialog.getByRole("button", { name: /Close dialog/ }).click();
   await expect(room).toHaveAttribute("data-press-live", "", {
     timeout: 18_000,
   });
+  await room.getByRole("link", { name: "Talk to us" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: /Close dialog/ }).click();
 });
 
-test("the registration hall waits to change layout until an inquiry closes [production]", async ({
+test("registration actions appear only after the independent hall is cast [production]", async ({
   page,
   browserName,
 }) => {
   // eslint-disable-next-line playwright/no-skipped-test -- This check asserts the loaded WebGL registration hall.
   test.skip(browserName !== "chromium", "Requires the live registration hall.");
   await page.setViewportSize({ width: 1280, height: 560 });
-  await page.route("**/foundry-landscape.glb", (route) => route.abort());
   const outline = "**/space-grotesk-reading.json";
   let release!: () => void;
   const cast = new Promise<void>((resume) => (release = resume));
@@ -474,25 +436,28 @@ test("the registration hall waits to change layout until an inquiry closes [prod
     await route.continue();
   });
   const outlineRequested = page.waitForRequest(outline);
-  await page.goto(current + "resources/");
+  await page.goto(current + "resources/#registration");
   const registration = page.locator(".opening-ledger");
   const dialog = page.getByRole("dialog");
   try {
     await outlineRequested;
-    await registration
-      .getByRole("link", { name: /Talk to our team/ })
-      .press("Enter");
-    await expect(dialog).toBeVisible();
-    const before = await page.evaluate(() => scrollY);
+    await expect(registration).toHaveAttribute("inert", "");
+    const trigger = registration.getByRole("link", {
+      name: /Talk to our team/,
+    });
+    await expect(trigger).toBeHidden();
     release();
     await expect(
       registration.locator(":scope > .reading-hall-canvas"),
     ).toBeAttached();
-    await expect(registration).not.toHaveAttribute("data-hall-live", "");
-    await expect(registration).not.toHaveAttribute("data-world-mounted", "");
-    expect(await page.evaluate(() => scrollY)).toBe(before);
+    await expect(registration).toHaveAttribute("data-hall-live", "", {
+      timeout: 18_000,
+    });
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await trigger.press("Enter");
+    await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: /Close dialog/ }).click();
-    await expect(registration).toHaveAttribute("data-hall-live", "");
+    await expect(trigger).toBeFocused();
   } finally {
     release();
   }

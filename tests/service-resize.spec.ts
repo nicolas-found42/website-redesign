@@ -21,16 +21,28 @@ test("the modeled workshop keeps its bay when the viewport changes orientation [
   await expect(floor).toHaveAttribute("data-floor-room", "1", {
     timeout: 18_000,
   });
-  for (const width of [390, 1366, 320]) {
-    await page.setViewportSize({ width, height: 900 });
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1366, height: 900 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(viewport);
     await expect(floor).toHaveAttribute("data-floor-room", "1", {
       timeout: 18_000,
     });
+    const workflows = floor.getByRole("button", { name: "Workflows" });
+    await expect(workflows).toHaveAttribute("aria-pressed", "true");
+    await expect(workflows).toBeInViewport({ ratio: 0.95 });
     await expect(
-      floor.getByRole("button", { name: "Workflows" }),
-    ).toHaveAttribute("aria-pressed", "true");
+      page.locator("[data-scene-room]:not([hidden])"),
+    ).toHaveAttribute("id", "services");
+    await expect(page.locator("#services .services-stage")).toBeHidden();
+    await expect(page).toHaveURL(/\/services\/#service-automation$/);
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+      await page.evaluate(() => [
+        window.scrollY,
+        document.documentElement.scrollWidth,
+      ]),
+    ).toEqual([0, viewport.width]);
   }
 });

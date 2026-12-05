@@ -98,6 +98,10 @@ export function mountInteractions(root: HTMLElement) {
       contact && contact in inquiryInterests
         ? inquiryContext(contact)
         : undefined;
+    const desk =
+      root.hasAttribute("data-immersive") ||
+      Boolean(root.querySelector("[data-world-mounted]"));
+    dialog.toggleAttribute("data-inquiry-surface", desk);
     dialog.dataset.type = type;
     dialog.dataset.interest = interest;
     const carriedContext = context
@@ -108,7 +112,7 @@ export function mountInteractions(root: HTMLElement) {
       `<p class="note">${service ? `About ${service}` : "Start with the bottleneck"}</p><h2 id="dialog-title">Talk to our team</h2><p>You’re sending a consultation inquiry, not reserving a meeting. Tell us where work is slow, repetitive, or inconsistent.</p><a class="action" href="${liveInquiry}">Open the live inquiry form&nbsp;→</a>${directContactLinks()}${carriedContext}<p class="note--plain">The live form currently starts news and updates at Yes: choose No if you only want a reply. It also asks you to agree to Found42 communications before it sends.</p>${inquiryNext()}`;
     dialog.showModal();
     document.body.classList.add("dialog-open");
-    if (root.querySelector("[data-world-mounted]")) {
+    if (desk) {
       handoff?.abort();
       const request = new AbortController();
       handoff = request;
@@ -122,7 +126,12 @@ export function mountInteractions(root: HTMLElement) {
     () => {
       handoff?.abort();
       document.body.classList.remove("dialog-open");
-      if (trigger?.isConnected) trigger.focus();
+      if (trigger?.isConnected) {
+        const bounds = trigger.getBoundingClientRect();
+        trigger.focus({
+          preventScroll: bounds.bottom > 0 && bounds.top < innerHeight,
+        });
+      }
     },
     { signal },
   );

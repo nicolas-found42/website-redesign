@@ -65,7 +65,7 @@ function catalogStartingPath() {
 }
 export function catalogSections() {
   return (
-    `<div class="reading-world" data-reading-hall data-reading-machine="catalog">${directoryKeys()}` +
+    `<div id="training-catalog" class="reading-world" data-reading-hall data-reading-machine="catalog">${directoryKeys()}` +
     tracksBand() +
     formatsBand() +
     beyondTrainingBand() +

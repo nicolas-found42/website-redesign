@@ -74,8 +74,12 @@ const targetReason = "tool-reason";
 export function mountReview() {
   const store = createStore();
   const capture = reviewTabCapture();
+  const sceneViewport = document.querySelector<HTMLElement>(
+    "#app[data-immersive]",
+  );
   const host = document.createElement("div");
   host.id = "found42-review";
+  host.toggleAttribute("data-immersive-review", !!sceneViewport);
   // Lenis leaves wheel events inside the panels to scroll the panels.
   host.setAttribute("data-lenis-prevent", "");
   const shadow = host.attachShadow({ mode: "open" });
@@ -125,7 +129,7 @@ export function mountReview() {
   $("[data-warning]").hidden = store.persistent;
   // Said in the bar before anything is written, so the fallback never surprises.
   $("[data-sending-warning]").hidden = !!submissionUrl;
-  const page = currentPage();
+  let page = currentPage();
   const bar = $(".bar");
   const reserveBar = () =>
     document.documentElement.style.setProperty(
@@ -226,6 +230,7 @@ export function mountReview() {
     });
   };
   addEventListener("scroll", place, { passive: true });
+  sceneViewport?.addEventListener("scroll", place, { passive: true });
   addEventListener("resize", place);
   const layout = new ResizeObserver(place);
   layout.observe(document.body);
@@ -439,13 +444,48 @@ export function mountReview() {
       document.querySelector(".site-header")?.getBoundingClientRect().height ??
       0;
     const room = phone.matches ? innerHeight * 0.22 : innerHeight;
-    if (box.top < header || box.top > header + room - 40)
-      scrollTo({ top: scrollY + box.top - header - 16 });
+    if (box.top < header || box.top > header + room - 40) {
+      const offset = box.top - header - 16;
+      if (sceneViewport?.contains(el))
+        sceneViewport.scrollBy({ top: offset, behavior: "instant" });
+      else scrollTo({ top: scrollY + offset });
+    }
     formPanel.classList.toggle(
       "dock-left",
       box.left + box.width / 2 > innerWidth / 2,
     );
   };
+
+  let waitingForRoom: MutationObserver | undefined;
+  let targetFrame = 0;
+  /** Saved feedback can point to an inactive room in the current viewport. */
+  function withVisibleTarget(element: Element, ready: () => void) {
+    waitingForRoom?.disconnect();
+    cancelAnimationFrame(targetFrame);
+    const room = element.closest<HTMLElement>("[data-scene-room]");
+    if (
+      !sceneViewport ||
+      !room ||
+      (!room.hidden && room.hasAttribute("data-scene-ready"))
+    ) {
+      ready();
+      return;
+    }
+    waitingForRoom = new MutationObserver(() => {
+      if (room.hidden || !room.hasAttribute("data-scene-ready")) return;
+      waitingForRoom?.disconnect();
+      targetFrame = requestAnimationFrame(ready);
+    });
+    waitingForRoom.observe(room, {
+      attributes: true,
+      attributeFilter: ["data-scene-ready", "hidden"],
+    });
+    sceneViewport.dispatchEvent(
+      new CustomEvent("found42reviewreveal", {
+        detail: element instanceof HTMLElement ? element : room,
+      }),
+    );
+  }
 
   function choose(el: Element, keepTrail = false) {
     if (!keepTrail) trail = [];
@@ -593,8 +633,12 @@ export function mountReview() {
 
   function showForm() {
     if (selected) {
-      reveal(selected);
-      showHighlight(selected, true);
+      const element = selected;
+      withVisibleTarget(element, () => {
+        if (selected !== element) return;
+        reveal(element);
+        showHighlight(element, true);
+      });
     }
     if (!formPanel.open) formPanel.showModal();
     // The name first, once; then the new words when rewording; else the kind.
@@ -982,13 +1026,34 @@ export function mountReview() {
   };
   addEventListener("storage", onStorage);
 
+  function syncSceneRoute() {
+    const nextPage = currentPage();
+    if (nextPage === page) return;
+    page = nextPage;
+    waitingForRoom?.disconnect();
+    cancelAnimationFrame(targetFrame);
+    stopPicking();
+    showHighlight(null);
+    drawPins();
+    if (listPanel.open) renderList();
+    if (formPanel.open) showTools();
+  }
+  const sceneRouteEvents = ["foundryroutechange", "editorialroomchange"];
+  if (sceneViewport) {
+    for (const event of sceneRouteEvents)
+      sceneViewport.addEventListener(event, syncSceneRoute);
+    addEventListener("popstate", syncSceneRoute);
+  }
+
   /** Scrolls to an element and marks it for a moment. */
   function flash(el: Element) {
-    el.scrollIntoView({ block: "center" });
-    showHighlight(el, true);
-    setTimeout(() => {
-      if (highlighted === el && !formPanel.open) showHighlight(null);
-    }, 2400);
+    withVisibleTarget(el, () => {
+      el.scrollIntoView({ block: "center" });
+      showHighlight(el, true);
+      setTimeout(() => {
+        if (highlighted === el && !formPanel.open) showHighlight(null);
+      }, 2400);
+    });
   }
 
   function exit() {
@@ -1007,6 +1072,14 @@ export function mountReview() {
     stopPicking();
     cancelAnimationFrame(frame);
     removeEventListener("scroll", place);
+    sceneViewport?.removeEventListener("scroll", place);
+    if (sceneViewport) {
+      waitingForRoom?.disconnect();
+      cancelAnimationFrame(targetFrame);
+      for (const event of sceneRouteEvents)
+        sceneViewport.removeEventListener(event, syncSceneRoute);
+      removeEventListener("popstate", syncSceneRoute);
+    }
     removeEventListener("resize", place);
     layout.disconnect();
     barLayout.disconnect();

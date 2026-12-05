@@ -6,39 +6,118 @@
     <meta name="robots" content="noindex, nofollow" />
     <meta
       name="description"
-      content="Hands-on Claude skills and training for your business: usable AI systems for executives, role-specific training for individual contributors and AI builders."
+      content="Found42 helps non-technical teams use AI in the work they already own: role-specific training, tailored skills and workflows, and automation of repeatable work."
     />
     <title>Found42 — Hands-on Claude skills and training for business</title>
-    <noscript>
-      <style>
-        html body .nav-contact[data-dialog] {
-          display: none;
-        }
-        @media (max-width: 1280px) {
-          html body .menu-toggle {
-            display: none;
-          }
-          html body #navigation {
-            position: static;
-            width: 100%;
-            visibility: visible;
-            opacity: 1;
-            padding: 0 0 16px;
-            overflow: visible;
-            flex-flow: row wrap;
-            justify-content: flex-start;
-            background: transparent;
-          }
-          html body #navigation a {
-            min-height: 44px;
-            font-size: 0.875rem;
-          }
-        }
-      </style>
-    </noscript>
+    <style>
+      body:has(#current-entry) {
+        display: flex;
+        flex-direction: column;
+        height: 100svh;
+        margin: 0;
+        overflow: clip;
+        background: #141f25;
+        color: #f3ebdd;
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+      }
+      #app:has(> #current-entry) {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+        overflow: auto;
+        padding: clamp(1rem, 6vw, 4rem);
+      }
+      #current-entry {
+        box-sizing: border-box;
+        width: min(100%, 32rem);
+        margin: auto;
+        padding: clamp(1.25rem, 5vw, 3rem);
+        border: 1px solid #6c5d4d;
+        border-radius: 0.75rem;
+        background: #25343b;
+      }
+      #current-entry h1 {
+        margin: 0.5rem 0;
+        font-size: clamp(1.65rem, 5vw, 2.5rem);
+        line-height: 1.15;
+      }
+      #current-entry p {
+        margin: 0;
+      }
+      #current-entry [data-entry-brand] {
+        color: #ffb49d;
+        font-weight: 700;
+      }
+      #current-entry [data-entry-hub] {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        margin-top: 0.75rem;
+        color: #ffe4ca;
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
+      #current-entry [data-entry-hub]:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 4px;
+      }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <main
+        id="current-entry"
+        data-current-entry="opening"
+        aria-labelledby="current-entry-title"
+      >
+        <p data-entry-brand>Found42</p>
+        <h1 id="current-entry-title">The 3D site needs JavaScript</h1>
+        <p data-entry-message aria-live="polite">
+          Enable JavaScript and reload to open the site.
+        </p>
+        <a data-entry-hub href="/">Back to the redesign hub</a>
+      </main>
+    </div>
     <script type="module" src="/src/main.ts"></script>
+    <script>
+      {
+        const app = document.getElementById("app");
+        const opening = document.getElementById("current-entry");
+        const unavailable = opening.cloneNode(true);
+        const entryModule = [...document.scripts].findLast(
+          (script) => script.type === "module" && script.src,
+        );
+        if (opening.dataset.currentEntry === "opening") {
+          opening.querySelector("h1").textContent = "Opening the 3D site";
+          const message = opening.querySelector("[data-entry-message]");
+          message.textContent = "Preparing the Found42 experience.";
+          window.setTimeout(() => {
+            if (opening.isConnected)
+              message.textContent =
+                "This is taking longer than expected. Reload to try again.";
+          }, 15000);
+          unavailable.dataset.currentEntry = "unavailable";
+          unavailable.querySelector("h1").textContent =
+            "The 3D site could not open";
+          unavailable.querySelector("[data-entry-message]").textContent =
+            "Reload to try again.";
+        }
+        const restoreEntry = () => {
+          app.removeAttribute("data-immersive");
+          app.replaceChildren(unavailable);
+        };
+        window.addEventListener("found42entryunavailable", restoreEntry);
+        window.addEventListener(
+          "error",
+          (event) => {
+            if (event.target === entryModule) restoreEntry();
+          },
+          true,
+        );
+      }
+    </script>
   </body>
 </html>

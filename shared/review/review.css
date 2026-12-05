@@ -780,6 +780,11 @@ textarea {
     max-height: min(88dvh, var(--review-viewport-height, 100dvh));
   }
 
+  :host([data-immersive-review]) .panel form .panel-head {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
   .kinds .choices {
     grid-template-columns: 1fr;
   }

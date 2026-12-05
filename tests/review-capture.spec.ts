@@ -1,10 +1,21 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+async function openCaptureFixture(page: Page) {
+  const path = "/review-capture-fixture";
+  await page.route(`**${path}`, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<!doctype html><html lang="en"><title>Capture fixture</title><body style="min-height:200vh"></body></html>',
+    }),
+  );
+  await page.goto(path);
+}
 
 for (const change of ["offscreen", "detached", "scroll"] as const) {
   test(`capture refuses a target that becomes ${change} while waiting for frames`, async ({
     page,
   }) => {
-    await page.goto("/");
+    await openCaptureFixture(page);
     const result = await page.evaluate(async (change) => {
       const modulePath = "/shared/review/screenshot.ts";
       const { reviewTabCapture } = await import(modulePath);
@@ -66,7 +77,7 @@ for (const change of ["offscreen", "detached", "scroll"] as const) {
 test("capture waits for the hidden page to paint before consuming queued video frames", async ({
   page,
 }) => {
-  await page.goto("/");
+  await openCaptureFixture(page);
   const result = await page.evaluate(async () => {
     const modulePath = "/shared/review/screenshot.ts";
     const { reviewTabCapture } = await import(modulePath);

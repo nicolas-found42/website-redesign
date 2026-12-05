@@ -1,5 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import {
+  audienceContext,
+  audienceHeading,
+  audienceTitle,
+  showReviewTarget,
+} from "./review-scene";
 
 /**
  * The review shell's reviewer-facing copy and actions: the public-GitHub
@@ -26,14 +32,16 @@ const copiedText = (page: Page) =>
 
 /** Starts picking and chooses `target`; returns the open feedback form. */
 async function pick(page: Page, selector: string) {
+  const target = page.locator(selector);
+  await showReviewTarget(page, target);
   await page.getByRole("button", { name: "Add feedback" }).click();
-  await page.locator(selector).click();
+  await target.click();
   await expect(panel(page)).toBeVisible();
   return panel(page);
 }
 
 async function saveDraft(page: Page, wording = "A clearer opening.") {
-  const form = await pick(page, "#hero-title");
+  const form = await pick(page, audienceHeading);
   await form.getByLabel("Change it to").fill(wording);
   const name = form.getByLabel("Your name");
   if (await name.count()) await name.fill("Adejoke");
@@ -114,7 +122,7 @@ test("#125 every target tool names its effect and smaller says why", async ({
   page,
 }) => {
   await page.goto("/?review");
-  const form = await pick(page, "#hero-title");
+  const form = await pick(page, audienceHeading);
 
   const larger = form.getByRole("button", { name: "Larger area" });
   const smaller = form.getByRole("button", { name: "Smaller area" });
@@ -167,7 +175,7 @@ test("#125 every target tool names its effect and smaller says why", async ({
   await expect(smaller).not.toHaveAttribute("aria-describedby", "tool-reason");
   await smaller.click();
   await expect(form.getByRole("heading", { level: 2 })).toHaveText(
-    "You picked a heading “Train teams. Build useful skills. Automate the work.”",
+    `You picked a heading “${audienceTitle}”`,
   );
   // Back at the smallest part it is explained again — never a silent pill.
   await expect(smaller).toBeDisabled();
@@ -221,10 +229,8 @@ test("#127 the receipt offers copy-as-text beside any file export", async ({
   // the exact string handed to the clipboard (also pasted by hand and
   // recorded in the PR notes).
   const copied = await copiedText(page);
-  expect(copied).toContain("**Where:** Home › Top of the page ›");
-  expect(copied).toContain(
-    "Heading “Train teams. Build useful skills. Automate the work.”",
-  );
+  expect(copied).toContain(`**Where:** ${audienceContext} ›`);
+  expect(copied).toContain(`Heading “${audienceTitle}”`);
   expect(copied).toContain("**Current text**");
   expect(copied).toContain("**Change it to**");
   expect(copied).toContain("A clearer opening.");

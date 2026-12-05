@@ -31,9 +31,9 @@ Export `OPENROUTER_API_KEY` in your calling environment before running `test:jev
 The built Pages output has three extra specs: `tests/hub.spec.ts` (the hub
 lists exactly the folders under `versions/`, each opens, previews exist, it
 works without scripts), `tests/version-contract.spec.ts` (the small contract
-every version must pass: `noindex`, readable with scripts off, internal links
-resolve, accessibility smoke, review mode loads and sends feedback scoped to the
-version) and `tests/versions.spec.ts` (discovery, the scaffold, the import
+every version must pass: `noindex`, a readable page or Current's status when
+scripts are off, working internal links, accessibility smoke, and review mode
+with version-scoped feedback) and `tests/versions.spec.ts` (discovery, the scaffold, the import
 rules and CI selection; it needs no server). Set `VERSIONS=slug-a,slug-b`
 (`all` or `none` also work) to narrow the contract to some versions, as CI does
 for changes that only touch version folders. `npm run build` captures the hub

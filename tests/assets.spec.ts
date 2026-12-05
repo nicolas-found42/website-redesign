@@ -1,9 +1,16 @@
 import { test, expect } from "@playwright/test";
+import { waitForRoom } from "./immersive-room";
 
 test("homepage renders using local assets without contacting an external content host", async ({
   baseURL,
   page,
+  browserName,
 }) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- This checks the active WebGL rooms loading image bytes.
+  test.skip(
+    browserName !== "chromium",
+    "Checks the live company and founder rooms.",
+  );
   const siteOrigin = new URL("/", baseURL).origin;
   const externalRequests: string[] = [];
   const errors: string[] = [];
@@ -16,7 +23,8 @@ test("homepage renders using local assets without contacting an external content
     }
     return route.continue();
   });
-  await page.goto("/");
+  await page.goto("/#companies");
+  await waitForRoom(page, "#companies");
   const organizations = page.getByRole("region", {
     name: "Teams we have worked with",
   });
@@ -26,6 +34,10 @@ test("homepage renders using local assets without contacting an external content
     await expect(mark).not.toHaveJSProperty("naturalWidth", 0);
     expect(await mark.getAttribute("src")).toMatch(/^\/assets\/logos\//);
   }
+  await page
+    .getByRole("combobox", { name: "Choose a room" })
+    .selectOption("founder-resources");
+  await waitForRoom(page, "#founder-resources");
   await page
     .getByRole("img", { name: "Richard Achée, Founder and CEO of Found42" })
     .scrollIntoViewIfNeeded();

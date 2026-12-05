@@ -131,7 +131,7 @@ export async function prepareReadingHall(
     const key = event.target.closest<HTMLButtonElement>(
       "button[data-world-key]",
     );
-    if (key) progress.move(key.dataset.worldKey === "directory");
+    if (key) progress.move(key.dataset.worldKey === "directory", event);
   }
 
   const geometry: Array<{ dispose(): void }> = [];
@@ -695,7 +695,7 @@ export async function prepareReadingHall(
     hall.addEventListener(interaction, touch, { signal, passive: true });
   hall.addEventListener("toggle", opened, true);
   nav?.addEventListener("click", pressKey);
-  window.addEventListener("scroll", request, { passive: true });
+  window.addEventListener("scroll", request, { capture: true, passive: true });
   window.addEventListener("resize", changed, { passive: true });
   void document.fonts.ready.then(changed);
   request();
@@ -709,7 +709,7 @@ export async function prepareReadingHall(
     resize.disconnect();
     intersection.disconnect();
     hall.removeEventListener("toggle", opened, true);
-    window.removeEventListener("scroll", request);
+    window.removeEventListener("scroll", request, true);
     window.removeEventListener("resize", changed);
     if (hall.isConnected && hall.hasAttribute("data-hall-live"))
       keepReadingPosition(hall, () => {

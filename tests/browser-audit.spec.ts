@@ -66,6 +66,7 @@ for (const width of [384, 1455]) {
       const download = await downloading;
       await expectOriginalPackage(download, filename);
     }
+    await page.goto("/resources/#course");
     const course = page.locator("#course");
     await expect(
       course.getByRole("link", { name: "Read the verified lesson" }),
@@ -93,6 +94,7 @@ for (const width of [384, 1455]) {
     for (let question = 1; question <= 18; question++) {
       await expect(app.getByText(`Question ${question} of 18`)).toBeVisible();
       await app.locator("[data-readiness-answer]").first().press("Enter");
+      await expect(app.locator("h3")).toBeFocused();
     }
     await app.getByRole("button", { name: /See my report/ }).press("Enter");
     await expect(
@@ -107,12 +109,7 @@ for (const width of [384, 1455]) {
     ).toHaveAttribute("href", "/resources/skills/exec-comms-reviewer.skill");
   });
 
-  /**
-   * #151: the quotes should be scannable, so more than one is laid out
-   * side-by-side wherever the width allows. The rail scrolls rather than
-   * stacking, and it never pushes the document sideways.
-   */
-  test(`the testimonial rail stays scannable after a model failure at ${width}px`, async ({
+  test(`testimonial model failure retains the room shell at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 742 });
@@ -120,24 +117,20 @@ for (const width of [384, 1455]) {
       route.abort("failed"),
     );
     await page.goto("/#testimonials");
-    const layout = await page.evaluate(() => {
-      const track = document.querySelector(".testimonial-track")!;
-      const cards = [...document.querySelectorAll(".testimonial-card")];
-      const rows = new Set(
-        cards.map((card) => Math.round(card.getBoundingClientRect().top)),
-      );
-      return {
-        rows: rows.size,
-        scrolls: track.scrollWidth > track.clientWidth,
-      };
-    });
-    expect(layout.rows, `${width}px rows`).toBe(1);
-    expect(layout.scrolls, `${width}px scrolls`).toBe(true);
+    await expect(page.locator("#testimonials")).toHaveAttribute("inert", "");
+    await expect(page.locator(".scene-loading")).toBeVisible();
+    await expect(
+      page.getByRole("navigation", { name: "Room navigation" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "What founders are saying" }),
+    ).toHaveCount(0);
     expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-      `${width}px`,
-    ).toBe(true);
+      await page.evaluate(() => [
+        scrollY,
+        document.scrollingElement!.scrollWidth,
+        document.scrollingElement!.scrollHeight,
+      ]),
+    ).toEqual([0, width, 742]);
   });
 }

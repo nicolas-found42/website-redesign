@@ -107,13 +107,15 @@ export function mountReadiness(host: HTMLElement, signal: AbortSignal) {
     if (focus) {
       const heading = host.querySelector("h3");
       heading?.focus({ preventScroll: true });
-      const padding = Number.parseFloat(
-        getComputedStyle(document.documentElement).scrollPaddingTop,
-      );
-      const frame = host.getBoundingClientRect();
-      const lead = heading?.getBoundingClientRect();
-      if (frame.top < padding - 2 || (lead && lead.bottom > innerHeight * 0.63))
-        host.scrollIntoView({ block: "start", behavior: "instant" });
+      requestAnimationFrame(() => {
+        if (!heading?.isConnected || document.activeElement !== heading) return;
+        const frame = host.getBoundingClientRect();
+        if (
+          frame.top < -2 ||
+          heading.getBoundingClientRect().bottom > innerHeight * 0.63
+        )
+          host.scrollIntoView({ block: "start", behavior: "instant" });
+      });
     }
   }
   host.addEventListener(

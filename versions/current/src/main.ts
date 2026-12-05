@@ -20,20 +20,27 @@ document
     "content",
     meta?.description ?? "Page not found in the Found42 preview.",
   );
-const disposeHomepage = route
-  ? mountPage(app, renderPage(route), { motionPreference })
-  : mountHomepage(app, { motionPreference });
+let disposeHomepage: (() => void) | undefined;
+try {
+  disposeHomepage = route
+    ? mountPage(app, renderPage(route), { motionPreference })
+    : mountHomepage(app, { motionPreference });
+} catch (error) {
+  console.error("Unable to initialize the scene viewport", error);
+  delete app.dataset.immersive;
+  window.dispatchEvent(new Event("found42entryunavailable"));
+}
 
 // The team's review tools load only from a review link; visitors never fetch them.
 let disposeReview: (() => void) | undefined;
-if (reviewRequested())
+if (disposeHomepage && reviewRequested())
   void import("@shared/review/review").then(({ mountReview }) => {
     disposeReview = mountReview();
   });
 
 if (import.meta.hot)
   import.meta.hot.dispose(() => {
-    disposeHomepage();
+    disposeHomepage?.();
     disposeReview?.();
     motionPreference.dispose();
   });

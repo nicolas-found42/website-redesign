@@ -13,7 +13,6 @@ const serviceAnchors = [
 export function mountWorkshopFloor(
   section: HTMLElement,
   preference: MotionPreference,
-  setLive: (live: boolean) => void,
 ) {
   const stage = section.querySelector<HTMLElement>("[data-workshop-floor]")!;
   const choices = Array.from(
@@ -29,6 +28,9 @@ export function mountWorkshopFloor(
   const contacts = Array.from(
     stage.querySelectorAll<HTMLAnchorElement>("[data-floor-contact]"),
   );
+  const summaries = section.querySelectorAll<HTMLElement>(
+    "[data-service-article]",
+  );
   const portrait = matchMedia("(max-width: 700px)");
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
@@ -40,7 +42,6 @@ export function mountWorkshopFloor(
   let request: AbortController | undefined;
   let view: PressScreen | undefined;
   let target = 0;
-  let selectionDuringOpen = false;
   let current = stops[0];
   let pendingFrame = 0;
   let movement = 0;
@@ -62,9 +63,7 @@ export function mountWorkshopFloor(
     cancelAnimationFrame(pendingFrame);
     cancelAnimationFrame(movement);
     pendingFrame = movement = 0;
-    const wasLive = section.hasAttribute("data-floor-live");
     delete section.dataset.floorLive;
-    if (wasLive && !signal.aborted) setLive(false);
     delete stage.dataset.floorRoom;
     delete stage.dataset.floorSizing;
     delete stage.dataset.floorMoving;
@@ -161,18 +160,15 @@ export function mountWorkshopFloor(
         choices.forEach((choice, index) =>
           choice.setAttribute("aria-pressed", String(room === index)),
         );
+        summaries.forEach(
+          (summary, index) => (summary.hidden = room !== index),
+        );
         const arriving = !section.hasAttribute("data-floor-live");
         stage.dataset.floorRoom = String(room);
         delete stage.dataset.floorMoving;
         section.dataset.floorLive = "";
-        if (arriving) setLive(true);
-        if (
-          arriving &&
-          (selectionDuringOpen || serviceAnchors.includes(location.hash))
-        ) {
-          selectionDuringOpen = false;
+        if (arriving && serviceAnchors.includes(location.hash))
           section.scrollIntoView({ block: "start", behavior: "instant" });
-        }
       })
       .catch(() => {
         if (view === active) disposeView();
@@ -224,12 +220,7 @@ export function mountWorkshopFloor(
   }
 
   async function open() {
-    if (
-      request ||
-      signal.aborted ||
-      matchMedia("(forced-colors: active)").matches
-    )
-      return;
+    if (request || signal.aborted) return;
     const opening = new AbortController();
     request = opening;
     stage.dataset.floorSizing = "";
@@ -278,28 +269,6 @@ export function mountWorkshopFloor(
     } else target = destination;
   }
 
-  // A visitor can use the initial service controls before the model is ready.
-  section.addEventListener(
-    "click",
-    (event) => {
-      if (
-        section.hasAttribute("data-floor-live") ||
-        !(event.target instanceof Element)
-      )
-        return;
-      const choice = event.target.closest<HTMLButtonElement>(
-        "button[data-service]",
-      );
-      const index = Number(choice?.dataset.service);
-      if (!Number.isInteger(index) || !stops[index]) return;
-      selectionDuringOpen = true;
-      target = index;
-      current = stops[index];
-      revision++;
-      queue();
-    },
-    { signal },
-  );
   choices.forEach((choice, index) =>
     choice.addEventListener(
       "click",
@@ -325,12 +294,20 @@ export function mountWorkshopFloor(
         "button[data-world-key]",
       );
       if (!action || !view) return;
-      shutter.move(action.dataset.worldKey === "directory");
+      shutter.move(action.dataset.worldKey === "directory", event);
     },
     { signal },
   );
   addEventListener("hashchange", atAnchor, { signal });
   addEventListener("popstate", atAnchor, { signal });
+  const motionChanged = () => {
+    if (!preference.matches || !movement) return;
+    cancelAnimationFrame(movement);
+    movement = 0;
+    current = stops[target];
+    queue();
+  };
+  preference.addEventListener("change", motionChanged);
   atAnchor();
   const size = new ResizeObserver(queue);
   size.observe(stage);
@@ -339,6 +316,7 @@ export function mountWorkshopFloor(
     ([entry]) => {
       near = entry.isIntersecting;
       if (near) void open();
+      else if (section.hidden && (view || request)) disposeView();
     },
     { rootMargin: "100px 0px" },
   );
@@ -353,6 +331,7 @@ export function mountWorkshopFloor(
   );
   return () => {
     lifecycle.abort();
+    preference.removeEventListener("change", motionChanged);
     observer.disconnect();
     size.disconnect();
     disposeView();

@@ -1,6 +1,6 @@
-import { failOpeningModels } from "./workshop-recovery";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { waitForRoom } from "./immersive-room";
 const routes = [
   "resources",
   "services",
@@ -73,6 +73,7 @@ for (const [choice, title] of [
   }) => {
     test.setTimeout(60_000);
     await page.goto("/resources/#scorecard");
+    await waitForRoom(page, "#scorecard");
     const disclosure = page.locator(".workflow-preview");
     await disclosure.locator("summary").press("Enter");
     await expect(disclosure).toHaveAttribute("open", "");
@@ -98,14 +99,20 @@ for (const [choice, title] of [
 test("inquiry handoff explains the live form, traps focus and restores its trigger", async ({
   page,
 }) => {
-  await page.goto("/resources/");
-  const trigger = page.getByRole("link", { name: /Talk to our team/ });
+  await page.goto("/resources/#contact");
+  const trigger = page.locator('#contact [data-press-key="inquiry-contact"]');
   await trigger.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expect(
     dialog.getByRole("link", { name: "Open the live inquiry form" }),
   ).toHaveAttribute("href", "https://www.found42.com/contact");
+  const close = dialog.getByRole("button", { name: "Close dialog" });
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.getByRole("link").last()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
@@ -122,7 +129,7 @@ test("active resources use published destinations and inactive forms make no req
   page.on("request", (request) => {
     if (request.method() !== "GET") submissions.push(request.url());
   });
-  await page.goto("/resources/");
+  await page.goto("/resources/#course");
   await expect(page.locator("#playbook form")).toHaveCount(0);
   await expect(page.locator("#library form")).toHaveCount(0);
   await expect(page.locator("#course form")).toHaveCount(0);
@@ -140,31 +147,32 @@ test("active resources use published destinations and inactive forms make no req
   expect(submissions).toEqual([]);
 });
 
-test("mobile menu stays readable over ink, exposes direct audience links, and traps keyboard focus", async ({
+test("the mobile scene Directory exposes direct audience links and restores its key after Escape", async ({
   page,
 }) => {
-  await failOpeningModels(page.context());
+  test.setTimeout(60_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/industries/private-equity/");
-  await page.locator(".industry-grid").scrollIntoViewIfNeeded();
-  const menu = page.getByRole("button", { name: "Menu" });
-  await menu.click();
-  const nav = page.getByRole("navigation", { name: "Main navigation" });
-  const bounds = await nav.boundingBox();
-  expect(bounds).not.toBeNull();
-  expect(bounds!.y).toBe(0);
-  expect(bounds!.height).toBe(844);
-  await expect(nav.getByRole("link", { name: "Private equity" })).toBeVisible();
+  const room = page.locator("[data-scene-ready]:not([hidden])");
+  const nav = room.getByRole("navigation", { name: "Found42 directory" });
+  const menu = nav.getByRole("button", { name: "Site directory" });
+  await menu.press("Enter");
+  const close = nav.getByRole("button", { name: "Close directory" });
+  await expect(close).toBeFocused();
+  for (const name of [
+    "Private equity",
+    "Portfolio companies",
+    "Software companies",
+  ]) {
+    const link = nav.getByRole("link", { name, exact: true });
+    await expect(link).toBeInViewport();
+  }
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(result.violations).toEqual([]);
-  await menu.focus();
-  await page.keyboard.press("Shift+Tab");
-  await expect(nav.getByRole("link", { name: "Talk to us" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(menu).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(close).toBeHidden();
+  await expect(menu).toBeFocused();
 });

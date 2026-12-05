@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { discoverVersions } from "../scripts/versions.mjs";
+import { waitForRoom } from "./immersive-room";
 
 /**
  * The version contract: what every version must do so a draft can never break
- * the hub or the feedback flow. It is deliberately small and identical for all
- * versions; a version's own tests live in its folder. CI narrows the run to the
- * versions a change touches by setting VERSIONS (comma-separated slugs, `all` or `none`).
+ * the hub or the feedback flow. Current has a dedicated unavailable-scene
+ * status, and the other versions keep their own readable no-script pages. CI
+ * selects changed versions through VERSIONS (slugs, `all` or `none`).
  */
 
 const origin = "http://127.0.0.1:4179";
@@ -21,7 +22,8 @@ for (const { slug } of versions) {
   const base = `${origin}/website-redesign/${slug}/`;
 
   test.describe(`version contract: ${slug}`, () => {
-    test("builds to a noindex page that reads with scripts off [production]", async ({
+    const noScriptContent = slug === "current" ? "#current-entry" : "main";
+    test("builds to a noindex page with a readable destination when scripts are off [production]", async ({
       browser,
       request,
     }) => {
@@ -30,7 +32,7 @@ for (const { slug } of versions) {
       const context = await browser.newContext({ javaScriptEnabled: false });
       const page = await context.newPage();
       await page.goto(base);
-      await expect(page.locator("main").first()).toBeVisible();
+      await expect(page.locator(noScriptContent).first()).toBeVisible();
       await expect(
         page.getByRole("heading", { level: 1 }).first(),
       ).toBeVisible();
@@ -54,6 +56,7 @@ for (const { slug } of versions) {
 
     test("internal links resolve [production]", async ({ page, request }) => {
       await page.goto(base);
+      if (slug === "current") await waitForRoom(page);
       const links = await page
         .locator("a[href]")
         .evaluateAll((anchors) =>
@@ -71,6 +74,7 @@ for (const { slug } of versions) {
     }) => {
       await page.goto(base);
       await page.waitForLoadState("load");
+      if (slug === "current") await waitForRoom(page);
       const audit = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
         .analyze();
@@ -83,7 +87,8 @@ for (const { slug } of versions) {
       const requested: string[] = [];
       page.on("request", (request) => requested.push(request.url()));
       await page.goto(base);
-      await expect(page.locator("main").first()).toBeVisible();
+      if (slug === "current") await waitForRoom(page);
+      else await expect(page.locator("main").first()).toBeVisible();
       await expect(page.locator("#found42-review")).toHaveCount(0);
       expect(requested.filter((url) => /\/assets\/review-/.test(url))).toEqual(
         [],

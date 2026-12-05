@@ -14,7 +14,6 @@ import { inquirySection } from "./homepage/inquiry";
 import { servicesSection } from "./homepage/services";
 import { audiencesSection } from "./homepage/audiences";
 import { sitePath } from "./paths";
-import { folioGrip, workingObjects, type Study } from "./depth/exhibit-markup";
 import { catalogSections } from "./catalog";
 import { starterSkills } from "./resource-materials";
 import { directoryKeys, dispatchLinks, pressStage } from "./depth/press-markup";
@@ -66,15 +65,6 @@ const sectionLabel = (label: string) =>
 /** An opening's lead, followed by what Claude is whenever the lead names it. */
 const lead = (body: string) =>
   `<p class="lead">${body}</p>${body.includes("Claude") ? `<p class="note--plain gloss">${claudeGloss}</p>` : ""}`;
-const folioDestinations: Partial<Record<Study, string>> = {
-  workflows: "engagements",
-  resources: "scorecard",
-  diligence: "industry-work",
-  portfolio: "industry-work",
-  software: "industry-work",
-  about: "founder",
-  blog: "essays",
-};
 interface Chapter {
   asset: "editorial" | "industries" | "services";
   still: string;
@@ -84,35 +74,26 @@ interface Chapter {
 const opening = (
   label: string,
   title: string,
-  body: string,
-  aside: string,
-  study?: Study,
-  quickLinks = "",
+  registration: { body: string; links: string } | undefined,
   chapter?: Chapter,
 ) => {
-  const dispatch = study === "resources";
-  const press = chapter
-    ? ` data-press data-press-start="chapter" data-press-asset="${chapter.asset}" data-press-position="${chapter.position}" data-press-name="${label}"`
-    : dispatch
-      ? ' data-press data-press-start="dispatch"'
-      : "";
-  const navigation = chapter?.links ?? (dispatch ? dispatchLinks(false) : "");
-  const author =
-    study === "blog" || study === "about" || chapter?.asset === "industries";
-  const heading = `<h1 class="display" data-solid-lettering>${title}</h1>`;
-  const openingCopy = `<div class="opening-copy${author ? " opening-archive-title" : ""}"${press && !author ? " data-reading-leaf" : ""}>${author ? heading : `${sectionLabel(label)}${heading}${lead(body)}<a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a>${quickLinks ? `<div class="opening-links">${quickLinks}</div>` : ""}`}</div>`;
-  const ledger =
-    press && !author
-      ? `<div class="opening-ledger reading-world" data-reading-hall data-reading-machine="registration">${directoryKeys()}${openingCopy}</div>`
-      : openingCopy;
-  return `<section class="page-opening wrap folio-spread"${study ? " data-folio" : ""}${press}>
-    ${press ? pressStage(chapter?.still) : ""}
-    ${ledger}
-    <div class="opening-companion">${study ? workingObjects(study, study === "workflows") : ""}${aside ? `<aside class="page-aside">${aside}</aside>` : ""}</div>
-    ${study && folioDestinations[study] ? folioGrip(folioDestinations[study]) : ""}
-    ${navigation ? `<nav class="press-chapters" aria-label="${label}">${navigation}</nav>` : ""}
-  </section>`;
+  const attributes = chapter
+    ? `data-press-start="chapter" data-press-asset="${chapter.asset}" data-press-position="${chapter.position}" data-press-name="${label}"`
+    : 'data-press-start="dispatch" data-press-name="Dispatch"';
+  return `<section id="opening" class="page-opening" data-press ${attributes}>
+    ${pressStage(chapter?.still)}
+    <h1 class="scene-transcript">${title.replace(/<br>/g, " ")}</h1>
+    <nav class="press-chapters" aria-label="${label}">${chapter?.links ?? dispatchLinks(false)}</nav>
+  </section>${
+    registration
+      ? `<section id="registration" class="opening-ledger reading-world" data-reading-hall data-reading-machine="registration" aria-label="Registration">
+          ${directoryKeys()}
+          <div class="opening-copy" data-reading-leaf>${sectionLabel(label)}<h2 class="display">${title}</h2>${lead(registration.body)}<a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a><div class="opening-links">${registration.links}</div></div>
+        </section>`
+      : ""
+  }`;
 };
+
 /** Deliver the original skill archives without requiring an email or Drive access. */
 function resourceMaterials(id: string) {
   if (id === "library")
@@ -123,16 +104,13 @@ function resourceMaterials(id: string) {
 }
 function resourcesPage() {
   return (
-    opening(
-      "Free resources",
-      "Start with the work.",
-      "Five free resources to explore: a readiness check, workshop materials, a published playbook request, four Claude skill packages and a Strategic Advisor lesson.",
-      '<p class="note page-aside-label">No abstract AI curriculum.</p>',
-      "resources",
-      '<a class="link" href="#scorecard">Take the AI Readiness Scorecard&nbsp;→</a>',
-    ) +
+    opening("Free resources", "Start with the work.", {
+      body: "Five free resources to explore: a readiness check, workshop materials, a published playbook request, four Claude skill packages and a Strategic Advisor lesson.",
+      links:
+        '<a class="link" href="#scorecard">Take the AI Readiness Scorecard&nbsp;→</a>',
+    }) +
     `<section id="scorecard" class="wrap band readiness-bay" data-reading-hall data-reading-machine="scorecard"><div class="content-split scorecard-split"><div class="scorecard-intro" data-reading-leaf><p class="note section-label">AI Readiness Scorecard</p><h2 class="display">How ready are you to get real work done with AI?</h2><p>Answer 18 quick questions about how you use AI today. You'll get a personal report showing your readiness stage, what's holding you back, and the changes that would get AI doing more of your work.</p><p>Your report includes an overall score, your readiness stage, five area results and practical next steps. Read it here and download a PDF.</p><p class="note--plain">No email required. Name and role are optional. Answers stay on this page and nothing is sent or saved by the site.</p></div><div id="scorecard-app" class="assessment scorecard" role="group" aria-label="AI Readiness Scorecard"><noscript><p class="assessment-body">Turn on JavaScript to answer the scorecard and generate your personal report and PDF in your browser. You can still explore the free resources below.</p></noscript></div></div><details class="workflow-preview" data-workflow-tray><summary>Try the four-question workflow preview · No email required</summary><p>From the redesign prototype: test one workflow against repetition, output clarity, review safety and frequency. It is separate from the AI Readiness Scorecard above, which looks at your AI use across five areas rather than one workflow.</p><div id="assessment" class="assessment" aria-label="Workflow discussion preview"></div></details></section>` +
-    `<div class="reading-world" data-reading-hall data-reading-machine="dispatch">${directoryKeys()}` +
+    `<div id="resource-rack" class="reading-world" data-reading-hall data-reading-machine="dispatch">${directoryKeys()}` +
     resources
       .filter((resource) => resource.id !== "scorecard")
       .map((resource) => {
@@ -167,10 +145,10 @@ function servicesPage() {
     opening(
       "Services",
       'Training, skills and automations<br><span class="signal">for your real work.</span>',
-      "Explore five training tracks, six delivery formats and ongoing services. Start with a no-charge session or inquire about the work your team needs.",
-      "",
-      "workflows",
-      `<p class="note page-aside-label">On this page</p><ul class="page-jumps"><li><a class="link" href="#tracks">Training tracks</a></li><li><a class="link" href="#formats">Delivery formats</a></li><li><a class="link" href="#beyond-training">Beyond training</a></li><li><a class="link" href="#start-free">Start free</a></li></ul>`,
+      {
+        body: "Explore five training tracks, six delivery formats and ongoing services. Start with a no-charge session or inquire about the work your team needs.",
+        links: `<p class="note page-aside-label">On this page</p><ul class="page-jumps"><li><a class="link" href="#tracks">Training tracks</a></li><li><a class="link" href="#formats">Delivery formats</a></li><li><a class="link" href="#beyond-training">Beyond training</a></li><li><a class="link" href="#start-free">Start free</a></li></ul>`,
+      },
       {
         asset: "services",
         still: "services-catalog",
@@ -208,12 +186,6 @@ function servicesPage() {
  */
 const founderBand = (lines: readonly string[]) =>
   `<section class="wrap band biography founder-band" aria-labelledby="founder-title"><figure class="portrait" data-reading-leaf><img src="${sitePath("assets/richard-achee.png")}" alt="Richard Achée, Founder and CEO of Found42" width="750" height="750" loading="lazy"><figcaption class="note">Richard Achée, Founder and CEO</figcaption></figure><div data-reading-leaf>${sectionLabel("Founder and CEO")}<h2 id="founder-title" class="display">Richard Achée</h2>${lines.map((line) => `<p>${line}</p>`).join("")}<a class="link" href="${sitePath("about/")}">Meet Richard Achée&nbsp;→</a></div></section>`;
-const industryStudy: Record<keyof typeof industries, Study> = {
-  "private-equity": "diligence",
-  "portfolio-companies": "portfolio",
-  "b2b-saas": "software",
-};
-
 function chapterLink(
   key: string,
   target: string,
@@ -234,32 +206,24 @@ function industryPage(key: keyof typeof industries) {
   const d = industries[key];
   const founder = industryFounder[key];
   return (
-    opening(
-      d.name,
-      d.title,
-      d.intro,
-      `<p class="page-stat">${d.aside}</p><h2 class="heading-h3">${d.asideTitle}</h2>${d.asideBody ? `<p>${d.asideBody}</p>` : ""}`,
-      industryStudy[key],
-      "",
-      {
-        asset: "industries",
-        still: key,
-        position: industryPositions[key],
-        links:
-          chapterLink(`industry-${key}-contact`, "#contact", d.cta) +
-          chapterLink(
-            `industry-${key}-training-tracks`,
-            sitePath("services/#tracks"),
-            "Explore training tracks",
-          ) +
-          chapterLink(
-            `industry-${key}-scorecard`,
-            sitePath("resources/#scorecard"),
-            "Take the AI Readiness Scorecard",
-          ),
-      },
-    ) +
-    `<div class="reading-world" data-reading-hall data-reading-machine="industry">
+    opening(d.name, d.title, undefined, {
+      asset: "industries",
+      still: key,
+      position: industryPositions[key],
+      links:
+        chapterLink(`industry-${key}-contact`, "#contact", d.cta) +
+        chapterLink(
+          `industry-${key}-training-tracks`,
+          sitePath("services/#tracks"),
+          "Explore training tracks",
+        ) +
+        chapterLink(
+          `industry-${key}-scorecard`,
+          sitePath("resources/#scorecard"),
+          "Take the AI Readiness Scorecard",
+        ),
+    }) +
+    `<div id="industry-archive" class="reading-world" data-reading-hall data-reading-machine="industry">
     ${directoryKeys()}
     <div class="wrap archive-intro" data-reading-leaf>
       ${sectionLabel(d.name)}${lead(d.intro)}<p class="note">${d.aside}</p><h2 class="heading-h3">${d.asideTitle}</h2>${d.asideBody ? `<p>${d.asideBody}</p>` : ""}
@@ -285,25 +249,17 @@ function aboutPage() {
   const purpose =
     "The goal is not more AI activity. It is better work, with less drag.";
   return (
-    opening(
-      "Who we are",
-      "Built for operators.",
-      introduction,
-      "",
-      "about",
-      "",
-      {
-        asset: "editorial",
-        still: "about",
-        position: 0,
-        links:
-          chapterLink("about-founder", "#founder", "Meet Richard Achée") +
-          chapterLink("about-blog", sitePath("blog/"), "Operator notes", {
-            position: 1,
-          }),
-      },
-    ) +
-    `<div class="reading-world" data-reading-hall>${directoryKeys()}<div class="wrap archive-intro" data-reading-leaf>${sectionLabel("Who we are")}${lead(introduction)}<p>${purpose}</p><a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a></div><section id="founder" class="wrap band biography"><figure class="portrait" data-reading-leaf><img src="${sitePath("assets/richard-achee.png")}" alt="Richard Achée, Founder and CEO of Found42" width="750" height="750"><figcaption class="note">Richard Achée, Founder and CEO</figcaption></figure><div data-reading-leaf>${sectionLabel("Founder and CEO")}<h2 class="display">Richard Achée</h2><p>${biography[0]}</p><ul class="scope-list">${biography
+    opening("Who we are", "Built for operators.", undefined, {
+      asset: "editorial",
+      still: "about",
+      position: 0,
+      links:
+        chapterLink("about-founder", "#founder", "Meet Richard Achée") +
+        chapterLink("about-blog", sitePath("blog/"), "Operator notes", {
+          position: 1,
+        }),
+    }) +
+    `<div id="about-archive" class="reading-world" data-reading-hall>${directoryKeys()}<div class="wrap archive-intro" data-reading-leaf>${sectionLabel("Who we are")}${lead(introduction)}<p>${purpose}</p><a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a></div><section id="founder" class="wrap band biography"><figure class="portrait" data-reading-leaf><img src="${sitePath("assets/richard-achee.png")}" alt="Richard Achée, Founder and CEO of Found42" width="750" height="750"><figcaption class="note">Richard Achée, Founder and CEO</figcaption></figure><div data-reading-leaf>${sectionLabel("Founder and CEO")}<h2 class="display">Richard Achée</h2><p>${biography[0]}</p><ul class="scope-list">${biography
       .slice(1, 4)
       .map((t) => `<li>${t}</li>`)
       .join("")}</ul>${biography
@@ -322,10 +278,7 @@ function blogPage() {
     opening(
       "Operator notes",
       'Useful thinking,<br><span class="signal">plainly written.</span>',
-      blogLead,
-      "",
-      "blog",
-      "",
+      undefined,
       {
         asset: "editorial",
         still: "blog",

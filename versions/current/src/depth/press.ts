@@ -4,7 +4,7 @@ import type { PageMotion } from "../motion-preference";
 import type { PressScreen } from "./press-frame";
 import { connectEditorialRooms } from "./editorial-route";
 import { keepReadingPosition, waitForInquiry } from "./keep-reading-position";
-import { waitForNativePress } from "./native-press";
+import { sceneScrollTop, scrollScene } from "./scene-viewport";
 
 const shots = {
   strike: { time: 0, hash: "#hero", label: "Strike bay", focus: "workflows" },
@@ -46,7 +46,6 @@ export function mountPress(
   );
 
   const portrait = matchMedia("(max-width: 700px)");
-  const contrast = matchMedia("(forced-colors: active)");
   let links = Array.from(
     region.querySelectorAll<HTMLAnchorElement>("[data-press-key]"),
   );
@@ -201,8 +200,6 @@ export function mountPress(
       })
       .then(async (positions) => {
         if (view === screen && !region!.hasAttribute("data-press-live")) {
-          const pressed = waitForNativePress(region!);
-          if (pressed) await pressed;
           const waiting = waitForInquiry(region!, painting);
           if (waiting) await waiting;
         }
@@ -335,13 +332,7 @@ export function mountPress(
     if (version !== rebuildVersion || signal.aborted) return;
     const previousFocus = links.find((link) => link === document.activeElement);
     disposeView();
-    if (
-      !near ||
-      contrast.matches ||
-      lost ||
-      (hero && !hero.hasAttribute("data-press-live"))
-    )
-      return;
+    if (!near || lost) return;
     delete region!.dataset.pressUnavailable;
     const loading = new AbortController();
     request = loading;
@@ -442,7 +433,7 @@ export function mountPress(
       if (foundry)
         history.replaceState(
           {
-            foundryScroll: scrollY,
+            foundryScroll: sceneScrollTop(),
             foundryKey: source?.dataset.pressKey,
           },
           "",
@@ -466,7 +457,7 @@ export function mountPress(
     if (view) {
       editorialArrival = true;
       if (shutter.progress) shutter.move(false);
-      if (!url.hash) scrollTo({ top: 0, behavior: "instant" });
+      if (!url.hash) scrollScene({ top: 0, behavior: "instant" });
       move(chapter.time, chapter.label ?? "the next room", links[0]);
     } else editorial.land();
     return true;
@@ -482,7 +473,7 @@ export function mountPress(
     if (view && selected !== "chapter") {
       routeArrival = { url, push };
       if (shutter.progress) shutter.move(false);
-      scrollTo({ top: 0, behavior: "instant" });
+      scrollScene({ top: 0, behavior: "instant" });
       const shot = shots[selected];
       move(shot.time, shot.label, byKey.get(shot.focus));
     } else foundry?.land(url, push);
@@ -535,7 +526,7 @@ export function mountPress(
         "button[data-world-key]",
       );
       if (!action || !view) return;
-      shutter.move(action.dataset.worldKey === "directory");
+      shutter.move(action.dataset.worldKey === "directory", event);
     },
     { signal },
   );
@@ -601,9 +592,16 @@ export function mountPress(
     },
     { signal },
   );
-  portrait.addEventListener("change", () => void rebuild(), { signal });
-  contrast.addEventListener("change", () => void rebuild(), { signal });
+  portrait.addEventListener(
+    "change",
+    () => {
+      if (handoff || editorialArrival || routeArrival) restoreOpening();
+      void rebuild();
+    },
+    { signal },
+  );
   addEventListener("popstate", syncHistory, { signal });
+  addEventListener("hashchange", syncHistory, { signal });
   addEventListener(
     "pagehide",
     (event) => {
@@ -617,27 +615,14 @@ export function mountPress(
     ([entry]) => {
       near = entry.isIntersecting;
       if (near && !view && !request) void rebuild();
-      // Leave the native flow in place if someone has already moved past it.
-      if (!near && request && !region.hasAttribute("data-press-live"))
-        void rebuild();
+      if (!near && region.hidden && (view || request)) disposeView();
     },
     { rootMargin: "100px 0px" },
   );
   viewport.observe(region);
-  // A direct jump past the opening must not expand its second room above the
-  // reader. The briefing can start if the live press has opened the entrance.
-  const entrance = hero
-    ? new MutationObserver(() => {
-        if (hero.hasAttribute("data-press-live")) {
-          if (near && !view && !request) void rebuild();
-        } else if (view || request) disposeView();
-      })
-    : undefined;
-  if (hero) entrance?.observe(hero, { attributeFilter: ["data-press-live"] });
   return () => {
     lifecycle.abort();
     cancelAnimationFrame(historyFrame);
-    entrance?.disconnect();
     preference.removeEventListener("change", pause);
     viewport.disconnect();
     disposeView();

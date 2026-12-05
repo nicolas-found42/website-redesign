@@ -1,8 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { Box3, Group, Object3D } from "three";
+import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { renderHomepage } from "../versions/current/src/homepage";
 import { renderPage } from "../versions/current/src/pages";
 import {
+  industries,
   resources,
   serviceCatalog,
   services,
@@ -16,7 +19,85 @@ import {
   scorecardQuestions,
   scorecardResult,
 } from "../versions/current/src/interactions";
+import { mountRoomLettering } from "../versions/current/src/depth/world-copy";
+import { inquirySection } from "../versions/current/src/homepage/inquiry";
 const page = renderHomepage();
+test("consultation copy stays intact throughout its heading entrance", () => {
+  for (const { cta } of Object.values(industries)) {
+    expect(inquirySection(cta)).toContain(
+      `data-reveal data-press-copy="title">${cta}</h2>`,
+    );
+  }
+});
+
+test("consultation lettering fits both authored boards without overlapping", () => {
+  const assets = new URL(
+    "../versions/current/public/assets/3d/",
+    import.meta.url,
+  );
+  const font = new FontLoader().parse(
+    JSON.parse(
+      readFileSync(new URL("space-grotesk-outline.json", assets), "utf8"),
+    ),
+  );
+  for (const orientation of ["landscape", "portrait"]) {
+    const model = readFileSync(
+      new URL(`consultation-${orientation}.glb`, assets),
+    );
+    const jsonChunkLength = model.readUInt32LE(12);
+    const { nodes } = JSON.parse(
+      model.subarray(20, 20 + jsonChunkLength).toString(),
+    ) as {
+      nodes: {
+        extras?: { lettering?: string };
+        translation?: [number, number, number];
+      }[];
+    };
+    for (const { cta, ctaBody } of Object.values(industries)) {
+      const board = new Group();
+      const markers = new Map<string, Object3D>();
+      for (const { extras, translation } of nodes) {
+        if (!extras?.lettering || !translation) continue;
+        const marker = new Object3D();
+        marker.position.fromArray(translation);
+        marker.userData = extras;
+        board.add(marker);
+        markers.set(extras.lettering, marker);
+      }
+      const copy = Object.fromEntries(
+        Array.from(
+          inquirySection(cta, ctaBody).matchAll(
+            /data-press-copy="([^"]+)">([^<]+)</g,
+          ),
+          ([, key, value]) => [key, value],
+        ),
+      );
+      const dispose = mountRoomLettering(board, copy, font);
+      try {
+        for (const [upper, lower] of [
+          ["label", "title"],
+          ["title", "description"],
+          ["description", "followup"],
+          ["workflow", "step-1"],
+          ["step-1", "step-2"],
+          ["step-2", "step-3"],
+        ]) {
+          const upperBounds = new Box3().setFromObject(markers.get(upper)!);
+          const lowerBounds = new Box3().setFromObject(markers.get(lower)!);
+          expect(upperBounds.isEmpty()).toBe(false);
+          expect(lowerBounds.isEmpty()).toBe(false);
+          expect(
+            upperBounds.min.y - lowerBounds.max.y,
+            `${orientation}, ${cta}, ${upper} above ${lower}`,
+          ).toBeGreaterThan(0.035);
+        }
+      } finally {
+        dispose();
+      }
+    }
+  }
+});
+
 test("#168: services lead directly to testimonials without the redundant briefing band", () => {
   expect(page).not.toContain('id="briefing"');
   expect(page).not.toContain("From a busy week to a ready briefing");
@@ -31,7 +112,7 @@ test("#168: services lead directly to testimonials without the redundant briefin
   ]);
 });
 test("#148: the notice opens the eight content pages and not the 404 route", () => {
-  const notice = '<p class="preview-note wrap">';
+  const notice = '<p id="preview-note" class="scene-transcript">';
   for (const route of ["", "resources", "services", "about", "blog"])
     expect(renderPage(route).includes(notice), route).toBe(true);
   const missing = renderPage("404");
@@ -239,18 +320,13 @@ test("the September 23 content delta is handled honestly rather than preserved v
   expect(home).not.toContain("Useful prompts");
 });
 
-test("the business audience strip offers all services everywhere but the services page", () => {
-  const home = readable(page);
-  const servicesPage = readable(renderPage("services"));
-  for (const text of [home, servicesPage]) {
-    expect(text).toContain(
-      "Built for Private equity Portfolio companies Software companies",
-    );
-    // #36: the strip names business audiences; it does not imply completed client work.
-    expect(text).not.toContain("Delivered for");
+test("the modeled Directory preserves all business audience destinations", () => {
+  for (const markup of [page, renderPage("services")]) {
+    for (const key of ["private-equity", "portfolio-companies", "b2b-saas"])
+      expect(markup).toContain(`data-world-key="directory-${key}"`);
+    expect(markup).not.toContain("Delivered for");
+    expect(markup).not.toContain('class="services-stage"');
   }
-  expect(home).toContain("See all services");
-  expect(servicesPage).not.toContain("See all services");
 });
 
 test("every active resource and verified lesson has its published destination", () => {
