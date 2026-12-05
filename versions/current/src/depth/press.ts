@@ -136,6 +136,7 @@ export function mountPress(
     const prior = links.find((link) => link === focused);
     const onStage = prior || focused === status;
     disposeView();
+    if (asset === "briefing") region!.dataset.pressUnavailable = "";
     if (arrived) editorial?.land();
     if (next) {
       location.assign(next);
@@ -298,6 +299,7 @@ export function mountPress(
     const previousFocus = links.find((link) => link === document.activeElement);
     disposeView();
     if (!near || contrast.matches || lost) return;
+    delete region!.dataset.pressUnavailable;
     const loading = new AbortController();
     request = loading;
     try {
@@ -324,7 +326,10 @@ export function mountPress(
       observer.observe(stage!);
       settle(roomTime());
     } catch {
-      if (request === loading) disposeView();
+      if (request === loading) {
+        if (asset === "briefing") region!.dataset.pressUnavailable = "";
+        disposeView();
+      }
     }
   }
 

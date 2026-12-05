@@ -1,4 +1,5 @@
 import { sitePath } from "../paths";
+import { directoryKeys } from "../depth/press-markup";
 
 /**
  * The organizations the owner confirmed Found42 has worked with, in the
@@ -99,6 +100,7 @@ function companyMarks(duplicate = false) {
 
 export function companiesSection() {
   return `<section id="companies" class="companies wrap" aria-labelledby="companies-title">
+   ${directoryKeys()}
    <h2 id="companies-title" class="companies-title">Teams we have worked with</h2>
    <div class="company-strip"><div class="company-track">
     <ul class="company-logos">${companyMarks()}</ul>

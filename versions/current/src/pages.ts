@@ -14,12 +14,7 @@ import { inquirySection } from "./homepage/inquiry";
 import { servicesSection } from "./homepage/services";
 import { audiencesSection } from "./homepage/audiences";
 import { sitePath } from "./paths";
-import {
-  folioGrip,
-  paperMiniature,
-  workingObjects,
-  type Study,
-} from "./depth/exhibit-markup";
+import { folioGrip, workingObjects, type Study } from "./depth/exhibit-markup";
 import { catalogSections } from "./catalog";
 import { starterSkills } from "./resource-materials";
 import { directoryKeys, dispatchLinks, pressStage } from "./depth/press-markup";
@@ -116,9 +111,9 @@ const opening = (
 /** Deliver the original skill archives without requiring an email or Drive access. */
 function resourceMaterials(id: string) {
   if (id === "library")
-    return `<div id="starter-files" class="wrap resource-materials"><div class="starter-grid">${starterSkills.map((skill) => `<article><h3>${skill.title}</h3><p>${skill.description}</p><a class="link" href="${sitePath(`resources/skills/${skill.file}`)}" download="${skill.file}">Download ${skill.title.toLowerCase()} skill&nbsp;→</a></article>`).join("")}</div><p class="note--plain">These are Claude custom skill packages. Upload the .skill file using Claude’s custom skill settings, then configure it for your work and review its outputs. A Claude account with custom skills enabled is required. See <a class="link" href="https://support.claude.com/en/articles/12512198-how-to-create-custom-skills">Claude’s custom skill instructions</a>.</p></div>`;
+    return `<div id="starter-files" class="wrap resource-materials"><div class="starter-grid">${starterSkills.map((skill) => `<article data-reading-leaf><h3>${skill.title}</h3><p>${skill.description}</p><a class="link" href="${sitePath(`resources/skills/${skill.file}`)}" download="${skill.file}">Download ${skill.title.toLowerCase()} skill&nbsp;→</a></article>`).join("")}</div><p class="note--plain" data-reading-leaf>These are Claude custom skill packages. Upload the .skill file using Claude’s custom skill settings, then configure it for your work and review its outputs. A Claude account with custom skills enabled is required. See <a class="link" href="https://support.claude.com/en/articles/12512198-how-to-create-custom-skills">Claude’s custom skill instructions</a>.</p></div>`;
   if (id === "course")
-    return `<div class="wrap resource-materials"><h3>Set up your advisor</h3><p>The package includes a context template and scenario prompts. Fill in references/my-context-template.md and save it as references/my-context.md to calibrate the advisor to your role, organization and priorities. Keep confidential context in your own copy.</p><a class="link" href="${sitePath("resources/skills/strategic-advisor.skill")}" download="strategic-advisor.skill">Download the strategic advisor skill&nbsp;→</a></div>`;
+    return `<div class="wrap resource-materials" data-reading-leaf><h3>Set up your advisor</h3><p>The package includes a context template and scenario prompts. Fill in references/my-context-template.md and save it as references/my-context.md to calibrate the advisor to your role, organization and priorities. Keep confidential context in your own copy.</p><a class="link" href="${sitePath("resources/skills/strategic-advisor.skill")}" download="strategic-advisor.skill">Download the strategic advisor skill&nbsp;→</a></div>`;
   return "";
 }
 function resourcesPage() {
@@ -131,7 +126,8 @@ function resourcesPage() {
       "resources",
       '<a class="link" href="#scorecard">Take the AI Readiness Scorecard&nbsp;→</a>',
     ) +
-    `<section id="scorecard" class="wrap band"><div class="content-split scorecard-split"><div class="scorecard-intro" data-proof-panel><p class="note section-label">AI Readiness Scorecard</p><h2 class="display">How ready are you to get real work done with AI?</h2><p>Answer 18 quick questions about how you use AI today. You'll get a personal report showing your readiness stage, what's holding you back, and the changes that would get AI doing more of your work.</p><p>Your report includes an overall score, your readiness stage, five area results and practical next steps. Read it here and download a PDF.</p><p class="note--plain">No email required. Name and role are optional. Answers stay on this page and nothing is sent or saved by the site.</p></div><div id="scorecard-app" class="assessment scorecard" role="group" aria-label="AI Readiness Scorecard"><noscript><p class="assessment-body">Turn on JavaScript to answer the scorecard and generate your personal report and PDF in your browser. You can still explore the free resources below.</p></noscript></div></div><details class="workflow-preview"><summary>Try the four-question workflow preview · No email required</summary><p>From the redesign prototype: test one workflow against repetition, output clarity, review safety and frequency. It is separate from the AI Readiness Scorecard above, which looks at your AI use across five areas rather than one workflow.</p><div id="assessment" class="assessment" aria-label="Workflow discussion preview"></div></details></section>` +
+    `<section id="scorecard" class="wrap band"><div class="content-split scorecard-split"><div class="scorecard-intro" data-proof-panel><p class="note section-label">AI Readiness Scorecard</p><h2 class="display">How ready are you to get real work done with AI?</h2><p>Answer 18 quick questions about how you use AI today. You'll get a personal report showing your readiness stage, what's holding you back, and the changes that would get AI doing more of your work.</p><p>Your report includes an overall score, your readiness stage, five area results and practical next steps. Read it here and download a PDF.</p><p class="note--plain">No email required. Name and role are optional. Answers stay on this page and nothing is sent or saved by the site.</p></div><div id="scorecard-app" class="assessment scorecard" role="group" aria-label="AI Readiness Scorecard"><noscript><p class="assessment-body">Turn on JavaScript to answer the scorecard and generate your personal report and PDF in your browser. You can still explore the free resources below.</p></noscript></div></div><details class="workflow-preview" data-workflow-tray><summary>Try the four-question workflow preview · No email required</summary><p>From the redesign prototype: test one workflow against repetition, output clarity, review safety and frequency. It is separate from the AI Readiness Scorecard above, which looks at your AI use across five areas rather than one workflow.</p><div id="assessment" class="assessment" aria-label="Workflow discussion preview"></div></details></section>` +
+    `<div class="reading-world" data-reading-hall data-reading-machine="dispatch">${directoryKeys()}` +
     resources
       .filter((resource) => resource.id !== "scorecard")
       .map((resource) => {
@@ -139,10 +135,10 @@ function resourcesPage() {
           resource.id === "playbook"
             ? `<a class="link" href="${resource.href}">${resource.action}&nbsp;→</a><p class="note--plain">The published playbook is requested on found42.com. Its form asks for your email, LinkedIn profile and a human check.</p>`
             : `<a class="link" href="${resource.href}">${resource.action}&nbsp;→</a>`;
-        return `<section id="${resource.id}" class="resource-detail"><div class="wrap content-split"><div><h2 class="display">${resource.title}</h2><p>${resource.description}</p><a class="link" href="${destinationRegister.liveInquiry}" data-dialog="contact" data-interest="${resource.title}">Want this tailored? Talk to us&nbsp;→</a></div><div class="resource-access" data-proof-panel><h3>${resource.outcome}</h3><p class="note--plain">${resource.gate}</p>${access}</div></div>${resourceMaterials(resource.id)}</section>`;
+        return `<section id="${resource.id}" class="resource-detail"><div class="wrap content-split"><div data-reading-leaf><h2 class="display">${resource.title}</h2><p>${resource.description}</p><a class="link" href="${destinationRegister.liveInquiry}" data-dialog="contact" data-interest="${resource.title}">Want this tailored? Talk to us&nbsp;→</a></div><div class="resource-access" data-reading-leaf><h3>${resource.outcome}</h3><p class="note--plain">${resource.gate}</p>${access}</div></div>${resourceMaterials(resource.id)}</section>`;
       })
       .join("") +
-    `<section class="wrap band closing-band"><h2 class="display">A pattern is a starting point.</h2><p>For publicly available workshop materials, explore the <a class="link" href="${destinationRegister.toolkit}">C-Level AI Toolkit&nbsp;→</a>: video, slides, fictional practice cases and custom GPT links. Its practice advisors are custom GPTs, so they need a ChatGPT account. The toolkit’s custom GPT exercises are separate from the Claude skill packages above.</p><p class="lead">Bespoke work adapts it to your responsibilities, source documents and company’s quality standard. Your expertise supplies the context.</p><a class="link" href="${sitePath("services/#tracks")}">Explore training and services&nbsp;→</a></section>` +
+    `<section class="wrap band closing-band" data-reading-leaf><h2 class="display">A pattern is a starting point.</h2><p>For publicly available workshop materials, explore the <a class="link" href="${destinationRegister.toolkit}">C-Level AI Toolkit&nbsp;→</a>: video, slides, fictional practice cases and custom GPT links. Its practice advisors are custom GPTs, so they need a ChatGPT account. The toolkit’s custom GPT exercises are separate from the Claude skill packages above.</p><p class="lead">Bespoke work adapts it to your responsibilities, source documents and company’s quality standard. Your expertise supplies the context.</p><a class="link" href="${sitePath("services/#tracks")}">Explore training and services&nbsp;→</a></section></div>` +
     inquirySection()
   );
 }
@@ -151,15 +147,15 @@ function resourcesPage() {
  * inquiry: the question a buyer has first and the service descriptions below
  * leave open.
  */
-const engagementStudies = ["workshops", "workflows", "automations"] as const;
-
 function engagementsBand() {
   const rows = [
     ["Starts with", "startsWith"],
     ["You provide", "youProvide"],
     ["You get", "youGet"],
   ] as const;
-  return `<section id="engagements" class="wrap band engagements" aria-labelledby="engagements-title">${sectionLabel("What an engagement looks like")}<h2 id="engagements-title" class="display">What working with us looks like.</h2><div class="engagement-grid">${services.map((service, index) => `<article>${paperMiniature(engagementStudies[index])}<h3>${service.title}</h3><dl>${rows.map(([term, key]) => `<div><dt class="note">${term}</dt><dd>${service.engagement[key]}</dd></div>`).join("")}</dl></article>`).join("")}</div></section>`;
+  return `<section id="engagements" class="wrap band engagements reading-world" data-reading-hall data-reading-machine="catalog" aria-labelledby="engagements-title">
+    ${directoryKeys()}<div class="archive-intro" data-reading-leaf>
+    ${sectionLabel("What an engagement looks like")}<h2 id="engagements-title" class="display">What working with us looks like.</h2></div><div class="engagement-grid">${services.map((service) => `<article data-reading-leaf><h3>${service.title}</h3><dl>${rows.map(([term, key]) => `<div><dt class="note">${term}</dt><dd>${service.engagement[key]}</dd></div>`).join("")}</dl></article>`).join("")}</div></section>`;
 }
 function servicesPage() {
   return (
@@ -368,12 +364,14 @@ export function renderPage(route: string) {
                 ? industryPage("portfolio-companies")
                 : route === "industries/b2b-saas"
                   ? industryPage("b2b-saas")
-                  : opening(
-                      "404",
-                      "Page not found.",
-                      "This destination is not part of the Found42 preview.",
-                      `<a class="link" href="${sitePath()}">Return home&nbsp;→</a>`,
-                    );
+                  : `<section class="reading-world missing-room band" data-reading-hall aria-labelledby="missing-page">
+                    ${directoryKeys()}
+                    <div class="wrap archive-intro" data-reading-leaf>
+                      ${sectionLabel("404")}<h1 id="missing-page" class="display">Page not found.</h1>
+                      <p>This destination is not part of the Found42 preview.</p>
+                      <a class="action" href="${sitePath()}">Return home&nbsp;→</a>
+                    </div>
+                  </section>`;
   // #148 scopes the notice to the eight content pages. The 404 opening already
   // says it is not part of the preview, so the notice would repeat it there.
   const notice = route === "404" ? "" : previewNotice();

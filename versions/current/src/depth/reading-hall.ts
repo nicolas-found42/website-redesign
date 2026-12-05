@@ -15,7 +15,9 @@ import {
   Material,
   MeshStandardMaterial,
   PerspectiveCamera,
+  PlaneGeometry,
   Scene,
+  ShadowMaterial,
   WebGLRenderer,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -26,8 +28,10 @@ import { openProofType } from "./proof-type";
 import { openWorldDirectory } from "./world-directory";
 import { openPortraitRelief } from "./portrait-relief";
 import { directoryMotion } from "./directory-motion";
+import { joinSharedHousing } from "./shared-housing";
 
-const typeNodes = "h2, h3, h4, p, li:not(:has(a)), figcaption, summary, a";
+const typeNodes =
+  "h1, h2, h3, h4, p, dt, dd, li:not(:has(a)), figcaption, summary, a";
 const radians = Math.PI / 180;
 
 export async function prepareReadingHall(
@@ -60,8 +64,10 @@ export async function prepareReadingHall(
   hall.prepend(canvas);
 
   const scene = new Scene();
-  scene.background = new Color(0x25373c);
-  const camera = new PerspectiveCamera(32, 1, 0.1, 32000);
+  const housing = joinSharedHousing(hall);
+  if (!housing) scene.background = new Color(0x25373c);
+  else renderer.autoClear = false;
+  const camera = new PerspectiveCamera(32);
   const key = new DirectionalLight(0xffeed9, 2.56);
   key.position.set(-530, 710, 320);
   key.castShadow = true;
@@ -93,9 +99,12 @@ export async function prepareReadingHall(
     stock: new MeshStandardMaterial({ color: 0xf4e5ce, roughness: 0.86 }),
     lacquer: new MeshStandardMaterial({ color: 0x84362f, roughness: 0.41 }),
   };
-  const workshop = hall.dataset.readingMachine === "audience";
+  const housingShadow = housing
+    ? new ShadowMaterial({ color: 0x13212a, opacity: 0.38, depthWrite: false })
+    : undefined;
+  const machine = hall.dataset.readingMachine;
   const shell = new Group();
-  shell.rotation.z = workshop ? 0 : -Math.PI / 2;
+  if (!machine || machine === "industry") shell.rotation.z = -Math.PI / 2;
   scene.add(shell);
   type Model = Awaited<ReturnType<GLTFLoader["loadAsync"]>>;
   type Portrait = Awaited<ReturnType<typeof openPortraitRelief>>;
@@ -125,6 +134,10 @@ export async function prepareReadingHall(
 
   const geometry: Array<{ dispose(): void }> = [];
   const letters: Array<ReturnType<typeof type.make>> = [];
+  const tactile = new Map<HTMLElement, Group>();
+  let hovered: HTMLElement | undefined;
+  let pressed: HTMLElement | undefined;
+  let releaseAt = 0;
   const set = new Group();
   scene.add(set);
   let revision = true;
@@ -135,6 +148,7 @@ export async function prepareReadingHall(
   let travelUntil = 0;
   let last = performance.now();
   let previousGate = -1;
+  let housingOffset: number | undefined;
   let backing = "";
   let clipSeconds = 0;
 
@@ -173,6 +187,7 @@ export async function prepareReadingHall(
 
   function clearLayout() {
     set.clear();
+    tactile.clear();
     for (const casting of letters.splice(0)) casting.dispose();
     for (const shape of geometry.splice(0)) shape.dispose();
   }
@@ -180,7 +195,25 @@ export async function prepareReadingHall(
   function rebuild(rect: DOMRect) {
     clearLayout();
     const { width, height } = rect;
-    cut(width + 200, height + 360, 30, width / 2, -height / 2, -85, "wall", 7);
+    if (!housing)
+      cut(
+        width + 200,
+        height + 360,
+        30,
+        width / 2,
+        -height / 2,
+        -85,
+        "wall",
+        7,
+      );
+    if (housingShadow) {
+      const receiver = new PlaneGeometry(width + 200, height + 360);
+      const shade = new Mesh(receiver, housingShadow);
+      shade.position.set(width / 2, -height / 2, -97);
+      shade.receiveShadow = true;
+      set.add(shade);
+      geometry.push(receiver);
+    }
     const assemblySize = Math.min(68, width * 0.082);
     const dockingHeight = width < 560 ? 56 : 0;
     shell.position.set(
@@ -212,7 +245,7 @@ export async function prepareReadingHall(
     const bolt = new CylinderGeometry(3.2, 3.2, 4, 12);
     bolt.rotateX(Math.PI / 2);
     geometry.push(bolt);
-    for (const x of [margin * 0.55, width - margin * 0.55]) {
+    for (const x of housing ? [] : [margin * 0.55, width - margin * 0.55]) {
       cut(9, height + 20, 12, x, -height / 2, -15, "bronze", 2.7);
       cut(28, height + 20, 22, x, -height / 2, -40, "steel", 5);
       for (let y = 40; y < height; y += 85) {
@@ -243,19 +276,33 @@ export async function prepareReadingHall(
       );
       pull.rotation.x = 0.2;
       for (const handle of article.querySelectorAll<HTMLElement>(
-        "summary, .action",
+        "summary, .action, a[download], .reading-jumps a",
       )) {
+        if (
+          handle.tagName !== "SUMMARY" &&
+          handle.closest("details:not([open])")
+        )
+          continue;
         const target = handle.getBoundingClientRect();
-        cut(
-          target.width + 14,
-          target.height + 8,
-          4,
+        if (!target.width || !target.height) continue;
+        const body = new Group();
+        set.add(body);
+        const key = cut(
+          target.width + 15,
+          target.height + 7,
+          5,
           target.left - rect.left + target.width / 2,
           rect.top - target.top - target.height / 2,
           -3.4,
           "bronze",
           3,
         );
+        body.add(key);
+        const cast = type.make([handle], rect, "summary");
+        cast.group.position.z = 4;
+        body.add(cast.group);
+        letters.push(cast);
+        tactile.set(handle, body);
       }
       for (const item of article.querySelectorAll<HTMLElement>(
         ".scope-list > li",
@@ -274,7 +321,10 @@ export async function prepareReadingHall(
         article.querySelectorAll<HTMLElement>(typeNodes),
       ).filter(
         (node) =>
-          node.tagName === "SUMMARY" || !node.closest("details:not([open])"),
+          !tactile.has(node) &&
+          (node.tagName === "SUMMARY" ||
+            !node.closest("details:not([open])")) &&
+          !(node.matches("a") && node.closest("p")),
       );
       if (article.matches(typeNodes)) visible.push(article);
       for (const image of article.querySelectorAll<HTMLImageElement>("img")) {
@@ -363,11 +413,34 @@ export async function prepareReadingHall(
     const openness = progress.progress;
     const activeDirectory = directoryWindow(rect, start, full, openness);
     const directoryVisible = Boolean(directory && activeDirectory.height > 180);
+    let keyMoving = false;
+    for (const [control, casting] of tactile) {
+      const lift =
+        now < releaseAt && pressed === control
+          ? -1.8
+          : hovered === control
+            ? 6.2
+            : 0;
+      if (Math.abs(casting.position.z - lift) < 0.08) continue;
+      casting.position.z +=
+        (lift - casting.position.z) * Math.min(1, elapsed * 19);
+      keyMoving = true;
+    }
     const directoryMoved =
       directoryVisible !== lastDirectoryVisible ||
       (directoryVisible &&
         (openness !== lastProgress || (openness > 0 && lastOffset !== y)));
-    if (resident && !turning && !moved && !directoryMoved) return;
+    const housingMoved =
+      housing && rect.top > -180 && rect.top !== housingOffset;
+    if (
+      resident &&
+      !turning &&
+      !moved &&
+      !directoryMoved &&
+      !keyMoving &&
+      !housingMoved
+    )
+      return;
     if (moved) {
       mixer?.setTime(clipSeconds * (gate * 0.82));
       previousGate = gate;
@@ -386,6 +459,9 @@ export async function prepareReadingHall(
     key.shadow.camera.updateProjectionMatrix();
     spill.position.set(rect.width * 0.74, center + full * 0.24, 102);
     camera.aspect = rect.width / full;
+    // The lettering and its plates sit only a few units apart at reading distance.
+    camera.near = Math.max(1, distance * 0.55);
+    camera.far = distance + 1500;
     camera.updateProjectionMatrix();
     const limit = rect.width < 700 ? 850_000 : 2_200_000;
     const current = `${rect.width} ${full} ${devicePixelRatio}`;
@@ -396,7 +472,7 @@ export async function prepareReadingHall(
       renderer.setSize(rect.width, full, false);
       backing = current;
     }
-    if (newLayout || moved || turning || !resident)
+    if (newLayout || moved || turning || !resident || keyMoving)
       renderer.shadowMap.needsUpdate = true;
     canvas.style.top = `${start}px`;
     canvas.style.height = `${full}px`;
@@ -409,6 +485,8 @@ export async function prepareReadingHall(
       },
     );
     camera.updateMatrixWorld();
+    housing?.paint(renderer, hall, start, rect.width, full);
+    housingOffset = rect.top;
     renderer.render(scene, camera);
     covered = { start, end: start + full };
     hall.dataset.hallLive = "";
@@ -452,7 +530,7 @@ export async function prepareReadingHall(
     lastOffset = y;
     lastProgress = openness;
     lastDirectoryVisible = directoryVisible;
-    if (turning) request();
+    if (turning || keyMoving) request();
   }
   function directoryWindow(
     rect: DOMRect,
@@ -502,6 +580,22 @@ export async function prepareReadingHall(
     last = performance.now();
     changed();
   };
+  function touch(event: PointerEvent) {
+    if (!(event.target instanceof Element)) return;
+    const active = event.target.closest<HTMLElement>("a, summary");
+    const control = active && tactile.has(active) ? active : undefined;
+    if (event.type === "pointerdown") {
+      pressed = control;
+      releaseAt = performance.now() + 140;
+    } else hovered = event.type === "pointerleave" ? undefined : control;
+    request();
+  }
+  for (const interaction of [
+    "pointermove",
+    "pointerdown",
+    "pointerleave",
+  ] as const)
+    hall.addEventListener(interaction, touch, { signal, passive: true });
   hall.addEventListener("toggle", opened, true);
   nav?.addEventListener("click", pressKey);
   window.addEventListener("scroll", request, { passive: true });
@@ -539,14 +633,19 @@ export async function prepareReadingHall(
       releaseModel(animation);
     }
     key.shadow.dispose();
+    housingShadow?.dispose();
+    housing?.release();
     renderer.dispose();
   }
   canvas.addEventListener("webglcontextlost", dispose, { once: true });
   signal.addEventListener("abort", dispose, { once: true });
 
-  const modelAsset = workshop
-    ? "assets/3d/audience-workbench.glb"
-    : "assets/3d/archive-machine.glb";
+  const modelAsset =
+    machine === "audience"
+      ? "assets/3d/audience-workbench.glb"
+      : machine === "dispatch" || machine === "catalog"
+        ? "assets/3d/dispatch-rack.glb"
+        : "assets/3d/archive-machine.glb";
   void new GLTFLoader()
     .setMeshoptDecoder(MeshoptDecoder)
     .loadAsync(sitePath(modelAsset))

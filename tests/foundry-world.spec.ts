@@ -202,3 +202,71 @@ test("the audience latch stays at its entrance on small screens [production]", a
   await expect(executives).toHaveCSS("pointer-events", "auto");
   await expect(room.locator(".system-svg")).toHaveCount(0);
 });
+
+test("the testimonial carrier keeps the selected leaf when it starts [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- This test delays an asset for the live WebGL carousel.
+  test.skip(browserName !== "chromium", "Requires the live WebGL carousel.");
+  await page.setViewportSize({ width: 320, height: 568 });
+  let allowModel!: () => void;
+  const pendingModel = new Promise<void>((resolve) => (allowModel = resolve));
+  await page.route("**/testimonial-carousel.glb", async (route) => {
+    await pendingModel;
+    await route.continue();
+  });
+  try {
+    await page.goto(current + "#testimonials");
+    const room = page.locator("#testimonials");
+    const next = room.getByRole("button", { name: "Next testimonial" });
+    await next.click();
+    await expect(room.locator("[data-testimonial-count]")).toHaveText("2 / 5");
+    allowModel();
+    await expect(room).toHaveAttribute("data-testimonial-seated", "yes", {
+      timeout: 18_000,
+    });
+    await expect(room).toHaveAttribute("data-testimonial-index", "1");
+    await next.click();
+    await expect(room).toHaveAttribute("data-testimonial-index", "2");
+    await expect(room).toHaveAttribute("data-testimonial-seated", "yes");
+  } finally {
+    allowModel();
+  }
+});
+
+test("the company directory covers the modeled conveyor [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- The projected cabinet uses the Chromium WebGL path.
+  test.skip(browserName !== "chromium", "Requires the live WebGL conveyor.");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(current + "#companies");
+  const register = page.locator("#companies");
+  const strip = register.locator(".company-strip");
+  await expect(register).toHaveAttribute("data-company-room", "", {
+    timeout: 18_000,
+  });
+  const latch = register.getByRole("button", { name: "Site directory" });
+  await expect
+    .poll(
+      async () => {
+        await register.evaluate((element) =>
+          window.scrollTo({
+            top: scrollY + element.getBoundingClientRect().top,
+            behavior: "instant",
+          }),
+        );
+        return latch.isVisible();
+      },
+      { timeout: 18_000 },
+    )
+    .toBe(true);
+  await expect(strip).toHaveCSS("pointer-events", "auto");
+  await latch.click();
+  await expect(register).toHaveAttribute("data-world-open", "");
+  await expect(strip).toHaveCSS("pointer-events", "none");
+  await register.getByRole("button", { name: "Close directory" }).click();
+  await expect(strip).toHaveCSS("pointer-events", "auto");
+});

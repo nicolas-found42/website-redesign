@@ -97,11 +97,9 @@ for (const width of [384, 1455]) {
     await app.getByRole("link", { name: "Explore the free resources" }).click();
     await expect(page).toHaveURL(/\/resources\/#library$/);
     await expect(
-      page
-        .locator("#library")
-        .getByRole("link", {
-          name: "Download executive communications reviewer",
-        }),
+      page.locator("#library").getByRole("link", {
+        name: "Download executive communications reviewer",
+      }),
     ).toHaveAttribute("href", "/resources/skills/exec-comms-reviewer.skill");
   });
 
@@ -110,10 +108,13 @@ for (const width of [384, 1455]) {
    * side-by-side wherever the width allows. The rail scrolls rather than
    * stacking, and it never pushes the document sideways.
    */
-  test(`quotes are laid out to be scanned together at ${width}px`, async ({
+  test(`the testimonial rail stays scannable after a model failure at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 742 });
+    await page.route("**/testimonial-carousel.glb", (route) =>
+      route.abort("failed"),
+    );
     await page.goto("/#testimonials");
     const layout = await page.evaluate(() => {
       const track = document.querySelector(".testimonial-track")!;

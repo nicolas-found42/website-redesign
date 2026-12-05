@@ -1,14 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-test("the homepage follows the approved story around the deployed drawings", async ({
+test("the homepage follows the approved story through the rooms", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(page.locator("main > section")).toHaveCount(8);
+  const chapters = page.locator("main > section, main > .home-annex > section");
+  await expect(chapters).toHaveCount(8);
   await expect(
-    page
-      .locator("main > section")
-      .evaluateAll((sections) => sections.map((section) => section.id)),
+    chapters.evaluateAll((sections) => sections.map((section) => section.id)),
   ).resolves.toEqual([
     "hero",
     "companies",
@@ -54,7 +53,7 @@ test("all five complete testimonials remain reachable with bundled portraits", a
     "Andrew Miller",
     "Neville Louison",
   ]) {
-    const image = page.getByRole("img", { name });
+    const image = cards.locator(`img[alt="${name}"]`);
     await expect(image).toHaveCount(1);
     await expect(image).toHaveJSProperty("complete", true);
     await expect(image).not.toHaveJSProperty("naturalWidth", 0);
