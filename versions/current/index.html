@@ -59,6 +59,9 @@
       #current-entry img {
         object-fit: cover;
       }
+      #current-entry img:not([data-entry-decoded]) {
+        visibility: hidden;
+      }
       #current-entry [data-entry-actions] {
         position: absolute;
         inset: auto max(1rem, env(safe-area-inset-right))
@@ -116,6 +119,9 @@
         #current-entry [data-entry-actions] {
           display: block;
         }
+        #current-entry img:not([data-entry-decoded]) {
+          visibility: visible;
+        }
       </style>
     </noscript>
   </head>
@@ -158,10 +164,19 @@
         const poses = JSON.parse(entry.dataset.entryPoses);
         const pose = Object.hasOwn(poses, key) ? poses[key] : undefined;
         const home = entry.dataset.entryHome;
+        const picture = entry.querySelector("picture");
+        const source = picture.querySelector("source");
+        const image = picture.querySelector("img");
+        const syncImage = () =>
+          image.toggleAttribute(
+            "data-entry-decoded",
+            image.complete && image.naturalWidth > 0,
+          );
+        image.addEventListener("load", syncImage);
+        image.addEventListener("error", syncImage);
         if (pose) {
-          const picture = entry.querySelector("picture");
-          picture.querySelector("source").srcset = pose.portrait;
-          picture.querySelector("img").src = pose.landscape;
+          source.srcset = pose.portrait;
+          image.src = pose.landscape;
         } else if (
           [home, `${home}index.html`].includes(window.location.pathname)
         ) {
@@ -172,13 +187,11 @@
                 ? "-dispatch"
                 : "";
           if (suffix) {
-            const picture = entry.querySelector("picture");
-            const source = picture.querySelector("source");
-            const image = picture.querySelector("img");
             source.srcset = source.srcset.replace(/\.webp$/, `${suffix}.webp`);
             image.src = image.src.replace(/\.webp$/, `${suffix}.webp`);
           }
         }
+        syncImage();
         entry.querySelector("[data-entry-reload]").href = window.location.href;
         const restoreEntry = () => {
           app.removeAttribute("data-immersive");

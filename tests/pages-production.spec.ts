@@ -20,6 +20,22 @@ const entryScenes: Record<string, string> = {
   "/blog/": "blog",
 };
 
+test("the inline 3D frame withstands a failed full-size image [production]", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/services-catalog-portrait.webp", (route) =>
+    route.abort(),
+  );
+  await page.route("**/*.glb", (route) => route.abort());
+  await page.goto(base + "/services/");
+  const entry = page.locator("#current-entry");
+  await expect(entry).toBeVisible();
+  await expect(entry).toHaveCSS("background-image", /^url\("data:image\/webp;/);
+  await expect(entry.locator("img")).toBeHidden();
+  await expect(entry.locator("[data-entry-actions]")).toBeHidden();
+});
+
 function entryAsset(
   destination: string,
   orientation: "portrait" | "landscape",

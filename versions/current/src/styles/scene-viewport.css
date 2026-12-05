@@ -133,6 +133,17 @@ body:has(#app[data-immersive]) > #found42-hub-strip,
   flex: 0 0 42px;
 }
 
+@media (max-width: 700px) {
+  .scene-navigation {
+    inset-block-start: max(6px, env(safe-area-inset-top));
+    max-width: min(78vw, 20rem);
+  }
+
+  .scene-navigation select {
+    font-size: 0.8rem;
+  }
+}
+
 .scene-navigation :is(button, select):focus-visible,
 .scene-recovery :is(button, a):focus-visible {
   outline: 2px solid #b3e8ff;
