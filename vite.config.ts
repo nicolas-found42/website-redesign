@@ -23,6 +23,9 @@ const sharedInDev: Plugin = {
 
 export default defineConfig(({ command }) => ({
   root: resolve("versions", slug),
+  // One optimizer cache per version: a build that prerenders another version
+  // would otherwise invalidate the dependencies a running dev server holds.
+  cacheDir: resolve("node_modules/.vite", slug),
   envDir: resolve("."),
   base: command === "build" ? `/website-redesign/${slug}/` : "/",
   define: { "import.meta.env.VITE_VERSION": JSON.stringify(slug) },
