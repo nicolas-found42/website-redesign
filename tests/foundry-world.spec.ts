@@ -277,3 +277,73 @@ test("the company directory covers the modeled conveyor [production]", async ({
   await register.getByRole("button", { name: "Close directory" }).click();
   await expect(strip).toHaveCSS("pointer-events", "auto");
 });
+
+for (const width of [320, 1366]) {
+  test(`Resources keeps its modeled room edges aligned at ${width}px [production]`, async ({
+    page,
+    browserName,
+  }) => {
+    // eslint-disable-next-line playwright/no-skipped-test -- This check needs live geometry in the independently drawn rooms.
+    test.skip(browserName !== "chromium", "Requires the live WebGL rooms.");
+    const height = width === 320 ? 568 : 900;
+    await page.setViewportSize({ width, height });
+    if (width === 320)
+      await page.route(/\/foundry-(portrait|landscape)\.glb$/, (route) =>
+        route.abort("failed"),
+      );
+    const model = page.waitForResponse((response) =>
+      response.url().endsWith("/registration-bridge.glb"),
+    );
+    await page.goto(current + "resources/");
+    const ledger = page.locator(".opening-ledger");
+    await expect(ledger).toHaveAttribute("data-hall-live", "", {
+      timeout: 18_000,
+    });
+    expect((await model).ok()).toBe(true);
+    if (width === 320)
+      await expect(page.locator(".page-opening")).not.toHaveAttribute(
+        "data-press-live",
+        "",
+      );
+    await ledger
+      .getByRole("link", { name: /Take the AI Readiness Scorecard/ })
+      .click();
+    await expect(page).toHaveURL(/\/resources\/#scorecard$/);
+    const scorecard = page.locator("#scorecard");
+    const dispatch = page.locator('[data-reading-machine="dispatch"]');
+    await expect(scorecard).toHaveAttribute("data-hall-live", "", {
+      timeout: 18_000,
+    });
+    const questionnaire = scorecard.getByRole("group", {
+      name: "AI Readiness Scorecard",
+    });
+    await questionnaire
+      .getByRole("button", { name: "Claude", exact: true })
+      .click();
+    await expect(questionnaire.getByText("Question 2 of 18")).toBeVisible();
+    await dispatch.evaluate((element) =>
+      element.scrollIntoView({ block: "start", behavior: "instant" }),
+    );
+    await expect(dispatch).toHaveAttribute("data-hall-live", "", {
+      timeout: 18_000,
+    });
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const room = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect();
+          const ledger = room(".opening-ledger");
+          const scorecard = room("#scorecard");
+          const dispatch = room('[data-reading-machine="dispatch"]');
+          return [
+            scorecard.top - ledger.bottom,
+            dispatch.top - scorecard.bottom,
+            innerWidth - ledger.width,
+            innerWidth - scorecard.width,
+            innerWidth - dispatch.width,
+          ];
+        }),
+      )
+      .toEqual([0, 0, 0, 0, 0]);
+  });
+}

@@ -144,7 +144,7 @@ test("#34: every opening that names Claude says what Claude is, once", async ({
   for (const route of routes) {
     await page.goto(route);
     const opening = page.locator(
-      ".hero-copy, .page-opening > .opening-copy, .page-opening + [data-reading-hall] > .archive-intro",
+      ".hero-copy, .page-opening > .opening-copy, .opening-ledger > .opening-copy, .page-opening + [data-reading-hall] > .archive-intro",
     );
     const allOpeningText = (await opening.allTextContents()).join(" ");
     const glosses = opening.getByText("Claude is Anthropic’s AI assistant.");

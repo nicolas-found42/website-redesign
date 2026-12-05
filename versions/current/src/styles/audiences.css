@@ -13,6 +13,16 @@
   padding-block: clamp(32px, 6vh, 72px);
   border-top: 1px solid var(--line);
 }
+.audience-heading,
+.audience-brief {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-width: 0;
+}
+.audience-heading {
+  gap: 9px;
+}
 .audience-kicker {
   color: var(--red);
 }
@@ -220,32 +230,11 @@
   }
 }
 
-/* Complete still scenes sit beside the work they explain on a wide screen. */
 @media (min-width: 961px) {
   .audience-panel {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    column-gap: clamp(32px, 5vw, 80px);
+    grid-template-columns: minmax(0, 0.87fr) minmax(0, 1.13fr);
+    column-gap: clamp(32px, 6vw, 96px);
     align-items: start;
-  }
-  .audience-panel > * {
-    grid-column: 2;
-  }
-  .audience-panel > .audience-kicker,
-  .audience-panel > h3 {
-    grid-column: 1 / -1;
-  }
-  .audience-panel > .audience-figure {
-    grid-column: 1;
-    grid-row: 3 / span 3;
-    max-width: none;
-  }
-  .is-sequence .audience-panel {
-    display: flex;
-  }
-}
-@media (min-width: 961px) and (prefers-reduced-motion: reduce) {
-  .is-sequence .audience-panel {
-    display: grid;
   }
 }

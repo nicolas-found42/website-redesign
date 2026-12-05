@@ -97,6 +97,7 @@ export async function prepareReadingHall(
       metalness: 0.33,
     }),
     stock: new MeshStandardMaterial({ color: 0xf4e5ce, roughness: 0.86 }),
+    enamel: new MeshStandardMaterial({ color: 0xf5e7c8, roughness: 0.53 }),
     lacquer: new MeshStandardMaterial({ color: 0x84362f, roughness: 0.41 }),
   };
   const housingShadow = housing
@@ -135,6 +136,7 @@ export async function prepareReadingHall(
   const geometry: Array<{ dispose(): void }> = [];
   const letters: Array<ReturnType<typeof type.make>> = [];
   const tactile = new Map<HTMLElement, Group>();
+  const carriages = new Map<string, Group>();
   let hovered: HTMLElement | undefined;
   let pressed: HTMLElement | undefined;
   let releaseAt = 0;
@@ -188,11 +190,15 @@ export async function prepareReadingHall(
   function clearLayout() {
     set.clear();
     tactile.clear();
+    carriages.clear();
     for (const casting of letters.splice(0)) casting.dispose();
     for (const shape of geometry.splice(0)) shape.dispose();
   }
 
   function rebuild(rect: DOMRect) {
+    const lift = new Map(
+      Array.from(carriages, ([id, carriage]) => [id, carriage.position.z]),
+    );
     clearLayout();
     const { width, height } = rect;
     if (!housing)
@@ -214,30 +220,32 @@ export async function prepareReadingHall(
       set.add(shade);
       geometry.push(receiver);
     }
-    const assemblySize = Math.min(68, width * 0.082);
-    const dockingHeight = width < 560 ? 56 : 0;
-    shell.position.set(
-      width / 2,
-      -Math.max(78, assemblySize * 1.64) - dockingHeight,
-      -32,
-    );
-    const span = 9.05 * assemblySize;
-    for (const sign of [-1, 1]) {
-      const x = width / 2 + (sign * span) / 2;
-      cut(17, 114, 26, x, shell.position.y, -51, "steel", 5);
-      cut(
-        (width - span) / 2 + 38,
-        13,
-        19,
-        x + (sign * (width - span)) / 4,
-        shell.position.y + 31,
-        -63,
-        "bronze",
-        3,
+    if (machine !== "scorecard") {
+      const assemblySize = Math.min(68, width * 0.082);
+      const dockingHeight = width < 560 ? 56 : 0;
+      shell.position.set(
+        width / 2,
+        -Math.max(78, assemblySize * 1.64) - dockingHeight,
+        -32,
       );
-      cut(8, 17, 25, x, shell.position.y + 31, -43, "lacquer", 2.4);
+      const span = 9.05 * assemblySize;
+      for (const sign of [-1, 1]) {
+        const x = width / 2 + (sign * span) / 2;
+        cut(17, 114, 26, x, shell.position.y, -51, "steel", 5);
+        cut(
+          (width - span) / 2 + 38,
+          13,
+          19,
+          x + (sign * (width - span)) / 4,
+          shell.position.y + 31,
+          -63,
+          "bronze",
+          3,
+        );
+        cut(8, 17, 25, x, shell.position.y + 31, -43, "lacquer", 2.4);
+      }
+      shell.scale.setScalar(assemblySize);
     }
-    shell.scale.setScalar(assemblySize);
     const margin = Math.max(
       7,
       Math.min(110, (width - Math.min(1150, width * 0.94)) / 2),
@@ -259,6 +267,7 @@ export async function prepareReadingHall(
     )) {
       const box = article.getBoundingClientRect();
       if (!box.height) continue;
+      const firstPart = set.children.length;
       const x = box.left - rect.left + box.width / 2;
       const y = rect.top - box.top - box.height / 2;
       cut(box.width + 4, box.height + 10, 25, x, y, -31, "steel", 10);
@@ -275,8 +284,42 @@ export async function prepareReadingHall(
         4,
       );
       pull.rotation.x = 0.2;
+      const heading = article.querySelector<HTMLElement>(".audience-heading");
+      if (heading) {
+        const stamp = heading.getBoundingClientRect();
+        const titleX = stamp.left - rect.left + stamp.width / 2;
+        const titleY = rect.top - stamp.top - stamp.height / 2;
+        cut(
+          stamp.width + 24,
+          stamp.height + 28,
+          15,
+          titleX,
+          titleY,
+          -6,
+          "bronze",
+          4.6,
+        );
+        cut(
+          stamp.width + 18,
+          stamp.height + 24,
+          8,
+          titleX,
+          titleY,
+          2,
+          "enamel",
+          3.3,
+        );
+        const signed = type.make(
+          heading.querySelectorAll<HTMLElement>("p, h3"),
+          rect,
+          ".note",
+        );
+        signed.group.position.z = 6;
+        set.add(signed.group);
+        letters.push(signed);
+      }
       for (const handle of article.querySelectorAll<HTMLElement>(
-        "summary, .action, a[download], .reading-jumps a",
+        "summary, .action, a[download], .reading-jumps a, .opening-links a",
       )) {
         if (
           handle.tagName !== "SUMMARY" &&
@@ -288,8 +331,8 @@ export async function prepareReadingHall(
         const body = new Group();
         set.add(body);
         const key = cut(
-          target.width + 15,
-          target.height + 7,
+          heading ? target.width - 17 : target.width + 15,
+          heading ? target.height - 18 : target.height + 7,
           5,
           target.left - rect.left + target.width / 2,
           rect.top - target.top - target.height / 2,
@@ -322,6 +365,7 @@ export async function prepareReadingHall(
       ).filter(
         (node) =>
           !tactile.has(node) &&
+          !heading?.contains(node) &&
           (node.tagName === "SUMMARY" ||
             !node.closest("details:not([open])")) &&
           !(node.matches("a") && node.closest("p")),
@@ -347,6 +391,18 @@ export async function prepareReadingHall(
       const glyphs = type.make(visible, rect, ".note, summary");
       set.add(glyphs.group);
       letters.push(glyphs);
+      if (heading && article.id) {
+        const carriage = new Group();
+        carriage.position.set(x, y, 0);
+        for (const part of set.children.slice(firstPart)) {
+          part.position.sub(carriage.position);
+          carriage.add(part);
+        }
+        carriage.position.z = lift.get(article.id) ?? 0;
+        carriage.rotation.y = carriage.position.z * 0.0009;
+        set.add(carriage);
+        carriages.set(article.id, carriage);
+      }
     }
     const terminal = Array.from(
       hall.querySelectorAll<HTMLElement>(":scope > p, :scope > a"),
@@ -426,18 +482,31 @@ export async function prepareReadingHall(
         (lift - casting.position.z) * Math.min(1, elapsed * 19);
       keyMoving = true;
     }
+    let carriageMoving = false;
+    const selectedArticle = location.hash.slice(1);
+    for (const [id, carriage] of carriages) {
+      const raised = id === selectedArticle;
+      const travel = (raised ? 23 : 0) - carriage.position.z;
+      if (Math.abs(travel) < 0.08) continue;
+      carriage.position.z += travel * Math.min(1, elapsed * 8);
+      carriage.rotation.y = carriage.position.z * 0.0009;
+      carriageMoving = true;
+    }
     const directoryMoved =
       directoryVisible !== lastDirectoryVisible ||
       (directoryVisible &&
         (openness !== lastProgress || (openness > 0 && lastOffset !== y)));
     const housingMoved =
-      housing && rect.top > -180 && rect.top !== housingOffset;
+      housing &&
+      rect.top !== housingOffset &&
+      housing.movingIn(rect.top + start, full);
     if (
       resident &&
       !turning &&
       !moved &&
       !directoryMoved &&
       !keyMoving &&
+      !carriageMoving &&
       !housingMoved
     )
       return;
@@ -457,7 +526,8 @@ export async function prepareReadingHall(
     key.shadow.camera.bottom = -full * 0.82;
     key.shadow.camera.far = 5200;
     key.shadow.camera.updateProjectionMatrix();
-    spill.position.set(rect.width * 0.74, center + full * 0.24, 102);
+    const lampX = machine === "registration" ? 0.82 - gate * 0.34 : 0.74;
+    spill.position.set(rect.width * lampX, center + full * 0.24, 102);
     camera.aspect = rect.width / full;
     // The lettering and its plates sit only a few units apart at reading distance.
     camera.near = Math.max(1, distance * 0.55);
@@ -472,7 +542,14 @@ export async function prepareReadingHall(
       renderer.setSize(rect.width, full, false);
       backing = current;
     }
-    if (newLayout || moved || turning || !resident || keyMoving)
+    if (
+      newLayout ||
+      moved ||
+      turning ||
+      !resident ||
+      keyMoving ||
+      carriageMoving
+    )
       renderer.shadowMap.needsUpdate = true;
     canvas.style.top = `${start}px`;
     canvas.style.height = `${full}px`;
@@ -530,7 +607,7 @@ export async function prepareReadingHall(
     lastOffset = y;
     lastProgress = openness;
     lastDirectoryVisible = directoryVisible;
-    if (turning || keyMoving) request();
+    if (turning || keyMoving || carriageMoving) request();
   }
   function directoryWindow(
     rect: DOMRect,
@@ -643,34 +720,37 @@ export async function prepareReadingHall(
   const modelAsset =
     machine === "audience"
       ? "assets/3d/audience-workbench.glb"
-      : machine === "dispatch" || machine === "catalog"
-        ? "assets/3d/dispatch-rack.glb"
-        : "assets/3d/archive-machine.glb";
-  void new GLTFLoader()
-    .setMeshoptDecoder(MeshoptDecoder)
-    .loadAsync(sitePath(modelAsset))
-    .then((model) => {
-      if (closed) {
-        releaseModel(model);
-        return;
-      }
-      animation = model;
-      model.scene.traverse((part) => {
-        if (!(part instanceof Mesh)) return;
-        part.castShadow = true;
-        part.receiveShadow = true;
-      });
-      shell.add(model.scene);
-      const clip = model.animations[0];
-      if (clip) {
-        clipSeconds = clip.duration;
-        mixer = new AnimationMixer(model.scene);
-        mixer.clipAction(clip).play();
-        previousGate = -1;
-      }
-      changed();
-    })
-    .catch(() => undefined);
+      : machine === "registration"
+        ? "assets/3d/registration-bridge.glb"
+        : machine === "dispatch" || machine === "catalog"
+          ? "assets/3d/dispatch-rack.glb"
+          : "assets/3d/archive-machine.glb";
+  if (machine !== "scorecard")
+    void new GLTFLoader()
+      .setMeshoptDecoder(MeshoptDecoder)
+      .loadAsync(sitePath(modelAsset))
+      .then((model) => {
+        if (closed) {
+          releaseModel(model);
+          return;
+        }
+        animation = model;
+        model.scene.traverse((part) => {
+          if (!(part instanceof Mesh)) return;
+          part.castShadow = true;
+          part.receiveShadow = true;
+        });
+        shell.add(model.scene);
+        const clip = model.animations[0];
+        if (clip) {
+          clipSeconds = clip.duration;
+          mixer = new AnimationMixer(model.scene);
+          mixer.clipAction(clip).play();
+          previousGate = -1;
+        }
+        changed();
+      })
+      .catch(() => undefined);
 
   for (const source of hall.querySelectorAll<HTMLImageElement>("figure img")) {
     void openPortraitRelief(source, signal)
@@ -686,14 +766,15 @@ export async function prepareReadingHall(
       .catch(() => undefined);
   }
 
-  void openWorldDirectory(scene, camera, signal)
-    .then((fixture) => {
-      if (closed) {
-        fixture.dispose();
-        return;
-      }
-      directory = fixture;
-      changed();
-    })
-    .catch(() => undefined);
+  if (nav)
+    void openWorldDirectory(scene, camera, signal)
+      .then((fixture) => {
+        if (closed) {
+          fixture.dispose();
+          return;
+        }
+        directory = fixture;
+        changed();
+      })
+      .catch(() => undefined);
 }
