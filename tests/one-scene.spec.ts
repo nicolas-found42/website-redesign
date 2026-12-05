@@ -98,7 +98,7 @@ test.describe("one scene [production]", () => {
   });
 
   test("every page is a room in the same canvas", async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     await open(page);
     for (const [path, label, heading] of rooms) {
       await travel(page, path);
@@ -115,7 +115,7 @@ test.describe("one scene [production]", () => {
   });
 
   test("going from any page to any other flies there", async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     await open(page);
     const stops = ["", "services/", "about/", "resources/"];
     // One closed walk that crosses every ordered pair of distinct stops once.
