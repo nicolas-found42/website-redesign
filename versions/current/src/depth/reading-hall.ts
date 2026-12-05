@@ -431,7 +431,7 @@ export async function prepareReadingHall(
     covered = undefined;
   }
 
-  function draw() {
+  function draw(force = false) {
     frame = 0;
     if (closed || awaitingInquiry) return;
     const promoting =
@@ -518,6 +518,7 @@ export async function prepareReadingHall(
       rect.top !== housingOffset &&
       housing.movingIn(rect.top + start, full);
     if (
+      !force &&
       resident &&
       !turning &&
       !moved &&
@@ -656,7 +657,7 @@ export async function prepareReadingHall(
   }
   function request() {
     if (!closed && !awaitingInquiry && !frame)
-      frame = requestAnimationFrame(draw);
+      frame = requestAnimationFrame(() => draw());
   }
   function changed() {
     revision = true;
@@ -701,7 +702,7 @@ export async function prepareReadingHall(
   void document.fonts.ready.then(changed);
   retainScenePainter(canvas, () => {
     cancelAnimationFrame(frame);
-    draw();
+    draw(true);
   });
   request();
 
