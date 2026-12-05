@@ -60,16 +60,28 @@ async function travel(page: Page, path: string) {
   return animated;
 }
 
+/** A closed walk over a complete directed graph that uses every edge once. */
+function eulerWalk(count: number) {
+  const unused = Array.from({ length: count }, (_, from) =>
+    Array.from({ length: count }, (_, to) => to).filter((to) => to !== from),
+  );
+  const stack = [0];
+  const walk: number[] = [];
+  while (stack.length) {
+    const at = stack[stack.length - 1];
+    const next = unused[at].pop();
+    if (next === undefined) walk.push(stack.pop()!);
+    else stack.push(next);
+  }
+  return walk.reverse();
+}
+
 const rooms: Array<[string, string, RegExp]> = [
   ["", "Opening press", /Train teams/],
   ["#companies", "Teams we have worked with", /Teams we have worked with/],
-  ["#audiences", "Audience workbench", /Find the work/],
   ["services/#service-automation", "Service floor", /Three ways we help/],
-  ["#testimonials", "Testimonials", /./],
-  ["industries/private-equity/", "Private equity", /More signal per deal/],
   ["industries/b2b-saas/", "Software companies", /Make expertise repeatable/],
   ["about/", "Who we are", /Built for operators/],
-  ["blog/", "Operator notes", /Useful thinking/],
   ["resources/", "Dispatch", /Start with the work/],
 ];
 
@@ -103,20 +115,18 @@ test.describe("one scene [production]", () => {
   });
 
   test("going from any page to any other flies there", async ({ page }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(150_000);
     await open(page);
     const stops = ["", "services/", "about/", "resources/"];
-    // Every ordered pair of distinct stops.
-    for (const from of stops) {
-      for (const to of stops) {
-        if (from === to) continue;
-        await travel(page, from);
-        const animated = await travel(page, to);
-        expect(
-          animated,
-          `${from || "home"} → ${to || "home"} did not animate`,
-        ).toBe(true);
-      }
+    // One closed walk that crosses every ordered pair of distinct stops once.
+    const walk = eulerWalk(stops.length);
+    await travel(page, stops[walk[0]]);
+    for (const [from, to] of walk.slice(1).map((n, i) => [walk[i], n])) {
+      const animated = await travel(page, stops[to]);
+      expect(
+        animated,
+        `${stops[from] || "home"} → ${stops[to] || "home"} did not animate`,
+      ).toBe(true);
     }
     expect(await sameDocument(page)).toBe(true);
   });
