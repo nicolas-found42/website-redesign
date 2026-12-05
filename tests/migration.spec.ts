@@ -28,11 +28,12 @@ for (const width of [390, 768, 1440])
         route,
       ).toBe(true);
     });
-test("all pages reflow at 360px with doubled text", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 360, height: 844 });
-  for (const route of ["", ...routes]) {
-    await page.goto(`/${route}`);
+for (const route of ["", ...routes]) {
+  const path = route ? `/${route}/` : "/";
+  test(`${path} reflows at 360px with doubled text`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 360, height: 844 });
+    await page.goto(path);
     await page.evaluate(
       () => (document.documentElement.style.fontSize = "200%"),
     );
@@ -60,8 +61,8 @@ test("all pages reflow at 360px with doubled text", async ({ page }) => {
       ),
       JSON.stringify({ route, overflow }),
     ).toBe(true);
-  }
-});
+  });
+}
 for (const [choice, title] of [
   [0, "Clarify before building"],
   [1, "Promising, with guardrails"],

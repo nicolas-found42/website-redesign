@@ -354,7 +354,7 @@ test("a pending gate model does not block the existing assembly [production]", a
   }
 });
 
-test("quick Back follows the latest resource anchor while the camera crosses [production]", async ({
+test("Back follows the latest resource anchor after the camera lands [production]", async ({
   page,
   browserName,
 }) => {
@@ -388,6 +388,7 @@ test("quick Back follows the latest resource anchor while the camera crosses [pr
   await page.goBack();
   await expect(page).toHaveURL(version + "resources/#toolkit");
   await expect(entrance).toHaveAttribute("data-press-moving", "");
+  await expect(entrance).toHaveAttribute("data-press-room", "dispatch");
   await page.goBack();
   await expect(page).toHaveURL(version + "resources/#scorecard");
   await expect(entrance).toHaveAttribute("data-press-room", "dispatch");

@@ -3,6 +3,7 @@ import { pageMeta, renderPage } from "../pages";
 import { routeFromPath, sitePath } from "../paths";
 
 type Route = "" | "resources";
+const cameraFragments = new Set(["hero", "press-workflows", "press-resources"]);
 
 function routeAt(url: URL): Route | undefined {
   if (
@@ -21,6 +22,11 @@ const entryState = () => {
     ? (state as { foundryScroll?: number; foundryKey?: string })
     : {};
 };
+
+function documentAnchor(url: URL) {
+  const id = url.hash.slice(1);
+  return id && !cameraFragments.has(id) ? document.getElementById(id) : null;
+}
 
 export function connectFoundryRoutes(root: HTMLElement, opening: HTMLElement) {
   const main = opening.parentElement;
@@ -96,17 +102,13 @@ export function connectFoundryRoutes(root: HTMLElement, opening: HTMLElement) {
   function land(arrival: URL, push: boolean) {
     const url = new URL(location.href);
     const newlyOpened = push && arrival.href === url.href;
-    const id = url.hash.slice(1);
-    const target =
-      id && !["hero", "press-workflows", "press-resources"].includes(id)
-        ? document.getElementById(id)
-        : undefined;
+    const target = documentAnchor(url);
     const state = entryState();
-    if (!newlyOpened && typeof state.foundryScroll === "number")
+    if (target) target.scrollIntoView({ behavior: "instant" });
+    else if (!newlyOpened && typeof state.foundryScroll === "number")
       scrollTo({ top: state.foundryScroll, behavior: "instant" });
-    else if (target) target.scrollIntoView({ behavior: "instant" });
     const key =
-      !newlyOpened && state.foundryKey
+      !target && !newlyOpened && state.foundryKey
         ? Array.from(
             opening.querySelectorAll<HTMLElement>("[data-press-key]"),
           ).find((control) => control.dataset.pressKey === state.foundryKey)
@@ -119,5 +121,10 @@ export function connectFoundryRoutes(root: HTMLElement, opening: HTMLElement) {
     }
   }
 
-  return { swap, land };
+  return {
+    swap,
+    land,
+    hasDocumentAnchor: (url: URL) =>
+      routeAt(url) === route && Boolean(documentAnchor(url)),
+  };
 }

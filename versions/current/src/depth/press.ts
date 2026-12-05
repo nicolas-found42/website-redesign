@@ -110,6 +110,7 @@ export function mountPress(
   let editorialArrival = false;
   let rebuildVersion = 0;
   let routeArrival: { url: URL; push: boolean } | undefined;
+  let historyFrame = 0;
   const observer = new ResizeObserver(() => size());
 
   function disposeView() {
@@ -489,6 +490,7 @@ export function mountPress(
   };
 
   const syncHistory = () => {
+    cancelAnimationFrame(historyFrame);
     const url = new URL(location.href);
     if (enterFoundryRoute(url, false)) return;
     if (routeArrival) routeArrival = { url, push: false };
@@ -497,6 +499,13 @@ export function mountPress(
     const destination = roomFromHash();
     if (destination !== "chapter" && selected !== destination)
       travel(destination, byKey.get(shots[destination].focus));
+    else if (!routeArrival && foundry?.hasDocumentAnchor(url))
+      historyFrame = requestAnimationFrame(() => {
+        // Native history can restore the scroll position from a frame before
+        // the route's anchored content had been mounted.
+        if (location.href === url.href && !routeArrival && !signal.aborted)
+          foundry.land(url, false);
+      });
   };
   const pause = () => {
     if (animation && (preference.matches || document.hidden)) {
@@ -627,6 +636,7 @@ export function mountPress(
   if (hero) entrance?.observe(hero, { attributeFilter: ["data-press-live"] });
   return () => {
     lifecycle.abort();
+    cancelAnimationFrame(historyFrame);
     entrance?.disconnect();
     preference.removeEventListener("change", pause);
     viewport.disconnect();
