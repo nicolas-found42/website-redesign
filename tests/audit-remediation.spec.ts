@@ -166,54 +166,6 @@ test("F07: a control reached by tabbing backwards is not left under the sticky h
   }
 });
 
-test("F08: executive scene annotations never overlap one another or leave the drawing", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  /** Every annotation's box, read in one pass once the fonts are in. */
-  const measure = () =>
-    page.evaluate(async () => {
-      await document.fonts.ready;
-      const panel = document.querySelector("#audience-executives")!;
-      const field = panel
-        .querySelector<SVGSVGElement>(".scene-field svg")!
-        .getBoundingClientRect();
-      const boxes = [...panel.querySelectorAll(".system-label")].map((el) => ({
-        text: el.textContent?.trim() ?? "",
-        box: el.querySelector(".system-label-text")!.getBoundingClientRect(),
-      }));
-      const meet = (a: DOMRect, b: DOMRect) =>
-        a.left < b.right - 1 &&
-        b.left < a.right - 1 &&
-        a.top < b.bottom - 1 &&
-        b.top < a.bottom - 1;
-      return {
-        count: boxes.length,
-        overlaps: boxes.flatMap((a, i) =>
-          boxes
-            .slice(i + 1)
-            .filter((b) => meet(a.box, b.box))
-            .map((b) => `${a.text} / ${b.text}`),
-        ),
-        outside: boxes
-          .filter(
-            ({ box }) =>
-              box.left < field.left - 1 || box.right > field.right + 1,
-          )
-          .map(({ text }) => text),
-      };
-    });
-
-  for (const width of [1440, 430, 390, 320]) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto("/");
-    const state = await measure();
-    expect(state.count, `${width}px`).toBe(10);
-    expect(state.overlaps, `${width}px`).toEqual([]);
-    expect(state.outside, `${width}px`).toEqual([]);
-  }
-});
-
 test("F10, F12: the resources column is centered, and industry grids draw one rule", async ({
   page,
 }) => {

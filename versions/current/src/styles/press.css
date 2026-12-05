@@ -372,7 +372,6 @@ body:has(#app [data-world-mounted])
   padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
-  visibility: hidden;
 }
 #app footer.site-footer[data-press-live] {
   padding: 0;
@@ -433,4 +432,127 @@ body:has(#app [data-world-mounted])
   margin: 0;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+#app [data-reading-hall] {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  width: 100%;
+  max-width: none;
+  padding: clamp(24px, 6vw, 82px)
+    max(clamp(24px, 5vw, 120px), (100% - 1125px) / 2);
+}
+.reading-hall-canvas {
+  position: absolute;
+  left: 0;
+  z-index: 3;
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+#app [data-reading-hall][data-hall-live]::after {
+  content: none;
+}
+#app [data-reading-hall] > article {
+  margin-block-end: clamp(21px, 3vw, 46px);
+}
+
+#app [data-reading-hall] {
+  padding-top: clamp(160px, 19vw, 260px);
+}
+html:has([data-reading-hall][data-hall-live]) {
+  scroll-padding-top: 0;
+}
+
+#app .page-opening[data-press-live] .opening-archive-title {
+  display: contents;
+}
+#app [data-reading-hall][data-hall-live] {
+  scroll-margin-top: 0;
+}
+#app [data-reading-hall] .archive-intro {
+  padding: clamp(16px, 4vw, 38px);
+  margin-bottom: clamp(24px, 3.5vw, 50px);
+}
+#app [data-hall-live] :is(a, summary):focus-visible:not(.world-directory a) {
+  position: relative;
+  z-index: 4;
+  color: transparent;
+  background: transparent;
+  border-color: transparent;
+  text-shadow: none;
+  box-shadow: none;
+}
+#app
+  [data-hall-live]
+  :is(a, summary):focus-visible:not(.world-directory a)::before {
+  opacity: 0;
+}
+
+.site-dialog[data-inquiry-desk] {
+  isolation: isolate;
+  background: #25383f;
+  border-color: transparent;
+}
+.inquiry-desk-canvas {
+  position: absolute;
+  left: 0;
+  z-index: -1;
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+.site-dialog[data-inquiry-desk] :is(h2, p, li, a, button),
+.site-dialog[data-inquiry-desk] :is(a, button):hover {
+  color: transparent;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.site-dialog[data-inquiry-desk] :is(.action)::before {
+  content: none;
+}
+
+#app
+  [data-reading-hall][data-hall-live]
+  .world-directory
+  > [data-world-visible] {
+  z-index: 4;
+}
+
+#app [data-reading-hall] .reading-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+#app #audiences[data-reading-hall] > article {
+  padding: clamp(20px, 6vw, 64px);
+}
+
+@media (width < 560px) {
+  #app [data-reading-hall] {
+    padding-top: max(216px, 19vw);
+  }
+}
+
+#app
+  [data-reading-hall]:is([data-world-open], [data-world-moving])
+  > :not(canvas, .world-directory) {
+  pointer-events: none;
+}
+
+#app
+  .reading-world
+  :is(
+    .section-head,
+    .industry-grid > article,
+    .principles > article,
+    .biography > div
+  ) {
+  padding: clamp(26px, 3.25vw, 44px);
+}
+
+#app .reading-world .industry-grid {
+  gap: clamp(15px, 2.25vw, 34px);
 }

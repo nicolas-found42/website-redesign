@@ -69,7 +69,8 @@ const lowContrastText = () => {
       })
     )
       continue;
-    if (element.closest('svg, [aria-hidden="true"]')) continue;
+    if (element.closest('svg, [aria-hidden="true"], [data-hall-live]'))
+      continue;
     const ownText = [...element.childNodes].some(
       (node) =>
         node.nodeType === Node.TEXT_NODE && node.textContent!.trim().length > 1,
@@ -180,15 +181,11 @@ test("#48: visitor-facing copy, resources, actions and annotations", async ({
   );
   expect(arrows[1]).not.toBe(arrows[0]);
 
-  const sizes = await page
-    .locator(".system-label")
-    .evaluateAll((labels) =>
-      labels
-        .filter((label) => (label as HTMLElement).offsetParent)
-        .map((label) => parseFloat(getComputedStyle(label).fontSize)),
-    );
-  expect(sizes.length).toBeGreaterThan(0);
-  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(13);
+  const audienceLinks = page.getByRole("navigation", {
+    name: "Choose an audience",
+  });
+  await expect(audienceLinks.getByRole("link")).toHaveCount(3);
+  await expect(page.locator(".system-svg")).toHaveCount(0);
 
   await page.goto("/resources/");
   const ids = await page

@@ -54,6 +54,7 @@ export function mountInteractions(root: HTMLElement) {
   dialog.setAttribute("aria-labelledby", "dialog-title");
   root.append(dialog);
   let trigger: HTMLElement | null = null;
+  let handoff: AbortController | undefined;
   const close = () => dialog.close();
   /**
    * Opens the inquiry handoff. `data-service` keeps the published name visible
@@ -80,10 +81,19 @@ export function mountInteractions(root: HTMLElement) {
       `<p class="note">${service ? `About ${service}` : "Start with the bottleneck"}</p><h2 id="dialog-title">Talk to our team</h2><p>You’re sending a consultation inquiry, not reserving a meeting. Tell us where work is slow, repetitive, or inconsistent.</p><a class="action" href="${liveInquiry}">Open the live inquiry form&nbsp;→</a>${directContactLinks()}${carriedContext}<p class="note--plain">The live form currently starts news and updates at Yes: choose No if you only want a reply. It also asks you to agree to Found42 communications before it sends.</p>${inquiryNext()}`;
     dialog.showModal();
     document.body.classList.add("dialog-open");
+    if (root.querySelector("[data-world-mounted]")) {
+      handoff?.abort();
+      const request = new AbortController();
+      handoff = request;
+      void import("./depth/inquiry-desk")
+        .then(({ openInquiryDesk }) => openInquiryDesk(dialog, request.signal))
+        .catch(() => {});
+    }
   }
   dialog.addEventListener(
     "close",
     () => {
+      handoff?.abort();
       document.body.classList.remove("dialog-open");
       trigger?.focus();
     },
@@ -162,6 +172,7 @@ export function mountInteractions(root: HTMLElement) {
     { signal },
   );
   return () => {
+    handoff?.abort();
     controller.abort();
     dialog.remove();
     document.body.classList.remove("dialog-open");

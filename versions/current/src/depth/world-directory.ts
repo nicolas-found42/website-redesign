@@ -336,6 +336,7 @@ export async function openWorldDirectory(
     draw(
       { width, height }: { width: number; height: number },
       openness: number,
+      window = { y: 0, height },
     ) {
       if (width <= 0 || height <= 0) {
         root.visible = false;
@@ -348,11 +349,12 @@ export async function openWorldDirectory(
       const cabinetWidth = Math.min(349, width - 26);
       const columnPitch = (cabinetWidth - 29) * 0.5;
       const columnScale = (columnPitch - 12) / keyWidth;
-      const compactHeight = Math.min(1, (height - 18) / 382);
+      const compactHeight = Math.min(1, (window.height - 18) / 382);
       const openX = compact ? width / 2 : width - Math.max(215, width * 0.215);
       const closedX = width - (compact ? 88 : 132);
-      const openY = height / 2;
-      const closedY = Math.min(87, Math.max(56, height * 0.12));
+      const openY = window.y + window.height / 2;
+      const closedY =
+        window.y + Math.min(87, Math.max(56, window.height * 0.12));
       const x = closedX + (openX - closedX) * travel;
       const y = closedY + (openY - closedY) * travel;
       const distance = Math.min(directoryDistance, camera.far * 0.75);

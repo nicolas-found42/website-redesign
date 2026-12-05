@@ -151,3 +151,54 @@ test("the workshop keeps a service chosen while its model loads [production]", a
     permitModel();
   }
 });
+
+test("the audience latch stays at its entrance on small screens [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- This test checks the projected controls of the WebGL room.
+  test.skip(browserName !== "chromium", "Requires the visitor WebGL room.");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(current + "#audiences");
+  const room = page.locator("#audiences");
+  const latch = room.getByRole("button", { name: "Site directory" });
+  const guide = room.getByRole("navigation", { name: "Choose an audience" });
+  const executives = guide.getByRole("link", { name: "C-level executives" });
+  const enter = () =>
+    room.evaluate((element) =>
+      window.scrollTo({
+        top: scrollY + element.getBoundingClientRect().top,
+        behavior: "instant",
+      }),
+    );
+  await enter();
+  await expect(room).toHaveAttribute("data-hall-live", "", { timeout: 18_000 });
+  await expect(room).toHaveAttribute("data-world-mounted", "");
+  await enter();
+  await expect(latch).toBeVisible({ timeout: 18_000 });
+  await latch.click();
+  await expect(room).toHaveAttribute("data-world-open", "");
+  await expect(executives).toHaveCSS("pointer-events", "none");
+  await room.getByRole("button", { name: "Close directory" }).click();
+  await expect(executives).toHaveCSS("pointer-events", "auto");
+  await executives.click();
+  await expect(page).toHaveURL(current + "#audience-executives");
+  await expect(latch).toBeHidden();
+  await room
+    .locator("#audience-executives")
+    .getByRole("link", { name: "Back to directory" })
+    .click();
+  await expect(page).toHaveURL(current + "#audiences");
+  await expect(latch).toBeVisible();
+  await latch.click();
+  await expect(room).toHaveAttribute("data-world-open", "");
+  await room.evaluate((element) =>
+    window.scrollTo({
+      top: scrollY + element.getBoundingClientRect().bottom - 80,
+      behavior: "instant",
+    }),
+  );
+  await expect(room).not.toHaveAttribute("data-world-open", "");
+  await expect(executives).toHaveCSS("pointer-events", "auto");
+  await expect(room.locator(".system-svg")).toHaveCount(0);
+});

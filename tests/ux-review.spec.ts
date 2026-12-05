@@ -1,4 +1,3 @@
-import { failOpeningModels } from "./workshop-recovery";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -100,6 +99,10 @@ test("#33: every filled action reads at 4.5:1 or better, at rest and on hover", 
   // Seven routes, and a scroll and hover for every action on each: a sweep,
   // not a single journey, so it gets a sweep's time.
   test.slow();
+  // Sample the actual native controls for this CSS calculation.
+  await page.route("**/assets/3d/space-grotesk-outline.json", (route) =>
+    route.abort(),
+  );
   // At rest an action reads on its own fill; on hover the fill that runs
   // across it (its ::before) is the ground, read with the hover type colour.
   const read = (el: Element, ground: "rest" | "hover") => ({
@@ -111,7 +114,6 @@ test("#33: every filled action reads at 4.5:1 or better, at rest and on hover", 
         : getComputedStyle(el, "::before").backgroundColor,
   });
   for (const route of routes) {
-    await failOpeningModels(page.context());
     await page.goto(route);
     const actions = page.locator(".action:not(.action--ghost)");
     let checked = 0;
@@ -136,28 +138,19 @@ test("#33: every filled action reads at 4.5:1 or better, at rest and on hover", 
 test("#34: every opening that names Claude says what Claude is, once", async ({
   page,
 }) => {
-  for (const route of routes) {
-    await page.goto(route);
-    const opening = page
-      .locator(".hero-copy, .page-opening > .opening-copy")
-      .first();
-    const allOpeningText = await opening.innerText();
-    const glosses = opening.getByText("Claude is Anthropic’s AI assistant.");
-    if (allOpeningText.includes("Claude")) {
-      await expect(glosses, route).toHaveCount(1);
-      await expect(glosses, route).toBeVisible();
-    } else await expect(glosses, route).toHaveCount(0);
-  }
-  // The homepage names Claude in its supporting copy, not the H1; the other
-  // named routes keep the one-gloss rule.
   const named: string[] = [];
   for (const route of routes) {
     await page.goto(route);
-    const opening = page
-      .locator(".hero-copy, .page-opening > .opening-copy")
-      .first();
-    const says = await opening.innerText();
-    if (says.includes("Claude")) named.push(route);
+    const opening = page.locator(
+      ".hero-copy, .page-opening > .opening-copy, .page-opening + [data-reading-hall] > .archive-intro",
+    );
+    const allOpeningText = (await opening.allTextContents()).join(" ");
+    const glosses = opening.getByText("Claude is Anthropic’s AI assistant.");
+    if (allOpeningText.includes("Claude")) {
+      named.push(route);
+      await expect(glosses, route).toHaveCount(1);
+      await expect(glosses, route).toBeVisible();
+    } else await expect(glosses, route).toHaveCount(0);
   }
   expect(named).toEqual([
     "/",
@@ -230,7 +223,7 @@ test("#38: the Private Equity page shows the founder's published M&A experience"
   ).toHaveAttribute("href", /\/about\/$/);
   // It sits after what the firm would get, before how it is built.
   const order = await page
-    .locator("main > section")
+    .locator("main > section, main > [data-reading-hall] > section")
     .evaluateAll((sections) =>
       sections.map((s) => s.querySelector("h2")?.textContent?.trim()),
     );
@@ -247,7 +240,7 @@ test("#39: Services opens with what an engagement starts with, asks and gives, a
   await page.goto("/services/");
   // The first band after the opening answers the buyer's first question.
   const first = await page
-    .locator("main > section")
+    .locator("main > section, main > [data-reading-hall] > section")
     .evaluateAll((sections) => sections[1]?.id);
   expect(first).toBe("engagements");
   const band = page.locator("#engagements");
