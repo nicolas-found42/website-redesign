@@ -97,27 +97,23 @@ const routes = [
   "/blog/",
 ];
 
-test("#33: every filled action reads at 4.5:1 or better, at rest and on hover", async ({
-  page,
-}) => {
-  // Seven routes, and a scroll and hover for every action on each: a sweep,
-  // not a single journey, so it gets a sweep's time.
-  test.slow();
-  // Sample the actual native controls for this CSS calculation.
-  await page.route("**/assets/3d/space-grotesk-outline.json", (route) =>
-    route.abort(),
-  );
-  // At rest an action reads on its own fill; on hover the fill that runs
-  // across it (its ::before) is the ground, read with the hover type colour.
-  const read = (el: Element, ground: "rest" | "hover") => ({
-    text: (el as HTMLElement).innerText.trim(),
-    color: getComputedStyle(el).color,
-    ground:
-      ground === "rest"
-        ? getComputedStyle(el).backgroundColor
-        : getComputedStyle(el, "::before").backgroundColor,
-  });
-  for (const route of routes) {
+for (const route of routes) {
+  test(`#33: filled actions on ${route} read at 4.5:1 or better, at rest and on hover`, async ({
+    page,
+  }) => {
+    // Sample the actual native controls for this CSS calculation.
+    await page.route("**/assets/3d/space-grotesk-outline.json", (route) =>
+      route.abort(),
+    );
+    // Read the action's fill at rest and its ::before fill on hover.
+    const read = (el: Element, ground: "rest" | "hover") => ({
+      text: (el as HTMLElement).innerText.trim(),
+      color: getComputedStyle(el).color,
+      ground:
+        ground === "rest"
+          ? getComputedStyle(el).backgroundColor
+          : getComputedStyle(el, "::before").backgroundColor,
+    });
     await page.goto(route);
     const actions = page.locator(".action:not(.action--ghost)");
     let checked = 0;
@@ -136,8 +132,8 @@ test("#33: every filled action reads at 4.5:1 or better, at rest and on hover", 
       checked++;
     }
     expect(checked, route).toBeGreaterThan(0);
-  }
-});
+  });
+}
 
 const opensWithClaude = new Set([
   "/",
