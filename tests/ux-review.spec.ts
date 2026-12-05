@@ -1,4 +1,4 @@
-import { failOpeningModels } from "./workshop-recovery";
+import { failOpeningModels, failWorkshopModel } from "./workshop-recovery";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -11,6 +11,7 @@ import AxeBuilder from "@axe-core/playwright";
 test("#32: the inquiry dialog leads to the live form and carries service context", async ({
   page,
 }) => {
+  await failWorkshopModel(page.context());
   await page.goto("/services/");
   await page
     .getByRole("link", { name: /Talk to us about workflows/ })
@@ -293,8 +294,11 @@ test("#40: the band and the dialog say what happens after an inquiry, not only w
 test("#41: a contextual service action names the service in the live handoff", async ({
   page,
 }) => {
+  await failWorkshopModel(page.context());
   await page.goto("/services/");
-  await page.getByRole("link", { name: /Talk to us about workflows/ }).click();
+  await page
+    .getByRole("link", { name: /Talk to us about workflows/ })
+    .press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator(".note").first()).toHaveText("About Workflows");
   await expect(
@@ -312,7 +316,7 @@ test("#41: unavailable resource forms and local inquiry forms are absent", async
   await expect(page.locator("#library form")).toHaveCount(0);
   await expect(page.locator("#course form")).toHaveCount(0);
   await expect(page.locator("form[data-contact-form]")).toHaveCount(0);
-  await page.getByRole("link", { name: /Talk to our team/ }).click();
+  await page.getByRole("link", { name: /Talk to our team/ }).press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator("form")).toHaveCount(0);
   await expect(

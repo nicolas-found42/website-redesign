@@ -103,7 +103,22 @@ export function mountPress(
   let near = false;
   let keyNames = Array.from(byKey.keys());
   let editorialArrival = false;
+  let rebuildVersion = 0;
   const observer = new ResizeObserver(() => size());
+
+  // Hold changes in the surrounding layout while the inquiry is active.
+  function inquiryClosed(signal: AbortSignal) {
+    const dialog = root.querySelector<HTMLDialogElement>(".site-dialog[open]");
+    if (!dialog || signal.aborted) return;
+    return new Promise<void>((resume) => {
+      const ready = () => {
+        signal.removeEventListener("abort", ready);
+        resume();
+      };
+      dialog.addEventListener("close", ready, { once: true, signal });
+      signal.addEventListener("abort", ready, { once: true });
+    });
+  }
 
   function disposeView() {
     request?.abort();
@@ -174,6 +189,7 @@ export function mountPress(
     const frame = { width, height, ratio: devicePixelRatio };
     latestFrame = frame;
     drawing = true;
+    const painting = request?.signal ?? signal;
     void screen
       .render({
         frame,
@@ -181,7 +197,11 @@ export function mountPress(
         keys: [...frameKeys, ...directoryKeys],
         directory: expanded,
       })
-      .then((positions) => {
+      .then(async (positions) => {
+        if (view === screen && !region!.hasAttribute("data-press-live")) {
+          const waiting = inquiryClosed(painting);
+          if (waiting) await waiting;
+        }
         // A reply for the outgoing room has its own set of physical keys.
         if (
           view !== screen ||
@@ -296,6 +316,10 @@ export function mountPress(
   }
 
   async function rebuild() {
+    const version = ++rebuildVersion;
+    const waiting = inquiryClosed(signal);
+    if (waiting) await waiting;
+    if (version !== rebuildVersion || signal.aborted) return;
     const previousFocus = links.find((link) => link === document.activeElement);
     disposeView();
     if (
@@ -321,22 +345,8 @@ export function mountPress(
         },
         copy,
       );
-      // Inserting the opening can move the content behind an active dialog.
-      const dialog =
-        root.querySelector<HTMLDialogElement>(".site-dialog[open]");
-      if (dialog && !loading.signal.aborted) {
-        await new Promise<void>((resume) => {
-          const ready = () => {
-            loading.signal.removeEventListener("abort", ready);
-            resume();
-          };
-          dialog.addEventListener("close", ready, {
-            once: true,
-            signal: loading.signal,
-          });
-          loading.signal.addEventListener("abort", ready, { once: true });
-        });
-      }
+      const attaching = inquiryClosed(loading.signal);
+      if (attaching) await attaching;
       if (loading.signal.aborted) {
         press.dispose();
         return;
@@ -520,6 +530,13 @@ export function mountPress(
   portrait.addEventListener("change", () => void rebuild(), { signal });
   contrast.addEventListener("change", () => void rebuild(), { signal });
   addEventListener("popstate", syncHistory, { signal });
+  addEventListener(
+    "pagehide",
+    (event) => {
+      if (!event.persisted) disposeView();
+    },
+    { signal },
+  );
   document.addEventListener("visibilitychange", pause, { signal });
   preference.addEventListener("change", pause);
   const viewport = new IntersectionObserver(
@@ -528,7 +545,7 @@ export function mountPress(
       if (near && !view && !request) void rebuild();
       // Leave the native flow in place if someone has already moved past it.
       if (!near && request && !region.hasAttribute("data-press-live"))
-        disposeView();
+        void rebuild();
     },
     { rootMargin: "100px 0px" },
   );

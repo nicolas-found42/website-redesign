@@ -404,3 +404,54 @@ test("the entrance finishes loading without moving an open inquiry [production]"
     release();
   }
 });
+
+test("the consultation room waits to reveal its first frame while a visitor is inquiring [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- This intercepts a real worker-backed frame arriving behind the inquiry.
+  test.skip(
+    browserName !== "chromium",
+    "Requires the worker-backed consultation room.",
+  );
+  type InquiryWindow = Window & { releaseInquiryFrame?: () => void };
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.addInitScript(() => {
+    const sample = window as InquiryWindow;
+    window.Worker = class extends Worker {
+      set onmessage(listener: ((event: MessageEvent) => void) | null) {
+        super.onmessage = (event) => {
+          if (
+            !sample.releaseInquiryFrame &&
+            event.data?.type === "frame" &&
+            event.data.positions?.["inquiry-contact"]
+          ) {
+            sample.releaseInquiryFrame = () => listener?.call(this, event);
+            return;
+          }
+          listener?.call(this, event);
+        };
+      }
+    };
+  });
+  await page.goto(current + "#contact");
+  await page.waitForFunction(
+    () => Boolean((window as InquiryWindow).releaseInquiryFrame),
+    { timeout: 25_000 },
+  );
+  const room = page.locator("#contact");
+  await expect(room).toHaveAttribute("data-press-sizing", "");
+  await room
+    .locator(".contact-grid")
+    .getByRole("link", { name: "Talk to us" })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => (window as InquiryWindow).releaseInquiryFrame!());
+  await expect(room).not.toHaveAttribute("data-press-live", "");
+  await expect(room.locator(".contact-grid")).toBeVisible();
+  await dialog.getByRole("button", { name: /Close dialog/ }).click();
+  await expect(room).toHaveAttribute("data-press-live", "", {
+    timeout: 18_000,
+  });
+});

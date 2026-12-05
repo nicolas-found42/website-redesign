@@ -123,7 +123,7 @@ test("the homepage's published playbook is one click from its full inventory", a
   );
 });
 
-test("the scorecard keeps answers and optional personalization local and downloads the full report", async ({
+test("the scorecard keeps answers and optional personalization local", async ({
   baseURL,
   page,
 }) => {
@@ -175,12 +175,28 @@ test("the scorecard keeps answers and optional personalization local and downloa
   await expect(
     app.getByRole("button", { name: "ChatGPT", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await app.locator('[data-readiness-answer="0"]').click();
-  for (let question = 2; question <= 18; question++) {
+  expect(external).toEqual([]);
+});
+
+test("a pending PDF download keeps the report that was visible before retaking", async ({
+  baseURL,
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const siteOrigin = new URL("/", baseURL).origin;
+  const remote: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).origin !== siteOrigin)
+      remote.push(request.url());
+  });
+  await page.goto("/resources/#scorecard");
+  const app = page.getByRole("group", { name: "AI Readiness Scorecard" });
+  for (let question = 1; question <= 18; question++) {
     await expect(app.getByText(`Question ${question} of 18`)).toBeVisible();
     await app.locator('[data-readiness-answer="0"]').press("Enter");
   }
   await app.getByRole("button", { name: /See my report/ }).click();
+  await expect(app).toContainText("Stage 1 of 3: Foundations");
   // A slow PDF chunk must still export the report that was visible when clicked.
   let releaseChunk!: () => void;
   const chunkHeld = new Promise<void>((resolve) => (releaseChunk = resolve));
@@ -206,7 +222,7 @@ test("the scorecard keeps answers and optional personalization local and downloa
   const pdfPath = test.info().outputPath("readiness-report.pdf");
   await download.saveAs(pdfPath);
   expect((await readFile(pdfPath)).subarray(0, 5).toString()).toBe("%PDF-");
-  expect(external).toEqual([]);
+  expect(remote).toEqual([]);
 });
 
 test("the header is lifted however the page got past the opening", async ({

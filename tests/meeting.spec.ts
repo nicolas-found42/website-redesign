@@ -46,8 +46,10 @@ test("the scorecard provides its report locally and retires the original provide
   await expect(page.locator('a[href*="scoreapp"]')).toHaveCount(0);
   await expect(page.locator("iframe")).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText("ScoreApp");
-  for (let i = 0; i < 18; i++)
-    await app.locator("[data-readiness-answer]").last().click();
+  for (let question = 1; question <= 18; question++) {
+    await expect(app.getByText(`Question ${question} of 18`)).toBeVisible();
+    await app.locator("[data-readiness-answer]").last().press("Enter");
+  }
   await app.getByRole("button", { name: /See my report/ }).click();
   await expect(app).toContainText("Stage 3 of 3: Ready to scale");
   await expect(app).toContainText("51 of 51 points");
