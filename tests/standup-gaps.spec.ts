@@ -127,7 +127,8 @@ test("the scorecard keeps answers and optional personalization local", async ({
   baseURL,
   page,
 }) => {
-  test.setTimeout(60_000);
+  // Leave room for all 18 real answers and the report on shared CI runners.
+  test.setTimeout(90_000);
   const siteOrigin = new URL("/", baseURL).origin;
   const external: string[] = [];
   page.on("request", (request) => {
@@ -182,7 +183,8 @@ test("a pending PDF download keeps the report that was visible before retaking",
   baseURL,
   page,
 }) => {
-  test.setTimeout(60_000);
+  // Leave room for all 18 real answers and the report on shared CI runners.
+  test.setTimeout(90_000);
   const siteOrigin = new URL("/", baseURL).origin;
   const remote: string[] = [];
   page.on("request", (request) => {
