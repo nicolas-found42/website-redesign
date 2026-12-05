@@ -9,6 +9,7 @@ export function directoryMotion(
   let animation = 0;
   let focusFrame = 0;
   let focusKey: "directory" | "directory-close" | undefined;
+  let activationFocus: Element | null;
 
   function dismissOnEscape(event: KeyboardEvent) {
     if (event.defaultPrevented || event.key !== "Escape") return;
@@ -38,7 +39,10 @@ export function directoryMotion(
       activation instanceof KeyboardEvent ||
       (activation instanceof MouseEvent && activation.detail === 0);
     focusKey = undefined;
-    if (fromKeyboard) focusKey = open ? "directory-close" : "directory";
+    if (fromKeyboard) {
+      activationFocus = owner.activeElement;
+      focusKey = open ? "directory-close" : "directory";
+    }
     if (open) owner.addEventListener("keydown", dismissOnEscape);
     else owner.removeEventListener("keydown", dismissOnEscape);
     stage.dataset.worldMoving = "";
@@ -71,13 +75,14 @@ export function directoryMotion(
       const key = focusKey;
       if (!key) return;
       focusKey = undefined;
+      const focused = activationFocus;
       // Renderers publish the projected controls in the same frame as this call.
       focusFrame = requestAnimationFrame(() => {
         focusFrame = 0;
         if (owner.querySelector("dialog[open]")) return;
         if (
           owner.activeElement !== owner.body &&
-          !navigation?.contains(owner.activeElement)
+          owner.activeElement !== focused
         )
           return;
         const control = navigation?.querySelector<HTMLElement>(

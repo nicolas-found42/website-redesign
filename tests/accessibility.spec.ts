@@ -16,6 +16,7 @@ test("mobile Directory supports keyboard navigation and Escape returns focus", a
   await expect(close).toBeHidden();
   await expect(open).toBeFocused();
   await open.press("Enter");
+  await expect(close).toBeFocused();
   await hero
     .getByRole("link", { name: "Free resources", exact: true })
     .press("Enter");
