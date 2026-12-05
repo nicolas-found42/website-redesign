@@ -34,11 +34,12 @@ for frame in range(scene.frame_start, scene.frame_end + 1):
 
 scene.frame_set(scene.frame_start)
 bpy.ops.object.select_all(action="DESELECT")
-for node in scene.objects:
-    if node.type == "FONT":
+text_objects = [node for node in scene.objects if node.type == "FONT"]
+if text_objects:
+    for node in text_objects:
         node.select_set(True)
-bpy.context.view_layer.objects.active = next(node for node in scene.objects if node.type == "FONT")
-bpy.ops.object.convert(target="MESH")
+    bpy.context.view_layer.objects.active = text_objects[0]
+    bpy.ops.object.convert(target="MESH")
 bpy.ops.object.select_all(action="DESELECT")
 for obj in scene.objects:
     if obj.type not in {"MESH", "EMPTY"} and obj != camera:

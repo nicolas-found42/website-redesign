@@ -2,6 +2,7 @@ import { destinationRegister, services } from "../content";
 import { arrow } from "../icons";
 import { schematicFigure, schematics } from "../schematic";
 import { sitePath } from "../paths";
+import { directoryKeys } from "../depth/press-markup";
 
 /**
  * How Found42 helps: three ways in, drawn.
@@ -32,6 +33,20 @@ export function servicesSection({ allServicesLink = false } = {}) {
     )
     .join("");
 
+  const floorKeys = [
+    "workshop-contact",
+    "workflow-contact",
+    "automation-contact",
+  ];
+  const floor = `<div data-workshop-floor>
+    <picture>
+      <source media="(max-width: 700px)" srcset="${sitePath("assets/3d/service-floor-portrait.webp")}">
+      <img alt="" src="${sitePath("assets/3d/service-floor-landscape.webp")}" loading="lazy">
+    </picture>
+    ${services.map((service, i) => `<button type="button" data-floor-select aria-pressed="${i === 0}">${service.title}</button>`).join("")}
+    ${services.map((service, i) => `<a href="${destinationRegister.liveInquiry}" data-floor-contact="${floorKeys[i]}" data-floor-for="${i}" data-dialog="contact" data-service="${service.title}" data-interest="${service.inquiryInterest}" data-contact="${service.inquiryContext}">Talk to us about ${service.title.toLowerCase()}</a>`).join("")}
+    ${directoryKeys()}
+  </div>`;
   const articles = services
     .map((service, index) => {
       const schematic = schematics[index];
@@ -46,6 +61,7 @@ export function servicesSection({ allServicesLink = false } = {}) {
     .join("");
 
   return `<section id="services" class="services band" aria-labelledby="services-title"${allServicesLink ? "" : " data-service-proofs"}>
+ ${floor}
  <div class="wrap">
   <div class="services-head">
    <div>

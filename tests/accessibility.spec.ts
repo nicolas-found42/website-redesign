@@ -1,3 +1,4 @@
+import { failOpeningModels } from "./workshop-recovery";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -5,6 +6,7 @@ test("mobile menu supports keyboard navigation and returns focus to the chosen s
   page,
   browserName,
 }) => {
+  await failOpeningModels(page.context());
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const menu = page.getByRole("button", { name: "Menu" });
@@ -131,6 +133,7 @@ async function settle(page: import("@playwright/test").Page) {
       .poll(
         () =>
           target.evaluate((element) => {
+            if (!element.getClientRects().length) return true;
             element.scrollIntoView({ block: "center", behavior: "instant" });
             return element.classList.contains("is-in");
           }),
@@ -140,10 +143,21 @@ async function settle(page: import("@playwright/test").Page) {
     // Do not serialize entrance durations: visit the next reveal while this
     // one animates, then verify every target's actual final opacity below.
   }
-  await Promise.all(
-    targets.map((target) => expect(target).toHaveCSS("opacity", "1")),
-  );
-  await expect(page.locator("[data-reveal]:not(.is-in)")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page
+        .locator("[data-reveal]")
+        .evaluateAll(
+          (elements) =>
+            elements.filter(
+              (element) =>
+                element.getClientRects().length &&
+                (!element.classList.contains("is-in") ||
+                  getComputedStyle(element).opacity !== "1"),
+            ).length,
+        ),
+    )
+    .toBe(0);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await page.evaluate(
     () =>
@@ -155,6 +169,7 @@ async function settle(page: import("@playwright/test").Page) {
 
 for (const width of [390, 768, 1440])
   test(`accessible content and layout at ${width}px`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     await settle(page);

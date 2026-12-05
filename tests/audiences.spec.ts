@@ -1,3 +1,4 @@
+import { failWorkshopModel } from "./workshop-recovery";
 import { test, expect } from "@playwright/test";
 
 const names = [
@@ -380,6 +381,7 @@ test("phone audience choices keep the hidden pinned drawings still", async ({
 test("mouse scrolling releases a narrow audience or service pill selection", async ({
   page,
 }) => {
+  await failWorkshopModel(page.context());
   await page.setViewportSize({ width: 800, height: 742 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const route of ["/", "/services/"]) {

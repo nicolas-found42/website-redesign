@@ -1,3 +1,4 @@
+import { failOpeningModels } from "./workshop-recovery";
 import { test, expect } from "@playwright/test";
 
 const destinations = [
@@ -9,6 +10,7 @@ const destinations = [
 test("three business audiences have direct top-level navigation links", async ({
   page,
 }) => {
+  await failOpeningModels(page.context());
   await page.setViewportSize({ width: 1920, height: 821 });
   await page.goto("/services/");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
@@ -32,6 +34,7 @@ for (const [width, size] of [
   test(`audience navigation stays readable at ${width}px with ${size} text`, async ({
     page,
   }) => {
+    await failOpeningModels(page.context());
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/industries/portfolio-companies/");

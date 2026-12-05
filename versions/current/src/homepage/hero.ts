@@ -19,10 +19,10 @@ export function hero() {
  ${pressStage()}
  <div class="wrap hero-inner folio-spread" data-folio>
   <div class="hero-copy">
-   <p class="note section-label hero-eyebrow">Claude skills and training for business</p>
+   <p class="note section-label hero-eyebrow" data-press-copy="label">Claude skills and training for business</p>
    <h1 id="hero-title" class="display" data-solid-lettering><span class="sentence">Train teams.</span> <span class="sentence">Build useful skills.</span> <span class="sentence"><span class="signal">Automate the work.</span></span></h1>
-   <p class="lead hero-lead">Found42 helps non-technical teams use AI in the work they already own. We train people how to create and use Claude Skills tailored to their roles, and automate repeatable work while judgment stays with your team.</p>
-   <p class="note--plain hero-gloss">${claudeGloss}</p>
+   <p class="lead hero-lead" data-press-copy="lead">Found42 helps non-technical teams use AI in the work they already own. We train people how to create and use Claude Skills tailored to their roles, and automate repeatable work while judgment stays with your team.</p>
+   <p class="note--plain hero-gloss" data-press-copy="gloss">${claudeGloss}</p>
    <div class="hero-actions">
     <a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact" data-press-key="contact" data-press-controls="strike">Talk to us ${icon("right")}</a>
     <a class="action action--ghost" href="${sitePath("resources/")}" data-press-key="resources" data-press-controls="strike">Explore free resources ${arrow}</a>
@@ -30,9 +30,9 @@ export function hero() {
   </div>
   ${workingObjects("workshops", true)}
   <figure class="hero-proof" aria-labelledby="hero-proof-title">
-   <p class="note" id="hero-proof-title">What a participant said</p>
-   <blockquote><p>“What stood out in the C-Level AI workshop was how practical it was.”</p></blockquote>
-   <figcaption>Paul Keely · Co-founder and Managing Director, Palladium Security LLC</figcaption>
+   <p class="note" id="hero-proof-title" data-press-copy="participant-heading">What a participant said</p>
+   <blockquote><p data-press-copy="quotation">“What stood out in the C-Level AI workshop was how practical it was.”</p></blockquote>
+   <figcaption data-press-copy="attribution">Paul Keely · Co-founder and Managing Director, Palladium Security LLC</figcaption>
   </figure>
   ${folioGrip("companies")}
  </div>
@@ -47,5 +47,8 @@ export function hero() {
   <a href="${sitePath("resources/")}" data-press-key="dispatch" data-press-controls="assembly">Free resources</a>
   ${dispatchLinks(true)}
  </nav>
-</section>`;
+</section>
+<div class="opening-brief" data-press data-press-start="chapter" data-press-asset="briefing" data-press-position="0.22" data-press-name="Opening brief">
+ ${pressStage("briefing")}
+</div>`;
 }

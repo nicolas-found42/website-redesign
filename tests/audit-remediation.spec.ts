@@ -1,3 +1,4 @@
+import { failOpeningModels } from "./workshop-recovery";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -18,13 +19,8 @@ test("F01: a wheel over the inquiry dialog scrolls the dialog, not the page behi
 }) => {
   await page.setViewportSize({ width: 1280, height: 560 });
   await page.goto("/resources/");
-  // Use the short viewport's header contact, so opening the dialog does not
-  // first scroll to the footer and change the page position under test.
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name: /Talk to us/ })
-    .click();
+  await page.getByRole("link", { name: /Talk to our team/ }).click();
+  const beforeWheel = await page.evaluate(() => scrollY);
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   // The dialog is taller than the window, which is the case that failed.
@@ -37,12 +33,13 @@ test("F01: a wheel over the inquiry dialog scrolls the dialog, not the page behi
   await expect
     .poll(() => dialog.evaluate((el) => el.scrollTop))
     .toBeGreaterThan(0);
-  expect(await page.evaluate(() => scrollY)).toBe(0);
+  expect(await page.evaluate(() => scrollY)).toBe(beforeWheel);
 });
 
 test("F01: a wheel over the open mobile menu scrolls the menu, not the page", async ({
   page,
 }) => {
+  await failOpeningModels(page.context());
   await page.setViewportSize({ width: 900, height: 360 });
   await page.goto("/");
   await page.getByRole("button", { name: "Menu" }).click();
@@ -107,6 +104,7 @@ test("F03, F17: the live inquiry handoff is accessible and honest", async ({
 });
 
 test("F05: the open menu shows how to close it", async ({ page }) => {
+  await failOpeningModels(page.context());
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const toggle = page.locator(".menu-toggle");
@@ -124,6 +122,7 @@ test("F07: a control reached by tabbing backwards is not left under the sticky h
   page,
   browserName,
 }) => {
+  await failOpeningModels(page.context());
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/resources/");

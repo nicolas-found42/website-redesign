@@ -20,12 +20,16 @@ import {
 } from "three";
 import { sitePath } from "../paths";
 
-export async function loadFoundryLight(portrait: boolean, signal: AbortSignal) {
+export async function loadFoundryLight(
+  asset: "foundry" | "service-floor",
+  portrait: boolean,
+  signal: AbortSignal,
+) {
   if (typeof createImageBitmap !== "function") return;
   try {
     const layout = portrait ? "portrait" : "landscape";
     const response = await fetch(
-      sitePath(`assets/3d/foundry-light-${layout}.webp`),
+      sitePath(`assets/3d/${asset}-light-${layout}.webp`),
       { signal },
     );
     if (response.ok)
@@ -76,6 +80,7 @@ export function applyFoundryLight(
   model: Object3D,
   clip: AnimationClip,
   image: ImageBitmap,
+  serviceFloor?: { peak: number },
 ) {
   const reflection = environment(renderer);
   const atlas = new Texture(image);
@@ -124,8 +129,10 @@ export function applyFoundryLight(
   const finishes: MeshStandardMaterial[] = [];
   model.traverse((part) => {
     if (!(part instanceof Mesh)) return;
-    part.castShadow =
-      casts(part) || /^(Portal_column|Low_portal|Broad_glass)/.test(part.name);
+    part.castShadow = serviceFloor
+      ? casts(part) && !/^(Rigid_shutter|Shutter_joined)/.test(part.name)
+      : casts(part) ||
+        /^(Portal_column|Low_portal|Broad_glass)/.test(part.name);
     const shape: unknown = part.geometry;
     if (
       part.userData.lightmap !== true ||
@@ -136,14 +143,15 @@ export function applyFoundryLight(
       return;
     const finish = part.material.clone();
     finish.lightMap = atlas;
-    finish.lightMapIntensity = 7.9;
+    finish.lightMapIntensity = serviceFloor?.peak ?? 7.9;
     part.material = finish;
     finishes.push(finish);
   });
   return {
-    draw(position: number) {
-      lamp.position.x = -2.85 + position * 18;
-      lamp.target.position.x = 0.25 + position * 18;
+    draw(position: number, cameraX: number) {
+      const station = serviceFloor ? cameraX : position * 18;
+      lamp.position.x = -2.85 + station;
+      lamp.target.position.x = 0.25 + station;
       lamp.target.updateMatrixWorld();
     },
     dispose() {

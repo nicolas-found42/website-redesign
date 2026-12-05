@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readField } from "./drawing";
+import { failWorkshopModel } from "./workshop-recovery";
 
 /**
  * The working-system drawing.
@@ -81,6 +82,7 @@ test("a completed choice rests in the same still composition as a fresh page", a
   page,
   context,
 }) => {
+  await failWorkshopModel(context);
   await page.goto("/#services");
   await page.evaluate(() => document.fonts.ready);
   await page.getByRole("button", { name: "Workflows", exact: true }).click();
@@ -120,6 +122,7 @@ for (const interruption of ["queued", "moving"]) {
     page,
     context,
   }) => {
+    await failWorkshopModel(context);
     await page.goto("/#services");
     await page.evaluate(() => document.fonts.ready);
     // Four choices in one task, so the last transition is genuinely in flight
@@ -245,6 +248,7 @@ for (const timing of [
   test(`a reduced-motion service jump lands after later layout handlers (${timing})`, async ({
     page,
   }) => {
+    await failWorkshopModel(page.context());
     await page.goto("/#services");
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate((holdFrame) => {
@@ -315,6 +319,7 @@ test("a visitor on a phone gets each service's own drawing and can jump between 
     hasTouch: true,
   });
   const page = await context.newPage();
+  await failWorkshopModel(page.context());
   await page.goto("http://127.0.0.1:4173/#services");
 
   // The narrow layout gives every article its own drawing rather than one
@@ -414,6 +419,7 @@ test("a slow font does not hold the opening headline back", async ({
 test("requesting reduced motion during a transition leaves the drawing settled", async ({
   page,
 }) => {
+  await failWorkshopModel(page.context());
   await page.goto("/#services");
   await page.evaluate(() => document.fonts.ready);
   await expect(

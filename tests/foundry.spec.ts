@@ -95,7 +95,7 @@ test("the modeled press follows back, restores focus and opens the work [product
     ).toBeVisible();
     return;
   }
-  const live = page.locator("[data-press-live]");
+  const live = page.locator("#hero[data-press-live]");
   await expect(live).toBeVisible();
   await expect(
     page.getByRole("checkbox", { name: "Reading view" }),
@@ -122,10 +122,12 @@ test("the modeled press follows back, restores focus and opens the work [product
   await expect(next).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(version + "services/#service-automation");
-  const workflows = page.locator("#service-automation");
-  await expect(
-    workflows.getByRole("heading", { name: "Workflows", exact: true }),
-  ).toBeVisible();
+  const workflows = page.locator("#services[data-floor-live]");
+  await expect(workflows).toBeVisible({ timeout: 18_000 });
+  await expect(workflows.locator("[data-workshop-floor]")).toHaveAttribute(
+    "data-floor-room",
+    "1",
+  );
 
   await page.goto(version + "#press-workflows");
   const dispatch = live.getByRole("link", {

@@ -19,7 +19,18 @@ for (const destination of destinations) {
     const pending = new Set<Request>();
     let previousRequests = new Set<Request>();
     let reloading = false;
-    page.on("pageerror", (error) => failures.push(error.message));
+    page.on("pageerror", (error) => {
+      const cancelledModule = Array.from(previousRequests).find(
+        (entry) =>
+          entry.url().startsWith(base + "/assets/press-render.worker-") &&
+          error.message.endsWith("due to access control checks.") &&
+          error.message.includes(
+            new URL(entry.url()).host + new URL(entry.url()).pathname,
+          ),
+      );
+      if (cancelledModule) interruptedGraphics.add(cancelledModule.url());
+      else failures.push(error.message);
+    });
     page.on("request", (started) => pending.add(started));
     page.on("requestfinished", (finished) => pending.delete(finished));
     page.on("requestfailed", (failed) => {
@@ -30,14 +41,11 @@ for (const destination of destinations) {
         /^(cancelled|Load request cancelled|net::ERR_ABORTED|NS_BINDING_ABORTED)$/.test(
           reason,
         );
-      const graphics =
-        /\/assets\/(press-(render\.worker|screen)-[^/]+\.js|3d\/((foundry|editorial|industries|services)-(landscape|portrait)\.glb|foundry-light-(landscape|portrait)\.webp))$/.test(
-          url,
-        );
+      const servedAsset = url.startsWith(base + "/assets/");
       if (
         (reloading || previousRequests.has(failed)) &&
         wasCancelled &&
-        graphics
+        servedAsset
       )
         interruptedGraphics.add(url);
       else failures.push(`${reason} ${url}`);

@@ -19,18 +19,29 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { castRoomCopy } from "./world-copy";
+import { openWorldDirectory } from "./world-directory";
 import { sitePath } from "../paths";
 import { applyFoundryLight, loadFoundryLight } from "./foundry-light";
 
 export type PressDimensions = { width: number; height: number; ratio: number };
 export type PressKey = Pick<DOMRect, "left" | "top" | "width" | "height">;
-export type PressAsset = "foundry" | "editorial" | "industries" | "services";
+export type PressAsset =
+  | "foundry"
+  | "editorial"
+  | "industries"
+  | "services"
+  | "service-floor"
+  | "departure"
+  | "briefing"
+  | "consultation";
 
 export async function preparePress(
   asset: PressAsset,
   portrait: boolean,
   signal: AbortSignal,
   canvas?: HTMLCanvasElement | OffscreenCanvas,
+  copy?: Readonly<Record<string, string>>,
 ) {
   const url = sitePath(
     `assets/3d/${asset}-${portrait ? "portrait" : "landscape"}.glb`,
@@ -58,9 +69,9 @@ export async function preparePress(
     for (const finish of [partMaterials].flat()) {
       if (finish instanceof Material) materials.add(finish);
     }
-    part.castShadow = !/^(Ground|Room|Long_foundation|Back_wall)/.test(
-      part.name,
-    );
+    part.castShadow =
+      asset !== "service-floor" &&
+      !/^(Ground|Room|Long_foundation|Back_wall)/.test(part.name);
     part.receiveShadow = true;
   });
   const closeScene = () => {
@@ -93,9 +104,32 @@ export async function preparePress(
     closeScene();
     throw error;
   }
+  const graphics = renderer.getContext();
+  const debugInfo = graphics.getExtension("WEBGL_debug_renderer_info");
+  const adapter: unknown = debugInfo
+    ? graphics.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)
+    : undefined;
+  const software =
+    typeof adapter === "string" &&
+    /swiftshader|llvmpipe|softpipe/i.test(adapter);
+  // The service-floor worker presents full-frame bitmaps while its shutters
+  // travel. Limit the software adapter's fill cost so a settled pose can
+  // overtake the visual transition on processors without a GPU.
+  const pixelBudget = software
+    ? asset === "service-floor"
+      ? portrait
+        ? 320_000
+        : 360_000
+      : portrait
+        ? 440_000
+        : 620_000
+    : portrait
+      ? 750_000
+      : 2_000_000;
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = PCFShadowMap;
   const scene = new Scene();
   scene.background = new Color(0x2d2429);
@@ -118,8 +152,8 @@ export async function preparePress(
   const bench = new DirectionalLight(0xffe5c3, 2.4);
   bench.position.set(9, 8, 7);
   let lighting: ReturnType<typeof applyFoundryLight> | undefined;
-  if (asset === "foundry") {
-    const illumination = await loadFoundryLight(portrait, signal);
+  if (asset === "foundry" || asset === "service-floor") {
+    const illumination = await loadFoundryLight(asset, portrait, signal);
     if (signal.aborted) {
       illumination?.close();
       closeScene();
@@ -134,6 +168,9 @@ export async function preparePress(
           model,
           shot,
           illumination,
+          asset === "service-floor"
+            ? { peak: portrait ? 5.83 : 6.07 }
+            : undefined,
         );
       } catch {
         illumination.close();
@@ -148,6 +185,12 @@ export async function preparePress(
       bench,
     );
 
+  const disposeCopy = copy
+    ? await castRoomCopy(model, copy, signal)
+    : undefined;
+  const directory = await openWorldDirectory(scene, camera, signal).catch(
+    () => undefined,
+  );
   const mixer = new AnimationMixer(model);
   const action = mixer.clipAction(shot).setLoop(LoopOnce, 0).play();
   action.paused = true;
@@ -169,6 +212,7 @@ export async function preparePress(
     return projected;
   }
 
+  let shadedPosition = -1;
   return {
     canvas: renderer.domElement,
     resize(frame: PressDimensions) {
@@ -180,7 +224,6 @@ export async function preparePress(
         return;
       ({ width, height } = frame);
       ratio = frame.ratio;
-      const pixelBudget = portrait ? 750_000 : 2_000_000;
       renderer.setPixelRatio(
         Math.min(1.5, frame.ratio, Math.sqrt(pixelBudget / (width * height))),
       );
@@ -188,10 +231,10 @@ export async function preparePress(
       camera.aspect = width / height;
       baseZoom = portrait
         ? Math.min(1, camera.aspect * 1.9)
-        : Math.min(1, camera.aspect / 1.4);
+        : Math.min(1, camera.aspect / (asset === "service-floor" ? 2.03 : 1.4));
       camera.updateProjectionMatrix();
     },
-    draw(position: number) {
+    draw(position: number, expanded = 0) {
       const dispatch = Math.max(0, (position - 0.7) / 0.3);
       const narrow =
         portrait && asset === "foundry"
@@ -209,16 +252,22 @@ export async function preparePress(
       mixer.update(0);
       scene.updateMatrixWorld(true);
       camera.updateMatrixWorld(true);
-      if (lighting) lighting.draw(position);
+      directory?.draw({ width, height }, expanded);
+      scene.updateMatrixWorld(true);
+      if (lighting) lighting.draw(position, camera.position.x);
       else {
         spotlight.target.position.x = position * 18;
         spotlight.target.updateMatrixWorld();
       }
+      if (position !== shadedPosition) {
+        renderer.shadowMap.needsUpdate = true;
+        shadedPosition = position;
+      }
       renderer.render(scene, camera);
     },
     locate(name: string): PressKey | undefined {
-      const object = keys.get(name);
-      if (!object) return;
+      const object = keys.get(name) ?? directory?.locate(name);
+      if (!object?.visible) return;
       const surface = object.children.find(
         (child) => child.userData.hitSurface === true,
       );
@@ -235,7 +284,7 @@ export async function preparePress(
         ((projected.max.x - projected.min.x) * width) / 2.24,
       );
       const keyHeight = Math.max(
-        44,
+        asset === "departure" && name.startsWith("footer-") ? 32 : 44,
         ((projected.max.y - projected.min.y) * height) / 2.24,
       );
       return {
@@ -249,6 +298,8 @@ export async function preparePress(
       mixer.stopAllAction();
       mixer.uncacheRoot(model);
       lighting?.dispose();
+      directory?.dispose();
+      disposeCopy?.();
       closeScene();
       spotlight.shadow.dispose();
       renderer.dispose();

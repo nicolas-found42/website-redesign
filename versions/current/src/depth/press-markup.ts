@@ -1,4 +1,35 @@
 import { sitePath } from "../paths";
+import { destinationRegister } from "../content";
+
+const directoryRoutes = [
+  ["resources", "Free resources", "resources/"],
+  ["services", "Services", "services/"],
+  ["private-equity", "Private equity", "industries/private-equity/"],
+  [
+    "portfolio-companies",
+    "Portfolio companies",
+    "industries/portfolio-companies/",
+  ],
+  ["b2b-saas", "Software companies", "industries/b2b-saas/"],
+  ["about", "About", "about/"],
+  ["blog", "Blog", "blog/"],
+] as const;
+
+export function directoryKeys() {
+  return `<nav class="world-directory" data-world-directory aria-label="Found42 directory">
+    <button type="button" data-world-key="directory">Site directory</button>
+    <button type="button" data-world-key="directory-close">Close directory</button>
+    ${directoryRoutes
+      .map(
+        ([key, name, path]) =>
+          `<a href="${sitePath(path)}" data-world-key="directory-${key}">${name}</a>`,
+      )
+      .join("")}
+    <a href="${destinationRegister.liveInquiry}" data-dialog="contact" data-world-key="directory-contact">Talk to us</a>
+    <a href="${sitePath("../")}" data-world-key="directory-versions">All versions</a>
+    <a href="${sitePath()}" data-world-key="directory-home">Found42 home</a>
+  </nav>`;
+}
 
 export function pressStage(chapter?: string) {
   const stills = chapter
@@ -20,6 +51,7 @@ export function pressStage(chapter?: string) {
   </picture>`,
     )
     .join("")}
+  ${directoryKeys()}
   <p class="press-announcement" role="status"></p>
  </div>`;
 }
