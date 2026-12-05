@@ -12,14 +12,18 @@ const destinations = [
 
 for (const destination of destinations) {
   test(`static GitHub Pages opens ${destination} directly, reloads and serves its links [production]`, async ({
+    browserName,
     page,
     request,
   }) => {
     const failures: string[] = [];
     const interruptedGraphics = new Set<string>();
+    const firstDocumentAssets = new Set<string>();
+    const assetRoot = new URL(base).host + new URL(base).pathname + "/assets/";
     const pending = new Set<Request>();
     let previousRequests = new Set<Request>();
     let reloading = false;
+    let firstDocument = true;
     page.on("pageerror", (error) => {
       const cancelledModule = Array.from(previousRequests).find(
         (entry) =>
@@ -30,9 +34,27 @@ for (const destination of destinations) {
           ),
       );
       if (cancelledModule) interruptedGraphics.add(cancelledModule.url());
-      else failures.push(error.message);
+      else if (browserName === "webkit" && reloading) {
+        // WebKit can report a discarded document's renderer fetch as an
+        // access check during reload. Require the same previously requested
+        // asset and check its HTTP status independently below.
+        const asset = error.message.match(
+          /\/assets\/(3d\/[\w-]+\.glb) due to access control checks\.$/,
+        )?.[1];
+        const url = base + "/assets/" + asset;
+        if (
+          asset &&
+          error.message.includes(assetRoot + asset) &&
+          firstDocumentAssets.has(url)
+        )
+          interruptedGraphics.add(url);
+        else failures.push(error.message);
+      } else failures.push(error.message);
     });
-    page.on("request", (started) => pending.add(started));
+    page.on("request", (started) => {
+      pending.add(started);
+      if (firstDocument) firstDocumentAssets.add(started.url());
+    });
     page.on("requestfinished", (finished) => pending.delete(finished));
     page.on("requestfailed", (failed) => {
       pending.delete(failed);
@@ -61,6 +83,7 @@ for (const destination of destinations) {
     const title = await page.title();
     expect(title).not.toBe("Page not found | Found42");
     previousRequests = new Set(pending);
+    firstDocument = false;
     reloading = true;
     try {
       await page.reload();
