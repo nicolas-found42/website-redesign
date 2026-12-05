@@ -3,8 +3,8 @@ import { schematics } from "../schematic";
 import type { MotionPreference } from "../motion-preference";
 import { mountReadingSequence } from "./reading-sequence";
 
-/** How much of an article's own drawing must be on screen before it arrives. */
-const ARRIVAL = 0.4;
+/** How much of the drawable viewport the portrait must occupy before it arrives. */
+const ARRIVAL = 0.55;
 
 /**
  * The scroll-linked services sequence.
@@ -80,30 +80,36 @@ export function mountServices(
       figureDrawing.settle(index);
   };
 
-  const arrival = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        const index = figures.indexOf(entry.target as HTMLElement);
-        const figureDrawing = figureDrawings[index];
-        if (!figureDrawing || arrived.has(index)) continue;
-        if (!entry.isIntersecting || motionPreference.matches) {
-          rest(index);
-        } else if (entry.intersectionRatio >= ARRIVAL) {
-          // First seen already in view — opened at an anchor, or back from a
-          // pause — it still arrives rather than simply appearing.
-          if (figureDrawing.active === index) figureDrawing.settle(index - 1);
-          arrived.add(index);
-          figureDrawing.select(index);
-        } else if (figureDrawing.active === index) {
-          // Coming on screen: show the service before this one, so the change
-          // into this one happens in view.
-          figureDrawing.settle(index - 1);
-        }
-      }
-    },
-    { threshold: [0, ARRIVAL] },
-  );
+  let frame = 0;
+  function checkArrival() {
+    frame = 0;
+    const viewport = innerHeight;
+    const boxes = figures.map((figure, index) =>
+      arrived.has(index) ? undefined : figure?.getBoundingClientRect(),
+    );
+    for (const [index, box] of boxes.entries()) {
+      const figureDrawing = figureDrawings[index];
+      if (!box || !figureDrawing) continue;
+      const visible = Math.min(box.bottom, viewport) - Math.max(box.top, 0);
+      if (visible <= 0 || motionPreference.matches) rest(index);
+      else if (visible >= Math.min(box.height, viewport) * ARRIVAL) {
+        if (figureDrawing.active === index) figureDrawing.settle(index - 1);
+        arrived.add(index);
+        figureDrawing.select(index);
+      } else if (figureDrawing.active === index)
+        figureDrawing.settle(index - 1);
+    }
+  }
+
+  function scheduleArrival() {
+    if (!frame && arrived.size < figures.length)
+      frame = requestAnimationFrame(checkArrival);
+  }
+
+  const arrival = new ResizeObserver(scheduleArrival);
   figures.forEach((figure) => figure && arrival.observe(figure));
+  addEventListener("scroll", scheduleArrival, { passive: true });
+  addEventListener("resize", scheduleArrival);
 
   /** Pausing mid-approach leaves each drawing as its own still composition. */
   const onPreference = () => {
@@ -115,6 +121,9 @@ export function mountServices(
   return () => {
     disposeReading();
     arrival.disconnect();
+    cancelAnimationFrame(frame);
+    removeEventListener("scroll", scheduleArrival);
+    removeEventListener("resize", scheduleArrival);
     motionPreference.removeEventListener("change", onPreference);
     drawing.dispose();
     figureDrawings.forEach((figureDrawing) => figureDrawing?.dispose());
