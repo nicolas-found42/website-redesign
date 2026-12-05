@@ -1,4 +1,4 @@
-import { failWorkshopModel } from "./workshop-recovery";
+import { failOpeningModels, failWorkshopModel } from "./workshop-recovery";
 import { test, expect, type Page } from "@playwright/test";
 
 /**
@@ -106,6 +106,7 @@ test("#45: every page's text is readable against its own ground", async ({
   test.slow();
   await page.setViewportSize(phone);
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await failOpeningModels(page.context());
   for (const route of routes) {
     await page.goto(route);
     await settle(page);

@@ -72,10 +72,14 @@ for (const width of [320, 1366]) {
     await floor
       .getByRole("button", { name: "Automations", exact: true })
       .click();
-    await expect(floor).toHaveAttribute("data-floor-room", "2");
     await expect(page).toHaveURL(current + "services/#service-product");
+    await expect(floor).toHaveAttribute("data-floor-room", "2", {
+      timeout: 12_000,
+    });
     await page.goBack();
-    await expect(floor).toHaveAttribute("data-floor-room", "0");
+    await expect(floor).toHaveAttribute("data-floor-room", "0", {
+      timeout: 12_000,
+    });
     await expect(page).toHaveURL(current + "services/");
 
     const contact = page.locator("#contact");

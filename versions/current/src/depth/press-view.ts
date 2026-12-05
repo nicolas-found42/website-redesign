@@ -112,10 +112,17 @@ export async function preparePress(
   const software =
     typeof adapter === "string" &&
     /swiftshader|llvmpipe|softpipe/i.test(adapter);
+  // The service-floor worker presents full-frame bitmaps while its shutters
+  // travel. Limit the software adapter's fill cost so a settled pose can
+  // overtake the visual transition on processors without a GPU.
   const pixelBudget = software
-    ? portrait
-      ? 440_000
-      : 620_000
+    ? asset === "service-floor"
+      ? portrait
+        ? 320_000
+        : 360_000
+      : portrait
+        ? 440_000
+        : 620_000
     : portrait
       ? 750_000
       : 2_000_000;
