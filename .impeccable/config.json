@@ -1,0 +1,15 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": ["shared/review/review.css"],
+        "createdAt": "2026-12-05T11:03:59.608Z",
+        "reason": "Codex: lines 298 and 316 are mirrored one-pixel separators where the desktop Review Mode drawer meets the page. The rounded mobile sheet clears both borders."
+      }
+    ]
+  }
+}
