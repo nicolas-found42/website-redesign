@@ -72,26 +72,29 @@ for (const timing of [
   });
 }
 
-test("every route removes the manual motion toggle while keeping the opening headline", async ({
-  page,
-}) => {
-  for (const route of [
-    "/",
-    "/services/",
-    "/resources/",
-    "/about/",
-    "/blog/",
-    "/industries/private-equity/",
-    "/industries/portfolio-companies/",
-    "/industries/b2b-saas/",
-  ]) {
+for (const route of [
+  "/",
+  "/services/",
+  "/resources/",
+  "/about/",
+  "/blog/",
+  "/industries/private-equity/",
+  "/industries/portfolio-companies/",
+  "/industries/b2b-saas/",
+]) {
+  test(`the manual motion toggle is absent on ${route}`, async ({ page }) => {
     await page.goto(route);
     await expect(
       page.getByRole("button", {
         name: /Pause motion|Play motion|Resume motion/,
       }),
     ).toHaveCount(0);
-  }
+  });
+}
+
+test("the opening headline stays visible without the old visual field", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.locator("#hero .system-field")).toHaveCount(0);

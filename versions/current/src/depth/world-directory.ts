@@ -327,6 +327,7 @@ export async function openWorldDirectory(
   let resting = 0;
   return {
     locate(id: string) {
+      if (!root.visible) return;
       if (
         (id === "directory" && resting === 0) ||
         (id !== "directory" && resting === 1)

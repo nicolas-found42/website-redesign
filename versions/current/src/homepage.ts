@@ -14,6 +14,7 @@ import {
 import { inquirySection } from "./homepage/inquiry";
 import { mountServices } from "./homepage/services-behaviour";
 import { mountPress } from "./depth/press";
+import { trackNativePress } from "./depth/native-press";
 import { mountModeledSurface } from "./depth/modeled-surface";
 import { mountExhibits } from "./depth/exhibit";
 import { reviewRequested } from "@shared/review/activation";
@@ -242,37 +243,54 @@ export function mountPage(
     removeEventListener("resize", readGround);
   });
 
-  /* ── The scroll-linked services sequence ── */
   const review = reviewRequested();
-  if (root.querySelector("[data-workshop-floor]"))
-    disposers.push(mountServices(root, { motionPreference, review }));
-
-  if (root.querySelector("#testimonials"))
-    disposers.push(mountTestimonials(root));
-
-  /* ── Page-wide entrances and scroll feel ── */
-  disposers.push(mountReveals(root, { motionPreference }));
+  if (!review) disposers.push(trackNativePress(root));
+  const refreshable: (() => void)[] = [];
+  function refreshContent() {
+    for (const dispose of refreshable.splice(0)) dispose();
+    if (root.querySelector("[data-workshop-floor]"))
+      refreshable.push(mountServices(root, { motionPreference, review }));
+    if (root.querySelector("#testimonials"))
+      refreshable.push(mountTestimonials(root));
+    refreshable.push(mountReveals(root, { motionPreference }));
+    refreshable.push(mountExhibits(root, motionPreference, review));
+    const companyRoom = root.querySelector<HTMLElement>("#companies");
+    if (!review && companyRoom)
+      refreshable.push(
+        mountModeledSurface([companyRoom], async (signal) => {
+          const { mountCompanyRoom } = await import("./depth/company-room");
+          if (!signal.aborted) await mountCompanyRoom(companyRoom, signal);
+        }),
+      );
+    const testimonialRoom = root.querySelector<HTMLElement>("#testimonials");
+    if (!review && testimonialRoom)
+      refreshable.push(
+        mountModeledSurface([testimonialRoom], async (signal) => {
+          const { mountTestimonialRoom } =
+            await import("./depth/testimonial-room");
+          if (!signal.aborted)
+            await mountTestimonialRoom(testimonialRoom, signal);
+        }),
+      );
+    if (!review)
+      for (const worksheet of root.querySelectorAll<HTMLElement>(
+        "#scorecard-app, [data-workflow-tray]",
+      ))
+        refreshable.push(
+          mountModeledSurface([worksheet], async (signal) => {
+            const { prepareScorecardProof } =
+              await import("./depth/scorecard-proof");
+            if (!signal.aborted) await prepareScorecardProof(worksheet, signal);
+          }),
+        );
+  }
+  refreshContent();
+  root.addEventListener("foundryroutechange", refreshContent);
   disposers.push(mountSmoothScroll({ motionPreference }));
-
-  disposers.push(mountExhibits(root, motionPreference, review));
-  const companyRoom = root.querySelector<HTMLElement>("#companies");
-  if (!review && companyRoom)
-    disposers.push(
-      mountModeledSurface([companyRoom], async (signal) => {
-        const { mountCompanyRoom } = await import("./depth/company-room");
-        if (!signal.aborted) await mountCompanyRoom(companyRoom, signal);
-      }),
-    );
-  const testimonialRoom = root.querySelector<HTMLElement>("#testimonials");
-  if (!review && testimonialRoom)
-    disposers.push(
-      mountModeledSurface([testimonialRoom], async (signal) => {
-        const { mountTestimonialRoom } =
-          await import("./depth/testimonial-room");
-        if (!signal.aborted)
-          await mountTestimonialRoom(testimonialRoom, signal);
-      }),
-    );
+  disposers.push(() => {
+    root.removeEventListener("foundryroutechange", refreshContent);
+    for (const dispose of refreshable.splice(0)) dispose();
+  });
   if (!review) {
     const pressRooms = new Map<HTMLElement, () => void>();
     const refreshPressRooms = () => {
@@ -289,9 +307,11 @@ export function mountPage(
       }
     };
     root.addEventListener("editorialroomchange", refreshPressRooms);
+    root.addEventListener("foundryroutechange", refreshPressRooms);
     refreshPressRooms();
     disposers.push(() => {
       root.removeEventListener("editorialroomchange", refreshPressRooms);
+      root.removeEventListener("foundryroutechange", refreshPressRooms);
       for (const dispose of pressRooms.values()) dispose();
     });
   }
@@ -317,9 +337,11 @@ export function mountPage(
     }
   };
   root.addEventListener("editorialroomchange", refreshHall);
+  root.addEventListener("foundryroutechange", refreshHall);
   refreshHall();
   disposers.push(() => {
     root.removeEventListener("editorialroomchange", refreshHall);
+    root.removeEventListener("foundryroutechange", refreshHall);
     for (const dispose of hallDisposers.values()) dispose();
   });
   let disposeProofs: (() => void) | undefined;
@@ -336,22 +358,12 @@ export function mountPage(
     }
   };
   root.addEventListener("editorialroomchange", refreshProofs);
+  root.addEventListener("foundryroutechange", refreshProofs);
   refreshProofs();
   disposers.push(() => {
     root.removeEventListener("editorialroomchange", refreshProofs);
+    root.removeEventListener("foundryroutechange", refreshProofs);
     disposeProofs?.();
   });
-  if (!review)
-    for (const worksheet of root.querySelectorAll<HTMLElement>(
-      "#scorecard-app, [data-workflow-tray]",
-    ))
-      disposers.push(
-        mountModeledSurface([worksheet], async (signal) => {
-          const { prepareScorecardProof } =
-            await import("./depth/scorecard-proof");
-          if (!signal.aborted) await prepareScorecardProof(worksheet, signal);
-        }),
-      );
-
   return () => disposers.forEach((dispose) => dispose());
 }

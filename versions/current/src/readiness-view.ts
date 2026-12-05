@@ -91,6 +91,7 @@ export function mountReadiness(host: HTMLElement, signal: AbortSignal) {
     }
   };
   function render(focus = false) {
+    host.dataset.scorecardStep = `${Math.min(step, scorecardQuestions.length)}`;
     host
       .closest(".scorecard-split")
       ?.classList.toggle("has-report", step > scorecardQuestions.length);

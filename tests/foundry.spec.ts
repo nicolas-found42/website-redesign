@@ -87,6 +87,92 @@ test("a delayed first model frame still enters the 3D press [production]", async
   ).toBeVisible({ timeout: 20_000 });
 });
 
+test("a late 3D entrance keeps a pressed scorecard key in place [production]", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const outline = "**/space-grotesk-reading.json";
+  let release!: () => void;
+  const pending = new Promise<void>((resume) => (release = resume));
+  await page.route(outline, async (route) => {
+    await pending;
+    await route.continue();
+  });
+  const requested = page.waitForRequest(outline);
+  await page.goto(version + "resources/", { waitUntil: "domcontentloaded" });
+  try {
+    await requested;
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const answer = page.getByRole("button", { name: "ChatGPT", exact: true });
+    await answer.scrollIntoViewIfNeeded();
+    const before = await answer.boundingBox();
+    if (!before) throw new Error("The scorecard key has no bounds.");
+    await page.mouse.move(
+      before.x + before.width / 2,
+      before.y + before.height / 2,
+    );
+    await page.mouse.down();
+    release();
+    await expect(
+      page.locator("#scorecard[data-hall-live] > canvas"),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.locator("#scorecard-app[data-scorecard-proof] canvas"),
+    ).toBeVisible();
+    const after = await answer.boundingBox();
+    expect(Math.abs((after?.y ?? Infinity) - before.y)).toBeLessThanOrEqual(2);
+    await page.mouse.up();
+    await expect(page.getByText("Question 2 of 18")).toBeVisible();
+  } finally {
+    release();
+  }
+});
+
+test("the live entrance preserves a native navigation click already in progress [production]", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 720 });
+  let release!: () => void;
+  const loading = new Promise<void>((resume) => (release = resume));
+  await page.route(
+    /\/(?:foundry-landscape\.glb|space-grotesk-reading\.json)$/,
+    async (route) => {
+      await loading;
+      try {
+        await route.continue();
+      } catch {
+        // The preserved navigation can leave before an asset finishes.
+      }
+    },
+  );
+  await page.goto(version + "resources/", { waitUntil: "domcontentloaded" });
+  try {
+    const services = page
+      .getByRole("banner")
+      .getByRole("link", { name: "Services", exact: true });
+    const bounds = await services.boundingBox();
+    if (!bounds) throw new Error("The native navigation has no bounds.");
+    await page.mouse.move(
+      bounds.x + bounds.width / 2,
+      bounds.y + bounds.height / 2,
+    );
+    await page.mouse.down();
+    release();
+    await expect(
+      page
+        .locator(
+          ".page-opening[data-world-mounted] > [data-press-stage] > canvas, .page-opening [data-world-mounted] > canvas",
+        )
+        .first(),
+    ).toBeVisible();
+    await expect(services).toBeInViewport();
+    await page.mouse.up();
+    await expect(page).toHaveURL(version + "services/");
+  } finally {
+    release();
+  }
+});
+
 test("the modeled press follows back, restores focus and opens the work [production]", async ({
   page,
   browserName,
@@ -134,20 +220,36 @@ test("the modeled press follows back, restores focus and opens the work [product
     "data-floor-room",
     "1",
   );
+});
 
+test("the modeled dispatch restores focus and reaches the scorecard [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- This passage uses the worker-backed opening.
+  test.skip(
+    browserName !== "chromium",
+    "Requires the worker-backed press passage.",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 900, height: 550 });
   await page.goto(version + "#press-workflows");
-  const dispatch = live.getByRole("link", {
+  const assembly = page.locator("#hero[data-press-live]");
+  const dispatch = assembly.getByRole("link", {
     name: "Free resources",
     exact: true,
   });
   await dispatch.click();
-  const scorecard = live.getByRole("link", {
-    name: "AI Readiness Scorecard",
-    exact: true,
-  });
+  await expect(page).toHaveURL(version + "resources/");
+  const scorecard = page
+    .locator(".page-opening[data-press-live]")
+    .getByRole("link", {
+      name: "AI Readiness Scorecard",
+      exact: true,
+    });
   await expect(scorecard).toBeFocused();
   await page.goBack();
-  await expect(next).toBeFocused();
+  await expect(dispatch).toBeFocused();
   await dispatch.click();
   await expect(scorecard).toBeFocused();
   await page.keyboard.press("Enter");
@@ -157,6 +259,145 @@ test("the modeled press follows back, restores focus and opens the work [product
       name: "How ready are you to get real work done with AI?",
     }),
   ).toBeVisible();
+});
+
+for (const [width, height] of [
+  [320, 568],
+  [1366, 900],
+]) {
+  test(`the camera crosses the modeled passage in both directions at ${width}px [production]`, async ({
+    page,
+    browserName,
+  }) => {
+    // eslint-disable-next-line playwright/no-skipped-test -- The exact retained worker is the Chromium release surface.
+    test.skip(
+      browserName !== "chromium",
+      "Requires the worker-backed passage.",
+    );
+    await page.setViewportSize({ width, height });
+    const gate = page.waitForResponse("**/dispatch-threshold.glb");
+    await page.goto(version + "#press-workflows");
+    const entrance = page.locator(
+      "#main > [data-press][data-press-live]:first-of-type",
+    );
+    const canvas = entrance.locator(":scope > [data-press-stage] > canvas");
+    await expect(entrance).toHaveAttribute("data-press-room", "assembly");
+    expect((await gate).ok()).toBe(true);
+    const original = await canvas.elementHandle();
+    if (!original) throw new Error("The press has no live canvas.");
+
+    await entrance
+      .getByRole("link", { name: "Free resources", exact: true })
+      .click();
+    await expect(page).toHaveURL(version + "resources/");
+    await expect(entrance).toHaveAttribute("data-press-moving", "");
+    await expect(entrance).toHaveAttribute("data-press-room", "dispatch");
+    await expect(
+      entrance.getByRole("button", { name: "Site directory" }),
+    ).toBeInViewport();
+    expect(await original.evaluate((surface) => surface.isConnected)).toBe(
+      true,
+    );
+    await entrance
+      .getByRole("link", { name: "AI Readiness Scorecard", exact: true })
+      .click();
+    await expect(page).toHaveURL(version + "resources/#scorecard");
+    await page.getByRole("button", { name: "Claude", exact: true }).click();
+    await expect(page.getByText("Question 2 of 18")).toBeVisible();
+    await page.goBack();
+
+    await entrance
+      .getByRole("link", { name: "Return to assembly", exact: true })
+      .click();
+    await expect(page).toHaveURL(version + "#press-workflows");
+    await expect(entrance).toHaveAttribute("data-press-moving", "");
+    await expect(entrance).toHaveAttribute("data-press-room", "assembly");
+    expect(await original.evaluate((surface) => surface.isConnected)).toBe(
+      true,
+    );
+    await page.goBack();
+    await expect(entrance).toHaveAttribute("data-press-room", "dispatch");
+    await expect(page.getByText("Question 2 of 18")).toBeAttached();
+    const final = await canvas.elementHandle();
+    expect(
+      await original.evaluate((surface, rest) => surface === rest, final),
+    ).toBe(true);
+  });
+}
+
+test("a pending gate model does not block the existing assembly [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- Assert the worker has presented the assembly with its companion fetch still pending.
+  test.skip(browserName !== "chromium", "Requires the worker-backed assembly.");
+  const url = "**/dispatch-threshold.glb";
+  let release!: () => void;
+  const pending = new Promise<void>((resume) => (release = resume));
+  await page.route(url, async (route) => {
+    await pending;
+    await route.abort();
+  });
+  const requested = page.waitForRequest(url);
+  try {
+    await page.goto(version + "#press-workflows");
+    await requested;
+    const assembly = page.locator(
+      '[data-press-live][data-press-room="assembly"]',
+    );
+    await expect(assembly.locator("[data-press-stage] canvas")).toBeVisible();
+    await expect(
+      assembly.getByRole("link", { name: "Explore workflows" }),
+    ).toBeVisible();
+  } finally {
+    release();
+  }
+});
+
+test("Back follows the latest resource anchor after the camera lands [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- Requires the live worker and deferred visual arrival.
+  test.skip(browserName !== "chromium", "Requires the worker-backed passage.");
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto(version + "#press-workflows");
+  const entrance = page.locator(
+    "#main > [data-press][data-press-live]:first-of-type",
+  );
+  // The headless software renderer can still be presenting the room at 15s.
+  const expectRoom = (room: "assembly" | "dispatch") =>
+    expect(entrance).toHaveAttribute("data-press-room", room, {
+      timeout: 30_000,
+    });
+  await expectRoom("assembly");
+  await entrance
+    .getByRole("link", { name: "Free resources", exact: true })
+    .click();
+  await expectRoom("dispatch");
+  await entrance
+    .getByRole("link", { name: "AI Readiness Scorecard", exact: true })
+    .click();
+  await expect(page).toHaveURL(version + "resources/#scorecard");
+  await entrance
+    .getByRole("link", { name: "C-Level AI Toolkit", exact: true })
+    .click();
+  await expect(page).toHaveURL(version + "resources/#toolkit");
+  await entrance
+    .getByRole("link", { name: "Return to assembly", exact: true })
+    .click();
+  await expect(page).toHaveURL(version + "#press-workflows");
+  await expectRoom("assembly");
+
+  await page.goBack();
+  await expect(page).toHaveURL(version + "resources/#toolkit");
+  await expect(entrance).toHaveAttribute("data-press-moving", "");
+  await expectRoom("dispatch");
+  await page.goBack();
+  await expect(page).toHaveURL(version + "resources/#scorecard");
+  await expectRoom("dispatch");
+  await expect(page.locator("#scorecard h2")).toBeInViewport();
 });
 
 test("a late landscape model cannot replace the portrait stage [production]", async ({

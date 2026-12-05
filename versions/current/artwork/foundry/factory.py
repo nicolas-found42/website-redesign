@@ -128,7 +128,8 @@ def build_factory(kit):
     width = cabinet_width - 1.36
     cube("Dispatch built-in wall",(cabinet_width,1.65,cabinet_height),
          (18.04,2.50,cabinet_height/2+.21),amber,.17)
-    label("Free resources",(18.04-cabinet_width/2+.52,1.63,wall_top-.48),
+    title_inset = .30 if portrait else .48
+    label("Free resources",(18.04-cabinet_width/2+.52,1.63,wall_top-title_inset),
           .62 if portrait else .74,chalk)
     back_x = 19.02 if portrait else 19.72
     assembly_back=kit.empty("Return to assembly",(back_x,1.68,wall_top+.06))
@@ -150,10 +151,11 @@ def build_factory(kit):
         label(line,(x-width/2+.27,1.225,z-.065),.254 if portrait else .32,ink,parent=drawer)
         cube("Release latch",(.54,.34,.29),(x+width/2-.56,1.25,z),ox,.080,drawer)
         drawers.append(drawer)
-    cube("Inspection stand",(3.34,1.50,.34),(16.52,-1.02,.91),cast,.112)
-    cube("Inspection stand base",(1.15,1.02,.81),(16.52,-1.02,.49),ink,.142)
-    cube("Inspection proof plates",(2.85,1.14,.125),(16.57,-1.02,1.142),chalk,.042)
-    label("Start with the work.",(15.37,-1.17,1.218),.262,ink,rot=(0,0,0))
+    stand_offset = .52 if portrait else 0
+    cube("Inspection stand",(3.34,1.50,.34),(16.52+stand_offset,-1.02,.91),cast,.112)
+    cube("Inspection stand base",(1.15,1.02,.81),(16.52+stand_offset,-1.02,.49),ink,.142)
+    cube("Inspection proof plates",(2.85,1.14,.125),(16.57+stand_offset,-1.02,1.142),chalk,.042)
+    label("Start with the work.",(15.37+stand_offset,-1.17,1.218),.262,ink,rot=(0,0,0))
 
     carrier = kit.empty("Red transfer case",(-.1,-2.58,.53))
     cube("Red transfer case",(1.85,.78,.24),(-.1,-2.58,.53),ox,.061,carrier)

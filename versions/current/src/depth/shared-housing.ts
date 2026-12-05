@@ -20,9 +20,13 @@ import {
 const housings = new WeakMap<HTMLElement, ReturnType<typeof createHousing>>();
 const tangent = Math.tan((Math.PI * 16) / 180);
 
-function createHousing(company: HTMLElement, hall: HTMLElement) {
+function createHousing(
+  entrance: HTMLElement,
+  joint: HTMLElement,
+  end: HTMLElement,
+) {
   const scene = new Scene();
-  scene.name = "Shared company and audience housing";
+  scene.name = "Shared Foundry casing";
   scene.background = new Color(0x253842);
   const camera = new PerspectiveCamera(32);
   const key = new DirectionalLight(0xffe1b7, 2.4);
@@ -225,23 +229,28 @@ function createHousing(company: HTMLElement, hall: HTMLElement) {
     const viewportWidth = document.documentElement.clientWidth;
     const viewportHeight = innerHeight;
     const sectionRect = section.getBoundingClientRect();
-    const hallRect =
-      section === hall ? sectionRect : hall.getBoundingClientRect();
-    const companyRect =
-      section === company ? sectionRect : company.getBoundingClientRect();
+    const bounds = (room: HTMLElement) =>
+      room === section ? sectionRect : room.getBoundingClientRect();
+    const jointTop = bounds(joint).top;
     const next = {
       width: viewportWidth,
-      top: -(companyRect.top + scrollY) + 280,
-      joint: -(hallRect.top + scrollY),
-      bottom: -(hallRect.bottom + scrollY) - 280,
+      top: -(bounds(entrance).top + scrollY) + 280,
+      joint: -(jointTop + scrollY),
+      bottom: -(bounds(end).bottom + scrollY) - 280,
     };
     if (
       next.width !== size.width ||
-      Math.abs(next.top - size.top) > 0.75 ||
+      next.top > size.top ||
       Math.abs(next.joint - size.joint) > 0.75 ||
-      Math.abs(next.bottom - size.bottom) > 0.75
-    )
-      assemble(next);
+      next.bottom < size.bottom
+    ) {
+      // A changing worksheet borrows space inside the same wall casting.
+      assemble({
+        ...next,
+        top: next.top + viewportHeight,
+        bottom: next.bottom - viewportHeight,
+      });
+    }
 
     const distance = viewportHeight / (2 * tangent);
     camera.position.set(
@@ -263,10 +272,7 @@ function createHousing(company: HTMLElement, hall: HTMLElement) {
 
     const t = Math.max(
       0,
-      Math.min(
-        1,
-        (viewportHeight * 0.85 - hallRect.top) / (viewportHeight * 0.66),
-      ),
+      Math.min(1, (viewportHeight * 0.85 - jointTop) / (viewportHeight * 0.66)),
     );
     carrier.position.y = size.joint + 34 - 135 * t * t * (3 - 2 * t);
     const exposure = renderer.toneMappingExposure;
@@ -291,11 +297,20 @@ function createHousing(company: HTMLElement, hall: HTMLElement) {
       holders++;
       return {
         paint,
+        movingIn(top: number, height: number) {
+          const y = joint.getBoundingClientRect().top;
+          return (
+            y > -150 &&
+            y < innerHeight + 150 &&
+            y + 150 >= top &&
+            y - 150 <= top + height
+          );
+        },
         release() {
           if (--holders) return;
           releaseGeometry();
           for (const material of Object.values(finish)) material.dispose();
-          housings.delete(company);
+          housings.delete(entrance);
         },
       };
     },
@@ -303,17 +318,37 @@ function createHousing(company: HTMLElement, hall: HTMLElement) {
 }
 
 export function joinSharedHousing(room: HTMLElement) {
-  const main = room.parentElement;
-  const company = main?.querySelector<HTMLElement>(":scope > #companies");
-  const hall = main?.querySelector<HTMLElement>(
+  const main = room.closest("main");
+  if (!main) return;
+  const company = main.querySelector<HTMLElement>(":scope > #companies");
+  const audience = main.querySelector<HTMLElement>(
     ":scope > #audiences[data-reading-hall]",
   );
-  if (!company || !hall || company.nextElementSibling !== hall) return;
-  if (room !== company && room !== hall) return;
-  let housing = housings.get(company);
+  const scorecard = main.querySelector<HTMLElement>(
+    ":scope > #scorecard[data-reading-hall]",
+  );
+  const registration = main.querySelector<HTMLElement>(
+    ":scope > .page-opening > .opening-ledger[data-reading-hall]",
+  );
+  const dispatch = main.querySelector<HTMLElement>(
+    ':scope > [data-reading-machine="dispatch"]',
+  );
+  const rooms =
+    company && audience && company.nextElementSibling === audience
+      ? [company, audience, audience]
+      : registration &&
+          scorecard &&
+          dispatch &&
+          registration.parentElement?.nextElementSibling === scorecard &&
+          scorecard.nextElementSibling === dispatch
+        ? [registration, scorecard, dispatch]
+        : undefined;
+  if (!rooms?.includes(room)) return;
+  const [entrance, joint, end] = rooms;
+  let housing = housings.get(entrance);
   if (!housing) {
-    housing = createHousing(company, hall);
-    housings.set(company, housing);
+    housing = createHousing(entrance, joint, end);
+    housings.set(entrance, housing);
   }
   return housing.retain();
 }

@@ -19,10 +19,10 @@ test("F01: a wheel over the inquiry dialog scrolls the dialog, not the page behi
 }) => {
   await page.setViewportSize({ width: 1280, height: 560 });
   await page.goto("/resources/");
-  await page.getByRole("link", { name: /Talk to our team/ }).click();
-  const beforeWheel = await page.evaluate(() => scrollY);
+  await page.getByRole("link", { name: /Talk to our team/ }).press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
+  const beforeWheel = await page.evaluate(() => scrollY);
   // The dialog is taller than the window, which is the case that failed.
   expect(await dialog.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(
     true,

@@ -277,3 +277,223 @@ test("the company directory covers the modeled conveyor [production]", async ({
   await register.getByRole("button", { name: "Close directory" }).click();
   await expect(strip).toHaveCSS("pointer-events", "auto");
 });
+
+for (const width of [320, 1366]) {
+  test(`Resources keeps its modeled room edges aligned at ${width}px [production]`, async ({
+    page,
+    browserName,
+  }) => {
+    // eslint-disable-next-line playwright/no-skipped-test -- This check needs live geometry in the independently drawn rooms.
+    test.skip(browserName !== "chromium", "Requires the live WebGL rooms.");
+    const height = width === 320 ? 568 : 900;
+    await page.setViewportSize({ width, height });
+    if (width === 320)
+      await page.route(/\/foundry-(portrait|landscape)\.glb$/, (route) =>
+        route.abort("failed"),
+      );
+    const model = page.waitForResponse((response) =>
+      response.url().endsWith("/registration-bridge.glb"),
+    );
+    await page.goto(current + "resources/");
+    const ledger = page.locator(".opening-ledger");
+    await expect(ledger).toHaveAttribute("data-hall-live", "", {
+      timeout: 18_000,
+    });
+    expect((await model).ok()).toBe(true);
+    if (width === 320)
+      await expect(page.locator(".page-opening")).not.toHaveAttribute(
+        "data-press-live",
+        "",
+      );
+    await ledger
+      .getByRole("link", { name: /Take the AI Readiness Scorecard/ })
+      .click();
+    await expect(page).toHaveURL(/\/resources\/#scorecard$/);
+    const scorecard = page.locator("#scorecard");
+    const dispatch = page.locator('[data-reading-machine="dispatch"]');
+    await expect(scorecard).toHaveAttribute("data-hall-live", "", {
+      timeout: 18_000,
+    });
+    const questionnaire = scorecard.getByRole("group", {
+      name: "AI Readiness Scorecard",
+    });
+    await questionnaire
+      .getByRole("button", { name: "Claude", exact: true })
+      .click();
+    await expect(questionnaire.getByText("Question 2 of 18")).toBeVisible();
+    await dispatch.evaluate((element) =>
+      element.scrollIntoView({ block: "start", behavior: "instant" }),
+    );
+    await expect(dispatch).toHaveAttribute("data-hall-live", "", {
+      timeout: 18_000,
+    });
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const room = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect();
+          const ledger = room(".opening-ledger");
+          const scorecard = room("#scorecard");
+          const dispatch = room('[data-reading-machine="dispatch"]');
+          return [
+            scorecard.top - ledger.bottom,
+            dispatch.top - scorecard.bottom,
+            innerWidth - ledger.width,
+            innerWidth - scorecard.width,
+            innerWidth - dispatch.width,
+          ];
+        }),
+      )
+      .toEqual([0, 0, 0, 0, 0]);
+  });
+}
+
+test("the entrance finishes loading without moving an open inquiry [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- This check delays the Chromium worker's exact opening model.
+  test.skip(browserName !== "chromium", "Requires the worker-backed opening.");
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      set onmessage(listener: ((event: MessageEvent) => void) | null) {
+        super.onmessage = (event) => {
+          if (event.data?.type === "opened")
+            document.documentElement.dataset.openingPrepared = "";
+          listener?.call(this, event);
+        };
+      }
+    };
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/foundry-landscape.glb", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  const openingModel = page.waitForRequest("**/foundry-landscape.glb");
+  try {
+    await page.goto(current + "resources/");
+    await openingModel;
+    await page
+      .locator(".opening-ledger")
+      .getByRole("link", { name: /Talk to our team/ })
+      .press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const before = await page.evaluate(() => scrollY);
+    release();
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-opening-prepared",
+      "",
+      { timeout: 22_000 },
+    );
+    const bounds = (await dialog.boundingBox())!;
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 200);
+    await page.mouse.wheel(0, 400);
+    await expect
+      .poll(() => dialog.evaluate((node) => node.scrollTop))
+      .toBeGreaterThan(0);
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+    await dialog.getByRole("button", { name: /Close dialog/ }).click();
+    await expect(page.locator(".page-opening")).toHaveAttribute(
+      "data-press-live",
+      "",
+      { timeout: 18_000 },
+    );
+  } finally {
+    release();
+  }
+});
+
+test("the consultation room waits to reveal its first frame while a visitor is inquiring [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- This intercepts a real worker-backed frame arriving behind the inquiry.
+  test.skip(
+    browserName !== "chromium",
+    "Requires the worker-backed consultation room.",
+  );
+  type InquiryWindow = Window & { releaseInquiryFrame?: () => void };
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.addInitScript(() => {
+    const sample = window as InquiryWindow;
+    window.Worker = class extends Worker {
+      set onmessage(listener: ((event: MessageEvent) => void) | null) {
+        super.onmessage = (event) => {
+          if (
+            !sample.releaseInquiryFrame &&
+            event.data?.type === "frame" &&
+            event.data.positions?.["inquiry-contact"]
+          ) {
+            sample.releaseInquiryFrame = () => listener?.call(this, event);
+            return;
+          }
+          listener?.call(this, event);
+        };
+      }
+    };
+  });
+  await page.goto(current + "#contact");
+  await page.waitForFunction(
+    () => Boolean((window as InquiryWindow).releaseInquiryFrame),
+    { timeout: 25_000 },
+  );
+  const room = page.locator("#contact");
+  await expect(room).toHaveAttribute("data-press-sizing", "");
+  await room
+    .locator(".contact-grid")
+    .getByRole("link", { name: "Talk to us" })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => (window as InquiryWindow).releaseInquiryFrame!());
+  await expect(room).not.toHaveAttribute("data-press-live", "");
+  await expect(room.locator(".contact-grid")).toBeVisible();
+  await dialog.getByRole("button", { name: /Close dialog/ }).click();
+  await expect(room).toHaveAttribute("data-press-live", "", {
+    timeout: 18_000,
+  });
+});
+
+test("the registration hall waits to change layout until an inquiry closes [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- This check asserts the loaded WebGL registration hall.
+  test.skip(browserName !== "chromium", "Requires the live registration hall.");
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.route("**/foundry-landscape.glb", (route) => route.abort());
+  const outline = "**/space-grotesk-reading.json";
+  let release!: () => void;
+  const cast = new Promise<void>((resume) => (release = resume));
+  await page.route(outline, async (route) => {
+    await cast;
+    await route.continue();
+  });
+  const outlineRequested = page.waitForRequest(outline);
+  await page.goto(current + "resources/");
+  const registration = page.locator(".opening-ledger");
+  const dialog = page.getByRole("dialog");
+  try {
+    await outlineRequested;
+    await registration
+      .getByRole("link", { name: /Talk to our team/ })
+      .press("Enter");
+    await expect(dialog).toBeVisible();
+    const before = await page.evaluate(() => scrollY);
+    release();
+    await expect(
+      registration.locator(":scope > .reading-hall-canvas"),
+    ).toBeAttached();
+    await expect(registration).not.toHaveAttribute("data-hall-live", "");
+    await expect(registration).not.toHaveAttribute("data-world-mounted", "");
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+    await dialog.getByRole("button", { name: /Close dialog/ }).click();
+    await expect(registration).toHaveAttribute("data-hall-live", "");
+  } finally {
+    release();
+  }
+});

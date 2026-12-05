@@ -12,11 +12,13 @@ const destinations = [
 
 for (const destination of destinations) {
   test(`static GitHub Pages opens ${destination} directly, reloads and serves its links [production]`, async ({
+    browserName,
     page,
     request,
   }) => {
     const failures: string[] = [];
     const interruptedGraphics = new Set<string>();
+    const assetRoot = new URL(base).host + new URL(base).pathname + "/assets/";
     const pending = new Set<Request>();
     let previousRequests = new Set<Request>();
     let reloading = false;
@@ -30,7 +32,17 @@ for (const destination of destinations) {
           ),
       );
       if (cancelledModule) interruptedGraphics.add(cancelledModule.url());
-      else failures.push(error.message);
+      else if (browserName === "webkit" && reloading) {
+        // WebKit can discard a renderer fetch before it reports the request.
+        // Bound the exception to same-origin graphics during reload and check
+        // the asset's HTTP status independently below.
+        const asset = error.message.match(
+          /\/assets\/(3d\/(?:[\w-]+\.glb|space-grotesk-(?:outline|reading)\.json)) due to access control checks\.$/,
+        )?.[1];
+        if (asset && error.message.includes(assetRoot + asset))
+          interruptedGraphics.add(base + "/assets/" + asset);
+        else failures.push(error.message);
+      } else failures.push(error.message);
     });
     page.on("request", (started) => pending.add(started));
     page.on("requestfinished", (finished) => pending.delete(finished));

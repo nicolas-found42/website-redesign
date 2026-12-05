@@ -1,4 +1,5 @@
 import {
+  AgXToneMapping,
   AmbientLight,
   DirectionalLight,
   Group,
@@ -9,6 +10,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { scorecardQuestions } from "../readiness-content";
 import { openProofType } from "./proof-type";
 import { prepareReportCast } from "./report-cast";
 
@@ -32,6 +34,8 @@ export async function prepareScorecardProof(
     type.dispose();
     throw error;
   }
+  renderer.toneMapping = AgXToneMapping;
+  renderer.toneMappingExposure = 1.16;
   const canvas = renderer.domElement;
   canvas.setAttribute("aria-hidden", "true");
   canvas.className = "scorecard-cast";
@@ -40,10 +44,11 @@ export async function prepareScorecardProof(
   const scene = new Scene();
   const keys = new Group();
   const fieldMeters: HTMLSpanElement[] = [];
+  const keyCaps = new Map<HTMLElement, Mesh>();
   const shapes = new Map<string, RoundedBoxGeometry>();
-  const side = new DirectionalLight(0xffe6be, 2.6);
+  const side = new DirectionalLight(0xffecd6, 2.6);
   side.position.set(210, 300, 219);
-  scene.add(keys, new AmbientLight(0xfff2db, 2.3), side);
+  scene.add(keys, new AmbientLight(0xfff3e7, 1.7), side);
   const body = new MeshStandardMaterial({
     color: 0x233b48,
     roughness: 0.54,
@@ -54,7 +59,17 @@ export async function prepareScorecardProof(
     color: 0xd6a975,
     roughness: 0.55,
   });
+  const signalRed = new MeshStandardMaterial({
+    color: 0x923a30,
+    roughness: 0.32,
+    metalness: 0.16,
+  });
   let lettering: ReturnType<typeof type.make> | undefined;
+  let indexPosition = 0;
+  let transportFrame = 0;
+  let keyFrame = 0;
+  let underPointer: HTMLElement | undefined;
+  let sprung: HTMLElement | undefined;
   let shot = 0;
   let reportSurface: ReturnType<typeof prepareReportCast> | undefined;
   let lastFrame: { width: number; height: number; ratio: number } | undefined;
@@ -64,6 +79,10 @@ export async function prepareScorecardProof(
   const display = tray?.querySelector("summary") ?? host;
 
   function clear() {
+    cancelAnimationFrame(transportFrame);
+    cancelAnimationFrame(keyFrame);
+    keyFrame = 0;
+    keyCaps.clear();
     for (const meter of fieldMeters) meter.remove();
     fieldMeters.length = 0;
     lettering?.group.removeFromParent();
@@ -138,12 +157,58 @@ export async function prepareScorecardProof(
       releaseShapes();
       shapeWidth = width;
     }
-    if (tray) {
-      const base = new Mesh(keyShape(width, height, false), body);
-      base.position.set(width / 2, -height / 2, -14);
-      const stock = new Mesh(keyShape(width - 2, height - 2, true), face);
-      stock.position.set(width / 2, -height / 2, -9);
-      keys.add(base, stock);
+    const base = new Mesh(keyShape(width, height, false), body);
+    base.position.set(width / 2, -height / 2, -14);
+    const stock = new Mesh(keyShape(width - 7, height - 7, true), face);
+    stock.position.set(width / 2, -height / 2, -9);
+    keys.add(base, stock);
+
+    const progress = !tray && host.querySelector(".assessment-rail");
+    if (progress) {
+      const rail = progress.getBoundingClientRect();
+      const y = bounds.top - rail.bottom + 7;
+      const inset = 17;
+      const trackWidth = width - inset * 2;
+      const groove = new Mesh(keyShape(trackWidth, 7, false), body);
+      groove.position.set(width / 2, y, -4);
+      keys.add(groove);
+      const stepCount = scorecardQuestions.length;
+      for (let tooth = 0; tooth < stepCount; tooth++) {
+        const mark = new Mesh(keyShape(2, 6, false), selected);
+        mark.position.set(
+          inset + ((tooth + 0.5) * trackWidth) / stepCount,
+          y,
+          -1.2,
+        );
+        keys.add(mark);
+      }
+      const marker = new Mesh(keyShape(14, 9, false), signalRed);
+      const destination = Math.min(
+        stepCount - 1,
+        Number(host.dataset.scorecardStep ?? 0),
+      );
+      const origin = indexPosition;
+      const start = performance.now();
+      function advance(now: number) {
+        const fraction = Math.min(1, (now - start) / 310);
+        indexPosition =
+          origin + (destination - origin) * (1 - (1 - fraction) ** 3);
+        marker.position.set(
+          inset + ((indexPosition + 0.5) * trackWidth) / stepCount,
+          y,
+          0,
+        );
+        if (fraction < 1) transportFrame = requestAnimationFrame(advance);
+        if (lastFrame) renderer.render(scene, camera);
+      }
+      marker.position.set(
+        inset + ((origin + 0.5) * trackWidth) / stepCount,
+        y,
+        0,
+      );
+      keys.add(marker);
+      if (origin !== destination)
+        transportFrame = requestAnimationFrame(advance);
     }
     for (const control of controls) {
       const box = control.getBoundingClientRect();
@@ -159,6 +224,15 @@ export async function prepareScorecardProof(
       const cap = new Mesh(panel, pressed ? selected : face);
       cap.position.set(x, y, -2.8);
       keys.add(base, cap);
+      keyCaps.set(control, cap);
+      if (control instanceof HTMLSelectElement) {
+        for (const sign of [-1, 1]) {
+          const mark = new Mesh(keyShape(2.5, 8, false), body);
+          mark.position.set(x + box.width / 2 - 18 + sign * 2.2, y, 0.6);
+          mark.rotation.z = (-sign * Math.PI) / 4;
+          keys.add(mark);
+        }
+      }
       if (!(
         control instanceof HTMLInputElement ||
         control instanceof HTMLSelectElement
@@ -182,7 +256,9 @@ export async function prepareScorecardProof(
         top: `${box.top - bounds.top + box.height / 2}px`,
       });
       host.append(meter);
-      if (meter.getBoundingClientRect().width > box.width - 34) {
+      const insets =
+        parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      if (meter.getBoundingClientRect().width > box.width - insets - 2) {
         meter.remove();
         continue;
       }
@@ -210,6 +286,36 @@ export async function prepareScorecardProof(
     host.dataset.scorecardProof = "";
   }
 
+  function moveKeys() {
+    keyFrame = 0;
+    if (closed || !lastFrame) return;
+    let moving = false;
+    for (const [control, cap] of keyCaps) {
+      const rest =
+        control === sprung ? -4.5 : control === underPointer ? -0.9 : -2.8;
+      const gap = rest - cap.position.z;
+      if (Math.abs(gap) < 0.04) continue;
+      cap.position.z += gap * 0.37;
+      moving = true;
+    }
+    if (moving) {
+      renderer.render(scene, camera);
+      keyFrame = requestAnimationFrame(moveKeys);
+    }
+  }
+
+  function touchKey(event: PointerEvent) {
+    const control =
+      event.target instanceof HTMLElement
+        ? event.target.closest<HTMLElement>("button, input, select, summary")
+        : null;
+    if (event.type === "pointerdown") sprung = control ?? undefined;
+    else if (event.type !== "pointermove") sprung = undefined;
+    underPointer =
+      event.type === "pointerleave" ? undefined : (control ?? undefined);
+    if (!keyFrame && keyCaps.size) keyFrame = requestAnimationFrame(moveKeys);
+  }
+
   function schedule() {
     if (!shot && !closed) shot = requestAnimationFrame(draw);
   }
@@ -227,13 +333,25 @@ export async function prepareScorecardProof(
       )
     )
       return;
-    delete host.dataset.scorecardProof;
-    schedule();
+    if (!lastFrame) {
+      schedule();
+      return;
+    }
+    cancelAnimationFrame(shot);
+    draw();
   });
   update.observe(host, { childList: true, subtree: Boolean(tray) });
   tray?.addEventListener("toggle", schedule, { signal });
   for (const event of ["focusin", "focusout", "input", "change"])
     host.addEventListener(event, schedule, { signal });
+  for (const event of [
+    "pointermove",
+    "pointerdown",
+    "pointerup",
+    "pointercancel",
+    "pointerleave",
+  ] as const)
+    host.addEventListener(event, touchKey, { signal, passive: true });
 
   function close() {
     if (closed) return;
@@ -249,6 +367,7 @@ export async function prepareScorecardProof(
     body.dispose();
     face.dispose();
     selected.dispose();
+    signalRed.dispose();
     type.dispose();
     renderer.dispose();
   }

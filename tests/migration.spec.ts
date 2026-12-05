@@ -28,11 +28,12 @@ for (const width of [390, 768, 1440])
         route,
       ).toBe(true);
     });
-test("all pages reflow at 360px with doubled text", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 360, height: 844 });
-  for (const route of ["", ...routes]) {
-    await page.goto(`/${route}`);
+for (const route of ["", ...routes]) {
+  const path = route ? `/${route}/` : "/";
+  test(`${path} reflows at 360px with doubled text`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 360, height: 844 });
+    await page.goto(path);
     await page.evaluate(
       () => (document.documentElement.style.fontSize = "200%"),
     );
@@ -60,38 +61,40 @@ test("all pages reflow at 360px with doubled text", async ({ page }) => {
       ),
       JSON.stringify({ route, overflow }),
     ).toBe(true);
-  }
-});
-test("assessment branches, Back and Retake preserve source behavior", async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  await page.goto("/resources/#scorecard");
-  const disclosure = page.locator(".workflow-preview");
-  await disclosure.locator("summary").press("Enter");
-  await expect(disclosure).toHaveAttribute("open", "");
-  const host = page.locator("#assessment");
-  for (const [choice, title] of [
-    [0, "Clarify before building"],
-    [1, "Promising, with guardrails"],
-    [2, "Strong first workflow"],
-  ] as const) {
+  });
+}
+for (const [choice, title] of [
+  [0, "Clarify before building"],
+  [1, "Promising, with guardrails"],
+  [2, "Strong first workflow"],
+] as const) {
+  test(`assessment Back and Retake preserve the ${title} branch`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.goto("/resources/#scorecard");
+    const disclosure = page.locator(".workflow-preview");
+    await disclosure.locator("summary").press("Enter");
+    await expect(disclosure).toHaveAttribute("open", "");
+    const host = page.locator("#assessment");
     const progress = host.locator(".assessment-rail");
     for (let step = 0; step < 4; step++) {
       await expect(progress).toContainText(`${step + 1} / 4`);
-      await host.locator("[data-answer]").nth(choice).click();
+      await host.locator("[data-answer]").nth(choice).press("Enter");
       if (step === 1) {
         await expect(progress).toContainText("3 / 4");
-        await host.getByRole("button", { name: /Back/ }).click();
+        await host.getByRole("button", { name: /Back/ }).press("Enter");
         await expect(progress).toContainText("2 / 4");
-        await host.locator("[data-answer]").nth(choice).click();
+        await host.locator("[data-answer]").nth(choice).press("Enter");
       }
     }
     await expect(host.getByRole("heading", { name: title })).toBeVisible();
-    await host.getByRole("button", { name: "Retake", exact: true }).click();
+    await host
+      .getByRole("button", { name: "Retake", exact: true })
+      .press("Enter");
     await expect(host).toContainText("1 / 4");
-  }
-});
+  });
+}
 test("inquiry handoff explains the live form, traps focus and restores its trigger", async ({
   page,
 }) => {

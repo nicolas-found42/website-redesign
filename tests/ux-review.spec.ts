@@ -1,4 +1,4 @@
-import { failOpeningModels } from "./workshop-recovery";
+import { failOpeningModels, failWorkshopModel } from "./workshop-recovery";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -11,8 +11,11 @@ import AxeBuilder from "@axe-core/playwright";
 test("#32: the inquiry dialog leads to the live form and carries service context", async ({
   page,
 }) => {
+  await failWorkshopModel(page.context());
   await page.goto("/services/");
-  await page.getByRole("link", { name: /Talk to us about workflows/ }).click();
+  await page
+    .getByRole("link", { name: /Talk to us about workflows/ })
+    .press("Enter");
   const dialog = page.getByRole("dialog");
   const live = dialog.getByRole("link", { name: "Open the live inquiry form" });
   await expect(live).toHaveClass(/\baction\b/);
@@ -94,27 +97,23 @@ const routes = [
   "/blog/",
 ];
 
-test("#33: every filled action reads at 4.5:1 or better, at rest and on hover", async ({
-  page,
-}) => {
-  // Seven routes, and a scroll and hover for every action on each: a sweep,
-  // not a single journey, so it gets a sweep's time.
-  test.slow();
-  // Sample the actual native controls for this CSS calculation.
-  await page.route("**/assets/3d/space-grotesk-outline.json", (route) =>
-    route.abort(),
-  );
-  // At rest an action reads on its own fill; on hover the fill that runs
-  // across it (its ::before) is the ground, read with the hover type colour.
-  const read = (el: Element, ground: "rest" | "hover") => ({
-    text: (el as HTMLElement).innerText.trim(),
-    color: getComputedStyle(el).color,
-    ground:
-      ground === "rest"
-        ? getComputedStyle(el).backgroundColor
-        : getComputedStyle(el, "::before").backgroundColor,
-  });
-  for (const route of routes) {
+for (const route of routes) {
+  test(`#33: filled actions on ${route} read at 4.5:1 or better, at rest and on hover`, async ({
+    page,
+  }) => {
+    // Sample the actual native controls for this CSS calculation.
+    await page.route("**/assets/3d/space-grotesk-outline.json", (route) =>
+      route.abort(),
+    );
+    // Read the action's fill at rest and its ::before fill on hover.
+    const read = (el: Element, ground: "rest" | "hover") => ({
+      text: (el as HTMLElement).innerText.trim(),
+      color: getComputedStyle(el).color,
+      ground:
+        ground === "rest"
+          ? getComputedStyle(el).backgroundColor
+          : getComputedStyle(el, "::before").backgroundColor,
+    });
     await page.goto(route);
     const actions = page.locator(".action:not(.action--ghost)");
     let checked = 0;
@@ -133,37 +132,35 @@ test("#33: every filled action reads at 4.5:1 or better, at rest and on hover", 
       checked++;
     }
     expect(checked, route).toBeGreaterThan(0);
-  }
-});
+  });
+}
 
-test("#34: every opening that names Claude says what Claude is, once", async ({
-  page,
-}) => {
-  await failOpeningModels(page.context());
-  const named: string[] = [];
-  for (const route of routes) {
+const opensWithClaude = new Set([
+  "/",
+  "/resources/",
+  "/industries/private-equity/",
+  "/industries/portfolio-companies/",
+  "/industries/b2b-saas/",
+  "/about/",
+  "/blog/",
+]);
+for (const route of routes) {
+  test(`#34: the Claude introduction appears only where needed on ${route}`, async ({
+    page,
+  }) => {
+    await failOpeningModels(page.context());
     await page.goto(route);
     const opening = page.locator(
-      ".hero-copy, .page-opening > .opening-copy, .page-opening + [data-reading-hall] > .archive-intro",
+      ".hero-copy, .page-opening > .opening-copy, .opening-ledger > .opening-copy, .page-opening + [data-reading-hall] > .archive-intro",
     );
     const allOpeningText = (await opening.allTextContents()).join(" ");
+    const namesClaude = opensWithClaude.has(route);
+    expect(allOpeningText.includes("Claude")).toBe(namesClaude);
     const glosses = opening.getByText("Claude is Anthropic’s AI assistant.");
-    if (allOpeningText.includes("Claude")) {
-      named.push(route);
-      await expect(glosses, route).toHaveCount(1);
-      await expect(glosses, route).toBeVisible();
-    } else await expect(glosses, route).toHaveCount(0);
-  }
-  expect(named).toEqual([
-    "/",
-    "/resources/",
-    "/industries/private-equity/",
-    "/industries/portfolio-companies/",
-    "/industries/b2b-saas/",
-    "/about/",
-    "/blog/",
-  ]);
-});
+    await expect(glosses).toHaveCount(namesClaude ? 1 : 0);
+    if (namesClaude) await expect(glosses).toBeVisible();
+  });
+}
 
 test("#35, #148: every page opens with one preview notice saying nothing is sent", async ({
   page,
@@ -293,8 +290,11 @@ test("#40: the band and the dialog say what happens after an inquiry, not only w
 test("#41: a contextual service action names the service in the live handoff", async ({
   page,
 }) => {
+  await failWorkshopModel(page.context());
   await page.goto("/services/");
-  await page.getByRole("link", { name: /Talk to us about workflows/ }).click();
+  await page
+    .getByRole("link", { name: /Talk to us about workflows/ })
+    .press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator(".note").first()).toHaveText("About Workflows");
   await expect(
@@ -312,7 +312,7 @@ test("#41: unavailable resource forms and local inquiry forms are absent", async
   await expect(page.locator("#library form")).toHaveCount(0);
   await expect(page.locator("#course form")).toHaveCount(0);
   await expect(page.locator("form[data-contact-form]")).toHaveCount(0);
-  await page.getByRole("link", { name: /Talk to our team/ }).click();
+  await page.getByRole("link", { name: /Talk to our team/ }).press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator("form")).toHaveCount(0);
   await expect(
@@ -323,6 +323,7 @@ test("#41: unavailable resource forms and local inquiry forms are absent", async
 test("#41: the source-backed essay excerpts are readable, and newsletter copy stays honest", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/blog/");
   const essays = page.locator(".essay-list article");

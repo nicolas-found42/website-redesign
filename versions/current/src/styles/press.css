@@ -18,7 +18,8 @@
 
 [data-press-sizing] .press-stage {
   position: absolute;
-  visibility: hidden;
+  opacity: 0.001;
+  pointer-events: none;
 }
 
 .press-stage :is(canvas, picture, img) {
@@ -98,7 +99,10 @@
   display: none;
 }
 
-.page-opening[data-press-live][data-press-start] {
+.page-opening:is(
+  [data-press-live][data-press-start],
+  :has(> .opening-ledger[data-hall-live])
+) {
   display: block;
   width: 100%;
   max-width: none;
@@ -109,12 +113,19 @@
   color: var(--folio-light);
 }
 
-.page-opening[data-press-live][data-press-start]
+.page-opening:is(
+    [data-press-live][data-press-start],
+    :has(> .opening-ledger[data-hall-live])
+  )
   :is(.opening-companion, .folio-grip) {
   display: none;
 }
 
-.page-opening[data-press-live][data-press-start] .opening-copy {
+.page-opening:is(
+    [data-press-live][data-press-start],
+    :has(> .opening-ledger[data-hall-live])
+  )
+  .opening-copy {
   padding: clamp(1.2rem, 5vw, 4rem);
   margin-inline: auto;
   max-width: 70rem;
@@ -250,6 +261,12 @@
   color: transparent;
 }
 
+#app #scorecard-app[data-scorecard-proof],
+#app #scorecard-app[data-scorecard-proof] :is(.assessment-rail, .answer) {
+  background: transparent;
+  border-color: transparent;
+}
+
 #app [data-scorecard-proof] .scorecard-open :is(input, select, button) {
   background: transparent;
   border-color: transparent;
@@ -360,11 +377,11 @@
 [data-world-open] [data-press-key] {
   pointer-events: none;
 }
-html:has(#app [data-world-mounted]) {
+html:has(body:not([data-native-chrome-press]) #app [data-world-mounted]) {
   scroll-padding-top: 0;
 }
 
-body:has(#app [data-world-mounted])
+body:not([data-native-chrome-press]):has(#app [data-world-mounted])
   :is(#found42-hub-strip, #app > .site-header, .preview-note) {
   position: absolute;
   width: 1px;
@@ -396,11 +413,6 @@ body:has(#app [data-world-mounted])
   pointer-events: none;
 }
 
-/* The first worker frame must have a visible surface in the compositor. */
-#app [data-press-sizing] .press-stage {
-  position: relative;
-  visibility: visible;
-}
 #app .contact[data-press-live] {
   padding: 0;
   background: none;
@@ -748,4 +760,89 @@ html:has([data-reading-hall][data-hall-live]) {
 #app [data-workflow-tray][data-scorecard-proof] > summary {
   position: static;
   overflow: visible;
+}
+
+#app .readiness-bay[data-reading-hall] {
+  padding-block-start: clamp(26px, 5.85vw, 80px);
+}
+#app main > .readiness-bay[data-hall-live]::after {
+  content: none;
+}
+#app .readiness-bay > .reading-hall-canvas {
+  z-index: -1;
+}
+#app .readiness-bay .scorecard-intro {
+  padding: clamp(21px, 3.1vw, 47px);
+}
+#app .readiness-bay .scorecard-intro h2 {
+  font-size: clamp(1.75rem, 1rem + 2.5vw, 2.9rem);
+}
+#app .readiness-bay[data-hall-live] .scorecard-intro :is(h2, p) {
+  color: transparent;
+  text-shadow: none;
+}
+#app .readiness-bay .answer-options + .link {
+  margin-block-start: 12px;
+}
+#app .readiness-bay .workflow-preview {
+  padding-inline: 16px;
+}
+#app .readiness-bay .workflow-preview > summary {
+  padding-inline: 14px;
+}
+#app
+  .readiness-bay[data-hall-live]
+  .workflow-preview:not([data-scorecard-proof]) {
+  background: var(--stock);
+}
+#app .readiness-bay[data-hall-live] .workflow-preview {
+  border-color: transparent;
+}
+#app .readiness-bay .scorecard-open select {
+  min-height: 52px;
+  padding-inline: 14px 35px;
+}
+#app .readiness-bay [data-scorecard-proof] .scorecard-open select {
+  appearance: none;
+}
+#app #scorecard-app:has(canvas.report-cast) {
+  background: transparent;
+  border-color: transparent;
+}
+#app #audiences .audience-brief .reading-jumps a {
+  min-height: 62px;
+  padding: 11px 15px;
+}
+
+#app .opening-ledger {
+  grid-column: 1 / -1;
+}
+
+#app .opening-ledger .opening-copy {
+  width: 100%;
+  max-width: 980px;
+  margin-inline: auto;
+}
+
+#app .opening-ledger[data-hall-live] .opening-copy h1[data-solid-lettering] {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+}
+
+#app .opening-ledger[data-hall-live] .opening-copy {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+#app .opening-ledger[data-hall-live] .page-jumps {
+  gap: 18px 24px;
+}
+
+#app .opening-ledger[data-hall-live] .page-jumps a {
+  border-bottom: 0;
 }

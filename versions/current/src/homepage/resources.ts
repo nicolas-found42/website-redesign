@@ -30,7 +30,7 @@ const resourceCard = (resource: PublicResource) => `
 export function resourcesSection() {
   return `<section id="resources" class="band wrap resources" aria-labelledby="resources-title">
  <div class="section-head" data-reading-leaf>
-  <div><p class="note section-label">Free resources</p><h2 id="resources-title" class="display" data-reveal-lines>Not ready to talk? Start here</h2></div>
+  <div><p class="note section-label">Free resources</p><h2 id="resources-title" class="display">Not ready to talk? Start here</h2></div>
   <a class="link" href="${sitePath("resources/")}">All free resources&nbsp;→</a>
  </div>
  <div class="resource-grid resource-grid--preview">${preview.map(resourceCard).join("")}</div>

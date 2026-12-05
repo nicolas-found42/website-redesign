@@ -10,15 +10,19 @@ export function audiencesSection() {
     .join("");
   const articles = audiences
     .map(
-      (audience, index) =>
-        `<article class="audience-panel" id="audience-${audience.id}" data-audience-panel="${index}" aria-labelledby="audience-${audience.id}-title">
-      <p class="audience-kicker note">${audience.kicker}</p>
-      <h3 id="audience-${audience.id}-title" class="audience-scene-title">${audience.choice}</h3>
-      <p class="body">${audience.proposition}</p>
-      <ul class="scope-list audience-points">${audience.points.map((point) => `<li>${point}</li>`).join("")}</ul>
-      <div class="reading-jumps">
-        <a class="link" href="${audience.link.href}">${audience.link.label}&nbsp;→</a>
-        <a class="link" href="#audiences">Back to directory</a>
+      (audience) =>
+        `<article class="audience-panel" id="audience-${audience.id}" aria-labelledby="audience-${audience.id}-title">
+      <div class="audience-heading">
+        <p class="audience-kicker note">${audience.kicker}</p>
+        <h3 id="audience-${audience.id}-title" class="audience-scene-title">${audience.choice}</h3>
+      </div>
+      <div class="audience-brief">
+        <p class="body">${audience.proposition}</p>
+        <ul class="scope-list audience-points">${audience.points.map((point) => `<li>${point}</li>`).join("")}</ul>
+        <div class="reading-jumps">
+          <a class="link" href="${audience.link.href}">${audience.link.label}&nbsp;→</a>
+          <a class="link" href="#audiences">Back to directory</a>
+        </div>
       </div>
     </article>`,
     )
