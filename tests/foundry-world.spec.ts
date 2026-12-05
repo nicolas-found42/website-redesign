@@ -141,9 +141,17 @@ test("a cold Workshop link keeps its selected bay without exposing the native Se
     const stage = page.locator("#services");
     await expect(stage).toHaveAttribute("inert", "");
     await expect(stage.locator(".services-stage")).toBeHidden();
-    await expect(
-      page.getByRole("status").filter({ hasText: /Opening/ }),
-    ).toBeVisible();
+    const poster = page.locator("#current-entry picture img");
+    await expect(poster).toBeVisible();
+    await expect
+      .poll(() =>
+        poster.evaluate((element: HTMLImageElement) =>
+          element.complete && element.naturalWidth
+            ? new URL(element.currentSrc).pathname
+            : "",
+        ),
+      )
+      .toMatch(/\/service-floor-automations-portrait\.webp$/);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     permitModel();
     await expect(stage.locator("[data-workshop-floor]")).toHaveAttribute(
@@ -156,6 +164,9 @@ test("a cold Workshop link keeps its selected bay without exposing the native Se
         .locator("[data-workshop-floor]")
         .getByRole("button", { name: "Automations" }),
     ).toHaveAttribute("aria-pressed", "true");
+    await expect(stage).toHaveAttribute("data-scene-ready", "");
+    await expect(poster).toBeHidden();
+    await expect(page).toHaveURL(current + "services/#service-product");
   } finally {
     permitModel();
   }

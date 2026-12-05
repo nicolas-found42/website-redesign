@@ -66,7 +66,10 @@ export function mountPage(
   const { motionPreference } = options;
   root.innerHTML = markup;
 
-  const disposers = [mountSceneViewport(root), mountInteractions(root)];
+  const disposers = [
+    mountSceneViewport(root, motionPreference),
+    mountInteractions(root),
+  ];
   const refreshable: (() => void)[] = [];
   function refreshContent() {
     for (const dispose of refreshable.splice(0)) dispose();

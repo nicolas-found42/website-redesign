@@ -1,6 +1,6 @@
 import { test, expect, type Request } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { openDirectory, waitForRoom } from "./immersive-room";
+import { waitForRoom } from "./immersive-room";
 const manifest = JSON.parse(
   readFileSync("artifacts/lovable-migration/2026-09-16/manifest.json", "utf8"),
 );
@@ -9,6 +9,23 @@ const destinations = [
   ...manifest.pages.map((page: { destination: string }) => page.destination),
   "/industries/portfolio-companies/",
 ];
+const entryScenes: Record<string, string> = {
+  "/": "foundry",
+  "/resources/": "foundry",
+  "/services/": "services-catalog",
+  "/industries/private-equity/": "private-equity",
+  "/industries/portfolio-companies/": "portfolio-companies",
+  "/industries/b2b-saas/": "b2b-saas",
+  "/about/": "about",
+  "/blog/": "blog",
+};
+
+function entryAsset(
+  destination: string,
+  orientation: "portrait" | "landscape",
+) {
+  return `${entryScenes[destination]}-${orientation}${destination === "/resources/" ? "-dispatch" : ""}.webp`;
+}
 
 for (const destination of destinations) {
   test(`static GitHub Pages opens ${destination} directly, reloads and serves its links [production]`, async ({
@@ -69,8 +86,8 @@ for (const destination of destinations) {
     });
     const url = base + destination;
     await page.goto(url);
-    await expect(page.locator("#current-entry")).toHaveCount(0);
     await waitForRoom(page);
+    await expect(page.locator("#current-entry")).toBeHidden();
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     const title = await page.title();
     expect(title).not.toBe("Page not found | Found42");
@@ -85,6 +102,8 @@ for (const destination of destinations) {
     await waitForRoom(page);
     const html = await (await request.get(url)).text();
     expect(html).toContain('id="current-entry"');
+    expect(html).toContain(entryAsset(destination, "landscape"));
+    expect(html).toContain(entryAsset(destination, "portrait"));
     expect(html).not.toContain('id="main"');
     expect(html).not.toContain("preview-note");
     expect(html).toContain("noindex");
@@ -110,7 +129,7 @@ for (const destination of destinations) {
   });
 }
 
-test("static GitHub Pages returns its own missing page, and browser history follows destination links [production]", async ({
+test("static GitHub Pages returns its own missing page [production]", async ({
   page,
   request,
 }) => {
@@ -132,34 +151,67 @@ test("static GitHub Pages returns its own missing page, and browser history foll
     "This destination is not part of the Found42 preview.",
   );
   expect(missingHtml).toContain('data-current-entry="missing"');
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(base + "/resources/");
-  const directory = await openDirectory(page);
-  await directory.getByRole("link", { name: "Services", exact: true }).click();
-  await expect(page).toHaveURL(base + "/services/");
-  await page.goBack();
-  await expect(page).toHaveURL(base + "/resources/");
-  await page.goForward();
-  await expect(page).toHaveURL(base + "/services/");
 });
 
-test("every Current route keeps a bounded entry message and hub link with JavaScript disabled [production]", async ({
+test("browser Back and Forward restore the live destination scene [production]", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const assertOpening = async (path: string, heading: RegExp) => {
+    await expect(page).toHaveURL(base + path);
+    const room = await waitForRoom(page);
+    await expect(room.getByRole("heading", { level: 1 })).toHaveText(heading);
+    await expect(page.locator("#current-entry")).toBeHidden();
+    return room;
+  };
+  const servicesTitle = /Training, skills and automations/;
+  const resourcesTitle = /Start with the work/;
+
+  await page.goto(base + "/services/", { waitUntil: "domcontentloaded" });
+  const services = await assertOpening("/services/", servicesTitle);
+  await services
+    .getByRole("link", { name: "Free resources", exact: true })
+    .and(services.locator('[data-press-key="dispatch"]'))
+    .click();
+  await assertOpening("/resources/", resourcesTitle);
+
+  await page.goBack({ waitUntil: "domcontentloaded" });
+  await assertOpening("/services/", servicesTitle);
+  await page.goForward({ waitUntil: "domcontentloaded" });
+  await assertOpening("/resources/", resourcesTitle);
+});
+
+test("every Current route keeps its responsive 3D still and a hub link with JavaScript disabled [production]", async ({
   browser,
 }) => {
+  test.setTimeout(60_000);
   const context = await browser.newContext({
     javaScriptEnabled: false,
     viewport: { width: 390, height: 844 },
   });
   const page = await context.newPage();
   for (const destination of destinations) {
-    await page.goto(base + destination);
+    await page.goto(base + destination, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "The 3D site needs JavaScript",
     );
     await expect(
       page.getByRole("link", { name: "Back to the redesign hub" }),
     ).toHaveAttribute("href", "/website-redesign/");
-    await expect(page.locator("#app > :not(#current-entry)")).toHaveCount(0);
+    const still = page.locator("#current-entry img");
+    await expect(still).toBeVisible();
+    const poster = entryAsset(destination, "portrait");
+    await expect
+      .poll(() =>
+        still.evaluate(
+          (img: HTMLImageElement, expected) =>
+            img.currentSrc.endsWith(expected) && img.naturalWidth > 0,
+          poster,
+        ),
+      )
+      .toBe(true);
+    await expect(page.locator("#app")).toBeEmpty();
     const viewport = await page.evaluate(() => ({
       width: document.documentElement.scrollWidth,
       height: document.documentElement.scrollHeight,
@@ -174,7 +226,70 @@ test("every Current route keeps a bounded entry message and hub link with JavaSc
   await context.close();
 });
 
-test("Current recovers to its entry message when the module cannot load [production]", async ({
+for (const [width, pose, destination, asset] of [
+  [390, "portrait opening", "/services/", entryAsset("/services/", "portrait")],
+  [
+    1440,
+    "landscape opening",
+    "/services/",
+    entryAsset("/services/", "landscape"),
+  ],
+  [
+    390,
+    "direct assembly",
+    "/#press-workflows",
+    "foundry-portrait-workflows.webp",
+  ],
+  [
+    1440,
+    "direct dispatch",
+    "/#press-resources",
+    "foundry-landscape-dispatch.webp",
+  ],
+] as const) {
+  test(`the ${pose} scene paints before module startup without overlay text [production]`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      /\/website-redesign\/current\/assets\/index-[^/]+\.js$/,
+      async (route) => {
+        await held;
+        await route.abort();
+      },
+    );
+    try {
+      await page.goto(base + destination, { waitUntil: "commit" });
+      const still = page.locator("#current-entry img");
+      await expect(still).toBeVisible();
+      await expect
+        .poll(() => still.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0);
+      expect(
+        await still.evaluate((img: HTMLImageElement) => img.currentSrc),
+      ).toContain(asset);
+      expect(await still.boundingBox()).toEqual({
+        x: 0,
+        y: 0,
+        width,
+        height: 800,
+      });
+      await expect(
+        page.locator("#current-entry [data-entry-actions]"),
+      ).toBeHidden();
+      await expect(page.locator("#found42-hub-strip")).toBeHidden();
+      await expect(page.locator("#app")).toBeEmpty();
+    } finally {
+      release();
+    }
+  });
+}
+
+test("Current retains the same 3D still and shows recovery actions when its module cannot load [production]", async ({
   page,
 }) => {
   await page.route(/\/website-redesign\/current\/assets\/[^/]+\.js$/, (route) =>
@@ -182,9 +297,11 @@ test("Current recovers to its entry message when the module cannot load [product
   );
   await page.goto(base + "/resources/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "The 3D site could not open",
+    "The 3D scene could not open",
   );
-  await expect(page.locator("#app > :not(#current-entry)")).toHaveCount(0);
+  await expect(page.locator("#current-entry img")).toBeVisible();
+  await expect(page.locator("#app")).toBeEmpty();
+  await expect(page.getByRole("link", { name: "Reload scene" })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Back to the redesign hub" }),
   ).toHaveAttribute("href", "/website-redesign/");
@@ -214,10 +331,11 @@ test("Current restores the entry after a partially mounted scene fails [producti
   });
   await page.goto(base + "/about/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "The 3D site could not open",
+    "The 3D scene could not open",
   );
   await expect(page.locator("#app[data-immersive]")).toHaveCount(0);
-  await expect(page.locator("#app > :not(#current-entry)")).toHaveCount(0);
+  await expect(page.locator("#app")).toBeEmpty();
+  await expect(page.locator("#current-entry img")).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Back to the redesign hub" }),
   ).toBeVisible();

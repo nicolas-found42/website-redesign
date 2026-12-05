@@ -296,7 +296,20 @@ export function mountPress(
                     '[data-press-controls="chapter"]',
                   )
                 : byKey.get(shots[selected].focus);
-            target?.focus({ preventScroll: true });
+            if (target) {
+              if (!region!.inert) target.focus({ preventScroll: true });
+              else
+                requestAnimationFrame(() => {
+                  if (
+                    !signal.aborted &&
+                    !region!.inert &&
+                    target.isConnected &&
+                    (document.activeElement === focused ||
+                      document.activeElement === document.body)
+                  )
+                    target.focus({ preventScroll: true });
+                });
+            }
           }
         }
       })
@@ -610,6 +623,15 @@ export function mountPress(
     { signal },
   );
   document.addEventListener("visibilitychange", pause, { signal });
+  region.addEventListener("found42sceneleave", disposeView, { signal });
+  region.addEventListener(
+    "found42sceneprepare",
+    () => {
+      near = true;
+      if (!view && !request) void rebuild();
+    },
+    { signal },
+  );
   preference.addEventListener("change", pause);
   const viewport = new IntersectionObserver(
     ([entry]) => {

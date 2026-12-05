@@ -30,6 +30,7 @@ import { openPortraitRelief } from "./portrait-relief";
 import { directoryMotion } from "./directory-motion";
 import { joinSharedHousing } from "./shared-housing";
 import { keepReadingPosition, waitForInquiry } from "./keep-reading-position";
+import { retainScenePainter } from "./scene-frame";
 
 const typeNodes =
   "h1, h2, h3, h4, p, dt, dd, li:not(:has(a)), figcaption, summary, a";
@@ -698,6 +699,10 @@ export async function prepareReadingHall(
   window.addEventListener("scroll", request, { capture: true, passive: true });
   window.addEventListener("resize", changed, { passive: true });
   void document.fonts.ready.then(changed);
+  retainScenePainter(canvas, () => {
+    cancelAnimationFrame(frame);
+    draw();
+  });
   request();
 
   function dispose() {

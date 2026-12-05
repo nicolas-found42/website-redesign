@@ -142,8 +142,14 @@ export function mountReview() {
 
   /* ── Highlight ── */
   let highlighted: Element | null = null;
+  const readyRoom = "[data-scene-ready]:not([hidden])";
+  const targetBox = (el: Element | null | undefined) => {
+    const room = sceneViewport && el?.closest("[data-scene-room]");
+    if (room && !room.matches(readyRoom)) return;
+    return el?.getBoundingClientRect();
+  };
   const placeHighlight = () => {
-    const box = highlighted?.getBoundingClientRect();
+    const box = targetBox(highlighted);
     highlight.hidden = !box || (!box.width && !box.height);
     if (!box) return;
     Object.assign(highlight.style, {
@@ -208,7 +214,7 @@ export function mountReview() {
   };
   const placePins = () =>
     pins.querySelectorAll<HTMLElement>(".pin").forEach((pin) => {
-      const box = resolve(pin.dataset.selector!)?.getBoundingClientRect();
+      const box = targetBox(resolve(pin.dataset.selector!));
       // A pin for something scrolled away hides rather than piling up at an edge.
       pin.hidden =
         !box ||
@@ -234,6 +240,11 @@ export function mountReview() {
   addEventListener("resize", place);
   const layout = new ResizeObserver(place);
   layout.observe(document.body);
+  const roomLayout = sceneViewport && new MutationObserver(place);
+  roomLayout?.observe(sceneViewport!, {
+    subtree: true,
+    attributeFilter: ["data-scene-ready", "hidden"],
+  });
 
   const say = (message: string) => {
     toast.textContent = message;
@@ -463,16 +474,12 @@ export function mountReview() {
     waitingForRoom?.disconnect();
     cancelAnimationFrame(targetFrame);
     const room = element.closest<HTMLElement>("[data-scene-room]");
-    if (
-      !sceneViewport ||
-      !room ||
-      (!room.hidden && room.hasAttribute("data-scene-ready"))
-    ) {
+    if (!sceneViewport || !room || room.matches(readyRoom)) {
       ready();
       return;
     }
     waitingForRoom = new MutationObserver(() => {
-      if (room.hidden || !room.hasAttribute("data-scene-ready")) return;
+      if (!room.matches(readyRoom)) return;
       waitingForRoom?.disconnect();
       targetFrame = requestAnimationFrame(ready);
     });
@@ -1082,6 +1089,7 @@ export function mountReview() {
     }
     removeEventListener("resize", place);
     layout.disconnect();
+    roomLayout?.disconnect();
     barLayout.disconnect();
     document.documentElement.style.removeProperty("--found42-review-space");
     shadow.removeEventListener("click", onPress);

@@ -1,0 +1,6 @@
+/* Current documents opt in on both ends of a navigation. The hub has its own stylesheet. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}

@@ -16,6 +16,12 @@ for (const width of [390, 768, 1440])
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/${route}/`);
+      // The opening room enters the accessibility tree when its canvas commits.
+      await expect(page.locator("#opening")).toHaveAttribute(
+        "data-scene-ready",
+        "",
+        { timeout: 25_000 },
+      );
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
       const result = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])

@@ -16,6 +16,7 @@ import { roomDirectory } from "./room-directory";
 import { openCastFixture } from "./cast-fixture";
 import { releaseModel } from "./model-view";
 import { openPortraitRelief } from "./portrait-relief";
+import { retainScenePainter } from "./scene-frame";
 
 export async function mountTestimonialRoom(
   room: HTMLElement,
@@ -317,5 +318,9 @@ export async function mountTestimonialRoom(
       .catch(() => undefined);
   }
   void document.fonts.ready.then(invalidate);
+  retainScenePainter(canvas, () => {
+    cancelAnimationFrame(frame);
+    draw();
+  });
   draw();
 }

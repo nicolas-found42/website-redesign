@@ -81,13 +81,35 @@ test("an unfinished room never exposes its ordinary layout or takes over a newer
     const chooser = page.getByRole("combobox", { name: "Choose a room" });
     await chooser.selectOption("companies");
     await expect.poll(() => sawRequest).toBe(true);
-    await expect(page.locator(".scene-loading")).toBeVisible();
-    await expect(currentRoom(page)).toHaveAttribute("id", "companies");
+    await expect(page.locator(".scene-recovery")).toBeHidden();
+    const outgoing = page.locator("#current-entry .scene-frozen-frame");
+    await expect(outgoing).toBeVisible();
+    expect(
+      await outgoing.evaluate((element) => {
+        const canvas = element as HTMLCanvasElement;
+        const context = canvas.getContext("2d")!;
+        const colors = context.getImageData(
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        ).data;
+        const sampled = new Set<string>();
+        for (let i = 0; i < colors.length; i += 4096)
+          sampled.add(colors.slice(i, i + 3).join(","));
+        return sampled.size;
+      }),
+    ).toBeGreaterThan(20);
+    await expect(page.locator("#companies")).toHaveAttribute(
+      "data-scene-preparing",
+      "",
+    );
     await expect(page.locator("#companies h2")).toBeHidden();
     await expect(page.locator("#hero")).toBeHidden();
     expect(await page.evaluate(() => scrollY)).toBe(0);
     await chooser.selectOption("testimonials");
     await waitForRoom(page, "#testimonials");
+    await expect(outgoing).toHaveCount(0);
     releaseModel();
     await expect(currentRoom(page)).toHaveAttribute("id", "testimonials");
     await expect(page.locator("#companies")).toBeHidden();

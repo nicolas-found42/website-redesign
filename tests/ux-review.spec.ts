@@ -101,12 +101,11 @@ const routes = [
 ];
 
 for (const route of routes) {
-  test(`#33: the live inquiry action on ${route} reads at 4.5:1 while the desk loads`, async ({
+  test(`#33: the live inquiry action on ${route} reads at 4.5:1 if the desk is unavailable`, async ({
     page,
   }) => {
     test.setTimeout(60_000);
-    // Hold the canvas path out of this CSS assertion. Real camera keys use their
-    // rendered material, while the inquiry's native link owns this first paint.
+    // A failed canvas chunk leaves a readable native handoff.
     await page.route(/\/src\/depth\/inquiry-desk\.ts(?:\?|$)/, (route) =>
       route.abort(),
     );

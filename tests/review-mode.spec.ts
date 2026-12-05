@@ -456,12 +456,20 @@ test("Show on page reopens the inactive room that owns a saved target", async ({
   await saveWording(page, "Make the audience heading clearer.");
   const rooms = page.getByRole("combobox", { name: "Choose a room" });
   await rooms.selectOption("hero");
+  await expect(
+    page.locator("#hero[data-scene-ready]:not([hidden])"),
+  ).toBeVisible({
+    timeout: 20_000,
+  });
   const pin = page.getByRole("button", { name: /^Feedback 1:/ });
   await expect(pin).toBeHidden();
 
   await page.getByRole("button", { name: /My feedback/ }).click();
   await panel(page).getByRole("button", { name: "Show on page" }).click();
   await expect(rooms).toHaveValue("audiences");
+  await expect(
+    page.locator("#audiences[data-scene-ready]:not([hidden])"),
+  ).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(audienceHeading)).toBeInViewport();
   await expect(pin).toBeVisible();
 });

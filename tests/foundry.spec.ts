@@ -41,8 +41,9 @@ test("a failed model keeps room recovery operable without a flat page [productio
   await page.route(model, (route) => route.abort());
   await page.goto(version);
   await expect(page.locator("[data-press-live]")).toHaveCount(0);
+  await expect(page.locator("#current-entry picture img")).toBeVisible();
   await expect(
-    page.getByRole("status").filter({ hasText: /Loading|taking longer/ }),
+    page.getByRole("status").filter({ hasText: /couldn’t open/ }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Reload room" })).toBeVisible();
   await expect(page.getByRole("link", { name: "All versions" })).toBeVisible();
@@ -114,7 +115,8 @@ test("a scorecard anchor waits inside the selected room during a delayed rendere
     await requested;
     const scorecard = page.locator("#scorecard");
     await expect(scorecard).toHaveAttribute("inert", "");
-    await expect(page.locator(".scene-loading")).toBeVisible();
+    await expect(page.locator("#current-entry picture img")).toBeVisible();
+    await expect(page.locator(".scene-recovery")).toBeHidden();
     await expect(
       page.getByRole("button", { name: "ChatGPT", exact: true }),
     ).toHaveCount(0);
@@ -456,26 +458,14 @@ test("the narrow essay press keeps each physical tap on its own plate [productio
   const context = await browser.newContext({
     viewport: { width: 320, height: 568 },
     hasTouch: true,
-    isMobile: true,
+    isMobile: browserName !== "firefox",
     reducedMotion: "reduce",
   });
   try {
     const page = await context.newPage();
     await page.goto(version + "blog/");
-    if (browserName !== "chromium") {
-      const essay = page.locator("#essay-2 summary");
-      await essay.tap();
-      await expect(page.locator("#essay-2 details")).toHaveAttribute(
-        "open",
-        "",
-      );
-      return;
-    }
-    const live = page.locator("[data-press-live]");
-    const stage = live.locator("[data-press-stage]");
-    await stage.evaluate((element) =>
-      element.scrollIntoView({ block: "center", behavior: "instant" }),
-    );
+    const live = page.locator("#opening[data-press-live][data-scene-ready]");
+    await expect(live.locator("canvas")).toBeVisible();
     const essay = live.locator('[data-press-key="blog-essay-2"]');
     const targets = await live.locator("[data-press-key]").evaluateAll((keys) =>
       keys.map((key) => {
@@ -499,6 +489,9 @@ test("the narrow essay press keeps each physical tap on its own plate [productio
     }
     await essay.tap();
     await expect(page).toHaveURL(version + "blog/#essay-2");
+    await expect(
+      page.locator("#essays[data-scene-ready] canvas"),
+    ).toBeVisible();
     await expect(page.locator("#essay-2 details")).toHaveAttribute("open", "");
     await expect(page.locator("#essay-3 details")).not.toHaveAttribute("open");
   } finally {
@@ -525,7 +518,7 @@ test("resizing a live press leaves the document within the viewport [production]
       `page width after resizing to ${width}`,
     ).toBeLessThanOrEqual(width);
   }
-  await expect(page.locator(".scene-loading")).toBeVisible();
+  await expect(page.locator(".scene-navigation")).toBeVisible();
   expect(
     await page.evaluate(() => [
       scrollY,
@@ -574,10 +567,12 @@ test("editorial rooms keep one world during route and history changes [productio
   });
   await page.goForward();
   const essay = live.locator('[data-press-key="blog-essay-2"]');
+  await expect(essay).toBeVisible({ timeout: 26_000 });
+  expect(await surface?.evaluate((node) => node.isConnected)).toBe(true);
   await essay.click();
   await expect(page).toHaveURL(version + "blog/#essay-2");
+  await waitForRoom(page, "#essays");
   await expect(page.locator("#essay-2 details")).toHaveAttribute("open", "");
-  expect(await surface?.evaluate((node) => node.isConnected)).toBe(true);
   await surface?.dispose();
 });
 

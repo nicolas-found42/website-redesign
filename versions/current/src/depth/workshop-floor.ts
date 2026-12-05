@@ -163,12 +163,9 @@ export function mountWorkshopFloor(
         summaries.forEach(
           (summary, index) => (summary.hidden = room !== index),
         );
-        const arriving = !section.hasAttribute("data-floor-live");
         stage.dataset.floorRoom = String(room);
         delete stage.dataset.floorMoving;
         section.dataset.floorLive = "";
-        if (arriving && serviceAnchors.includes(location.hash))
-          section.scrollIntoView({ block: "start", behavior: "instant" });
       })
       .catch(() => {
         if (view === active) disposeView();
@@ -262,11 +259,8 @@ export function mountWorkshopFloor(
             ? Number(saved)
             : -1;
     if (destination < 0 || (target === destination && event)) return;
-    if (view) {
-      select(destination);
-      if (event?.type !== "popstate")
-        section.scrollIntoView({ block: "start", behavior: "instant" });
-    } else target = destination;
+    if (view) select(destination);
+    else target = destination;
   }
 
   choices.forEach((choice, index) =>
@@ -300,6 +294,10 @@ export function mountWorkshopFloor(
   );
   addEventListener("hashchange", atAnchor, { signal });
   addEventListener("popstate", atAnchor, { signal });
+  section.addEventListener("found42sceneleave", disposeView, { signal });
+  section.addEventListener("found42sceneprepare", () => void open(), {
+    signal,
+  });
   const motionChanged = () => {
     if (!preference.matches || !movement) return;
     cancelAnimationFrame(movement);

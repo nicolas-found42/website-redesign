@@ -76,20 +76,42 @@ export function mountInteractions(root: HTMLElement) {
   let trigger: HTMLElement | null = null;
   let handoff: AbortController | undefined;
   const close = () => dialog.close();
+  function cancelHandoff() {
+    if (dialog.open) close();
+    else handoff?.abort();
+  }
+  root.addEventListener("foundryroutechange", cancelHandoff, { signal });
+  root.addEventListener("editorialroomchange", cancelHandoff, { signal });
+  window.addEventListener("hashchange", cancelHandoff, { signal });
   root.addEventListener(
-    "foundryroutechange",
-    () => {
-      if (dialog.open) close();
+    "keydown",
+    (event) => {
+      if (event.key === "Escape" && !dialog.open) handoff?.abort();
     },
     { signal },
   );
+  function deskModule() {
+    return import("./depth/inquiry-desk");
+  }
+  function warmDesk(event: Event) {
+    if (
+      event.target instanceof Element &&
+      event.target.closest("[data-dialog]")
+    )
+      void deskModule().catch(() => {});
+  }
+  root.addEventListener("pointerover", warmDesk, { signal });
+  root.addEventListener("focusin", warmDesk, { signal });
   /**
    * Opens the inquiry handoff. `data-service` keeps the published name visible
    * in the dialog; `data-interest` is reserved for the live form's domain
    * vocabulary, and `data-contact` maps that service to concrete instructions
    * for the visitor carrying context to the live form.
    */
-  function openDialog(type: string, from: HTMLElement) {
+  async function openDialog(type: string, from: HTMLElement) {
+    handoff?.abort();
+    const request = new AbortController();
+    handoff = request;
     trigger = from;
     const service = from.dataset.service ?? "";
     const interest = from.dataset.interest ?? "";
@@ -110,16 +132,17 @@ export function mountInteractions(root: HTMLElement) {
     dialog.innerHTML =
       `<button class="dialog-close" aria-label="Close dialog" data-close>Close ×</button>` +
       `<p class="note">${service ? `About ${service}` : "Start with the bottleneck"}</p><h2 id="dialog-title">Talk to our team</h2><p>You’re sending a consultation inquiry, not reserving a meeting. Tell us where work is slow, repetitive, or inconsistent.</p><a class="action" href="${liveInquiry}">Open the live inquiry form&nbsp;→</a>${directContactLinks()}${carriedContext}<p class="note--plain">The live form currently starts news and updates at Yes: choose No if you only want a reply. It also asks you to agree to Found42 communications before it sends.</p>${inquiryNext()}`;
+    const present = desk
+      ? await deskModule()
+          .then(({ prepareInquiryDesk }) =>
+            prepareInquiryDesk(dialog, request.signal),
+          )
+          .catch(() => undefined)
+      : undefined;
+    if (request.signal.aborted || !from.isConnected) return;
     dialog.showModal();
     document.body.classList.add("dialog-open");
-    if (desk) {
-      handoff?.abort();
-      const request = new AbortController();
-      handoff = request;
-      void import("./depth/inquiry-desk")
-        .then(({ openInquiryDesk }) => openInquiryDesk(dialog, request.signal))
-        .catch(() => {});
-    }
+    present?.();
   }
   dialog.addEventListener(
     "close",
@@ -202,7 +225,7 @@ export function mountInteractions(root: HTMLElement) {
         )
           return;
         event.preventDefault();
-        openDialog(target.dataset.dialog, target);
+        void openDialog(target.dataset.dialog, target);
       } else if (target.hasAttribute("data-close")) close();
     },
     { signal },

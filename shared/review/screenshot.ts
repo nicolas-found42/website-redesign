@@ -140,6 +140,11 @@ export function reviewTabCapture() {
           throw new Error(
             "Choose this review tab, not another tab, window or screen. You can also attach a screenshot file.",
           );
+        // Chromium can stop delivering frames while the selected tab is still.
+        // Ask for a few refresh frames so capture can wait for the hidden controls to paint.
+        await track
+          ?.applyConstraints?.({ frameRate: { min: 5 } })
+          .catch(() => {});
         const checkTarget = () => {
           const bounds = selected.getBoundingClientRect();
           if (

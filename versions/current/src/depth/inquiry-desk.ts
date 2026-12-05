@@ -13,11 +13,11 @@ import {
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { openProofType } from "./proof-type";
 
-export async function openInquiryDesk(
+export async function prepareInquiryDesk(
   dialog: HTMLDialogElement,
   signal: AbortSignal,
 ) {
-  const type = await openProofType();
+  const [type] = await Promise.all([openProofType(), document.fonts.ready]);
   if (signal.aborted) {
     type.dispose();
     return;
@@ -38,7 +38,6 @@ export async function openInquiryDesk(
   const canvas = renderer.domElement;
   canvas.className = "inquiry-desk-canvas";
   canvas.setAttribute("aria-hidden", "true");
-  dialog.prepend(canvas);
   const scene = new Scene();
   scene.background = new Color(0x25383f);
   const camera = new OrthographicCamera(0, 1, 0, -1, 0.1, 950);
@@ -159,16 +158,27 @@ export async function openInquiryDesk(
     if (!closed && !frame) frame = requestAnimationFrame(draw);
   }
   const layout = new ResizeObserver(schedule);
-  layout.observe(dialog);
-  void document.fonts.ready.then(schedule);
-  dialog.addEventListener("scroll", schedule, { passive: true });
   signal.addEventListener("abort", dispose, { once: true });
   canvas.addEventListener("webglcontextlost", dispose, { once: true });
-  schedule();
+
+  return () => {
+    if (closed) return;
+    try {
+      draw();
+    } catch {
+      dispose();
+      return;
+    }
+    dialog.prepend(canvas);
+    layout.observe(dialog);
+    void document.fonts.ready.then(schedule);
+    dialog.addEventListener("scroll", schedule, { passive: true });
+  };
 
   function dispose() {
     if (closed) return;
     closed = true;
+    signal.removeEventListener("abort", dispose);
     layout.disconnect();
     cancelAnimationFrame(frame);
     delete dialog.dataset.inquiryDesk;

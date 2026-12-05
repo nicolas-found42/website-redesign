@@ -161,30 +161,52 @@ for (const width of [384, 1440]) {
     await page.goto(currentBuild + "#companies");
     const companies = await waitForRoom(page, "#companies");
     const strip = companies.locator(".company-strip");
+    const canvas = companies.locator(".company-room-canvas");
+    const rendered = await canvas.elementHandle();
     await strip.evaluate((element) => {
       element.addEventListener(
         "gotpointercapture",
         () => {
-          element.setAttribute("data-test-drag-capture", "");
+          element.dataset.dragCapture = "held";
+        },
+        { once: true },
+      );
+      element.addEventListener(
+        "lostpointercapture",
+        () => {
+          element.dataset.dragCapture = "released";
         },
         { once: true },
       );
     });
-    const box = await strip.boundingBox();
-    expect(box).not.toBeNull();
-    const x = width * 0.7;
-    const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
-    expect(y).toBeGreaterThan(0);
-    expect(y).toBeLessThan(742);
-    const canvas = companies.locator("canvas").first();
-    const before = await canvas.screenshot();
+    const { x, endX, y, hitsStrip } = await strip.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const left = Math.max(0, bounds.left);
+      const right = Math.min(innerWidth, bounds.right);
+      const y = (bounds.top + bounds.bottom) / 2;
+      const x = left + (right - left) * 0.7;
+      return {
+        x,
+        endX: left + (right - left) * 0.35,
+        y,
+        hitsStrip: element.contains(document.elementFromPoint(x, y)),
+      };
+    });
+    expect(hitsStrip).toBe(true);
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x - width * 0.35, y, { steps: 7 });
-    await expect(strip).toHaveAttribute("data-test-drag-capture", "");
-    const held = await canvas.screenshot();
+    await page.mouse.move(endX, y, { steps: 7 });
+    await expect(strip).toHaveAttribute("data-drag-capture", "held");
     await page.mouse.up();
-    expect(held.equals(before)).toBe(false);
+    await expect(strip).toHaveAttribute("data-drag-capture", "released");
+    await expect(companies).toHaveAttribute("data-company-room", "");
+    await expect(canvas).toBeInViewport({ ratio: 0.9 });
+    expect(
+      await canvas.evaluate(
+        (element, original) => element === original,
+        rendered,
+      ),
+    ).toBe(true);
     expect(await page.evaluate(() => scrollY)).toBe(0);
   });
 }

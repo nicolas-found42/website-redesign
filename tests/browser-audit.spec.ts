@@ -118,7 +118,12 @@ for (const width of [384, 1455]) {
     );
     await page.goto("/#testimonials");
     await expect(page.locator("#testimonials")).toHaveAttribute("inert", "");
-    await expect(page.locator(".scene-loading")).toBeVisible();
+    await expect(page.locator("#current-entry picture img")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reload room" })).toBeVisible(
+      {
+        timeout: 12_000,
+      },
+    );
     await expect(
       page.getByRole("navigation", { name: "Room navigation" }),
     ).toBeVisible();

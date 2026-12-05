@@ -1,4 +1,6 @@
 import { sitePath } from "../paths";
+import type { MotionPreference } from "../motion-preference";
+import { scenePreview } from "./scene-preview";
 
 const sceneRoom = "[data-scene-room]";
 const roomContents =
@@ -52,11 +54,15 @@ export function landInScene(target: HTMLElement, focus = false) {
 }
 
 /** Only the active room participates in layout. Reading moves inside its canvas. */
-export function mountSceneViewport(root: HTMLElement) {
+export function mountSceneViewport(
+  root: HTMLElement,
+  motion: MotionPreference,
+) {
   const main = root.querySelector<HTMLElement>("#main")!;
   root.dataset.immersive = "";
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
+  const preview = scenePreview(motion);
 
   const controls = document.createElement("nav");
   controls.className = "scene-navigation";
@@ -71,22 +77,21 @@ export function mountSceneViewport(root: HTMLElement) {
   const nextButton = controls.querySelector<HTMLButtonElement>(
     '[data-scene-direction="1"]',
   )!;
-  const loading = document.createElement("div");
-  loading.className = "scene-loading";
-  loading.innerHTML = `<div class="scene-loading-status">
-    <p role="status"></p>
-    <button type="button" hidden>Reload room</button>
-    <a hidden>All versions</a>
-  </div>`;
-  const status = loading.querySelector("p")!;
-  const retry = loading.querySelector("button")!;
-  const exit = loading.querySelector("a")!;
+  const recovery = document.createElement("div");
+  recovery.className = "scene-recovery";
+  recovery.hidden = true;
+  recovery.innerHTML = `<p role="status">This room couldn’t open.</p>
+    <button type="button">Reload room</button>
+    <a>All versions</a>`;
+  const retry = recovery.querySelector("button")!;
+  const exit = recovery.querySelector("a")!;
   exit.href = sitePath("../");
-  root.append(loading, controls);
+  root.after(controls, recovery);
 
   let rooms: HTMLElement[] = [];
   let active: HTMLElement | undefined;
-  let pending: Landing | undefined;
+  let requested: HTMLElement | undefined;
+  let landing: Landing | undefined;
   let visited = "";
   let timeout = 0;
   let landingFrame = 0;
@@ -102,9 +107,9 @@ export function mountSceneViewport(root: HTMLElement) {
   }
 
   function finishLanding() {
-    if (!active || !pending || !active.matches(readyScene)) return;
-    const { target, focus } = pending;
-    pending = undefined;
+    if (!active || !landing || !active.matches(readyScene)) return;
+    const { target, focus } = landing;
+    landing = undefined;
     if (!active.contains(target)) return;
     const heading = target.querySelector<HTMLElement>("h1, h2, h3") ?? target;
     if (target === active) root.scrollTop = 0;
@@ -118,60 +123,110 @@ export function mountSceneViewport(root: HTMLElement) {
     }
   }
 
-  function syncPresentation() {
-    if (!active) return;
-    const ready = active.matches(readyScene);
-    active.inert = !ready;
-    active.toggleAttribute("data-scene-ready", ready);
-    if (loading.hidden === ready) return;
-    loading.hidden = ready;
+  function clearRecovery() {
     clearTimeout(timeout);
-    retry.hidden = true;
-    exit.hidden = true;
-    if (ready) {
-      cancelAnimationFrame(landingFrame);
-      landingFrame = requestAnimationFrame(finishLanding);
-      return;
-    }
-    status.textContent = `Loading ${roomLabel(active)}…`;
+    recovery.hidden = true;
+  }
+
+  function allowRecovery() {
+    clearRecovery();
     timeout = window.setTimeout(() => {
-      status.textContent = "This room is taking longer than expected.";
-      retry.hidden = false;
-      exit.hidden = false;
+      recovery.hidden = false;
     }, 8000);
   }
 
   const renderer = new MutationObserver(syncPresentation);
+  const rendererOptions = {
+    attributes: true,
+    attributeFilter: [
+      "data-press-live",
+      "data-floor-live",
+      "data-hall-live",
+      "data-company-room",
+      "data-testimonial-world",
+    ],
+  };
 
-  function select(room: HTMLElement, landing?: Landing) {
-    pending = landing;
-    if (room !== active) {
+  function observeRooms() {
+    renderer.disconnect();
+    if (active) renderer.observe(active, rendererOptions);
+    if (requested && requested !== active)
+      renderer.observe(requested, rendererOptions);
+  }
+
+  function hide(room: HTMLElement) {
+    room.hidden = true;
+    room.inert = true;
+    delete room.dataset.scenePreparing;
+    delete room.dataset.sceneReady;
+    room.dispatchEvent(new Event("found42sceneleave"));
+  }
+
+  function syncPresentation() {
+    if (
+      active &&
+      !active.matches(readyScene) &&
+      active.hasAttribute("data-scene-ready")
+    ) {
+      active.inert = true;
+      delete active.dataset.sceneReady;
+      preview.show(active.id, location.hash);
+      allowRecovery();
+    }
+    const room = requested;
+    if (!room?.matches(readyScene)) return;
+    if (room === active && room.hasAttribute("data-scene-ready")) {
+      finishLanding();
+      return;
+    }
+    if (active && active !== room) hide(active);
+    active = room;
+    delete room.dataset.scenePreparing;
+    room.dataset.sceneReady = "";
+    room.inert = false;
+    clearRecovery();
+    observeRooms();
+    if (landing) root.scrollTop = 0;
+    finishLanding();
+    // Reading geometry can change between staging and the first live paint.
+    cancelAnimationFrame(landingFrame);
+    landingFrame = requestAnimationFrame(() => preview.reveal());
+  }
+
+  function select(room: HTMLElement, destination: Landing) {
+    landing = destination;
+    if (room !== requested) {
       cancelAnimationFrame(landingFrame);
-      renderer.disconnect();
-      active = room;
-      for (const candidate of rooms) {
-        candidate.hidden = candidate !== room;
-        candidate.inert = candidate !== room;
+      const superseded = requested;
+      requested = room;
+      if (superseded && superseded !== active) hide(superseded);
+      if (active && room !== active && preview.freeze(active)) {
+        hide(active);
+        active = undefined;
       }
-      root.scrollTop = 0;
       const index = rooms.indexOf(room);
       roomSelect.value = room.id;
       previousButton.disabled = index === 0;
       nextButton.disabled = index === rooms.length - 1;
-      loading.hidden = !room.matches(readyScene);
-      renderer.observe(room, {
-        attributes: true,
-        attributeFilter: [
-          "data-press-live",
-          "data-floor-live",
-          "data-hall-live",
-          "data-company-room",
-          "data-testimonial-world",
-        ],
-      });
+      if (room !== active) {
+        room.dataset.scenePreparing = "";
+        room.inert = true;
+        room.hidden = false;
+        room.dispatchEvent(new Event("found42sceneprepare"));
+      }
+      observeRooms();
+      if (!room.matches(readyScene)) {
+        if (!active?.hasAttribute("data-scene-ready")) {
+          const fragment = location.hash.slice(1);
+          preview.show(
+            room.id,
+            pressStops.has(fragment) ? fragment : destination.target.id,
+          );
+        }
+        allowRecovery();
+      } else clearRecovery();
     }
     syncPresentation();
-    if (room.matches(readyScene)) finishLanding();
   }
 
   function visit({ target, focus }: Landing) {
@@ -187,7 +242,7 @@ export function mountSceneViewport(root: HTMLElement) {
 
   function fragmentTarget() {
     const fragment = location.hash.slice(1);
-    if (pressStops.has(fragment)) return rooms[0];
+    if (!fragment || pressStops.has(fragment)) return rooms[0];
     try {
       return document.getElementById(decodeURIComponent(fragment)) ?? rooms[0];
     } catch {
@@ -229,7 +284,9 @@ export function mountSceneViewport(root: HTMLElement) {
     roomSelect.replaceChildren(
       ...rooms.map((room) => new Option(roomLabel(room), room.id)),
     );
-    active = undefined;
+    if (active && !rooms.includes(active)) active = undefined;
+    requested = undefined;
+    for (const room of rooms) if (room !== active) hide(room);
     visited = "";
     // In-document route swaps keep the original camera until its handoff lands.
     const target = event ? rooms[0] : fragmentTarget();
@@ -251,9 +308,9 @@ export function mountSceneViewport(root: HTMLElement) {
     "click",
     (event) => {
       const button = event.target;
-      if (!(button instanceof HTMLButtonElement) || !active) return;
+      if (!(button instanceof HTMLButtonElement) || !requested) return;
       const target =
-        rooms[rooms.indexOf(active) + Number(button.dataset.sceneDirection)];
+        rooms[rooms.indexOf(requested) + Number(button.dataset.sceneDirection)];
       if (target) navigate(target);
     },
     { signal },
@@ -331,6 +388,9 @@ export function mountSceneViewport(root: HTMLElement) {
     renderer.disconnect();
     clearTimeout(timeout);
     cancelAnimationFrame(landingFrame);
+    preview.dispose();
+    controls.remove();
+    recovery.remove();
     controllers.delete(root);
     delete root.dataset.immersive;
   };

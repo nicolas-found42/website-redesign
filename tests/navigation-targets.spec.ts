@@ -78,7 +78,9 @@ test("portfolio-company review selection saves the live route's context", async 
   await page.goto("/industries/portfolio-companies/?review");
   const opening = await waitForRoom(page);
   await page.getByRole("button", { name: "Add feedback" }).click();
-  await opening.getByRole("link", { name: /Explore training tracks/ }).click();
+  await opening
+    .getByRole("link", { name: /Explore training tracks/ })
+    .press("Enter");
   const form = page.getByRole("dialog");
   await form.getByLabel("Your name").fill("Route review test");
   await form

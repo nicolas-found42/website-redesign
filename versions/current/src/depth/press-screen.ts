@@ -6,6 +6,7 @@ import {
   type PressScreen,
 } from "./press-frame";
 import type { PressAsset } from "./press-view";
+import { retainScenePainter } from "./scene-frame";
 
 const OPEN_TIMEOUT = 12_000;
 const FIRST_FRAME_TIMEOUT = 18_000;
@@ -151,7 +152,12 @@ export async function openPressScreen(
   surface.addEventListener("webglcontextlost", onLost, { once: true });
   return {
     canvas: surface,
-    render: (shot) => Promise.resolve().then(() => renderShot(view, shot)),
+    render: (shot) =>
+      Promise.resolve().then(() => {
+        const result = renderShot(view, shot);
+        retainScenePainter(surface, () => renderShot(view, shot));
+        return result;
+      }),
     dispose: () => view.dispose(),
   };
 }

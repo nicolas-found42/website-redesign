@@ -1,6 +1,6 @@
 /**
- * Emits a metadata-bearing entry shell for each Current route. The browser
- * mounts the experience when its module is available.
+ * Gives each Current route its first scene frame and metadata. The browser
+ * replaces the frame with the live scene after its renderer presents.
  */
 import { createServer } from "vite";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
@@ -13,6 +13,13 @@ const escapeHtml = (value) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
 
+async function inlineStill(path) {
+  const name = posix.basename(path);
+  const file = new URL(`./first-frames/${name}`, import.meta.url);
+  const frame = await readFile(file);
+  return `url('data:image/webp;base64,${frame.toString("base64")}')`;
+}
+
 export default async function prerender({ slug, outDir }) {
   const base = `/website-redesign/${slug}/`;
   const server = await createServer({
@@ -22,6 +29,10 @@ export default async function prerender({ slug, outDir }) {
   });
   try {
     const { pageMeta } = await server.ssrLoadModule("/src/pages.ts");
+    const { scenePoster, sceneEntryPosters } = await server.ssrLoadModule(
+      "/src/depth/scene-posters.ts",
+    );
+    const opening = scenePoster("opening", "");
     const hub = posix.normalize(`${base}../`);
     const template = await readFile(resolve(outDir, "index.html"), "utf8");
     for (const route of [...Object.keys(pageMeta), "404"]) {
@@ -32,7 +43,21 @@ export default async function prerender({ slug, outDir }) {
             description: "This destination is not part of the Found42 preview.",
           }
         : pageMeta[route];
+      const poster = missing ? opening : scenePoster("opening", route);
+      if (!poster)
+        throw new Error(`Missing entry scene for Current route "${route}"`);
+      const [landscape, portrait] = await Promise.all([
+        inlineStill(poster.landscape),
+        inlineStill(poster.portrait),
+      ]);
       const entry = template
+        .replaceAll(opening.landscape, () => poster.landscape)
+        .replaceAll(opening.portrait, () => poster.portrait)
+        .replace(
+          'data-entry-poses="{}"',
+          () =>
+            `data-entry-poses="${escapeHtml(JSON.stringify(sceneEntryPosters(route)))}" style="--entry-first-landscape:${landscape};--entry-first-portrait:${portrait}"`,
+        )
         .replace(
           /(<a\s+data-entry-hub\s+href=")[^"]*/s,
           (_, before) => `${before}${hub}`,

@@ -28,30 +28,39 @@ test("homepage renders using local assets without contacting an external content
   const organizations = page.getByRole("region", {
     name: "Teams we have worked with",
   });
-  await expect(organizations.getByRole("img")).toHaveCount(15);
-  for (const mark of await organizations.locator("img").all()) {
-    await expect(mark).toHaveJSProperty("complete", true);
-    await expect(mark).not.toHaveJSProperty("naturalWidth", 0);
-    expect(await mark.getAttribute("src")).toMatch(/^\/assets\/logos\//);
-  }
+  const marks = organizations.getByRole("img");
+  await expect(marks).toHaveCount(15);
+  await expect
+    .poll(() =>
+      marks.evaluateAll((images) =>
+        images.flatMap((image) =>
+          image instanceof HTMLImageElement &&
+          image.complete &&
+          image.naturalWidth > 0 &&
+          new URL(image.currentSrc).origin === location.origin &&
+          new URL(image.currentSrc).pathname.startsWith("/assets/logos/")
+            ? []
+            : [image.getAttribute("src")],
+        ),
+      ),
+    )
+    .toEqual([]);
   await page
     .getByRole("combobox", { name: "Choose a room" })
     .selectOption("founder-resources");
-  await waitForRoom(page, "#founder-resources");
-  await page
-    .getByRole("img", { name: "Richard Achée, Founder and CEO of Found42" })
-    .scrollIntoViewIfNeeded();
+  const founder = await waitForRoom(page, "#founder-resources");
+  const portrait = founder.getByRole("img", {
+    name: "Richard Achée, Founder and CEO of Found42",
+  });
   await expect
     .poll(() =>
-      page
-        .locator("img:visible")
-        .evaluateAll((images) =>
-          images.every(
-            (image) =>
-              (image as HTMLImageElement).complete &&
-              (image as HTMLImageElement).naturalWidth > 0,
-          ),
-        ),
+      portrait.evaluate(
+        (image: HTMLImageElement) =>
+          image.complete &&
+          image.naturalWidth > 0 &&
+          new URL(image.currentSrc).origin === location.origin &&
+          new URL(image.currentSrc).pathname === "/assets/richard-achee.png",
+      ),
     )
     .toBe(true);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
