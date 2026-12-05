@@ -29,6 +29,7 @@ import { openWorldDirectory } from "./world-directory";
 import { openPortraitRelief } from "./portrait-relief";
 import { directoryMotion } from "./directory-motion";
 import { joinSharedHousing } from "./shared-housing";
+import { keepReadingPosition } from "./keep-reading-position";
 
 const typeNodes =
   "h1, h2, h3, h4, p, dt, dd, li:not(:has(a)), figcaption, summary, a";
@@ -566,8 +567,14 @@ export async function prepareReadingHall(
     housingOffset = rect.top;
     renderer.render(scene, camera);
     covered = { start, end: start + full };
-    hall.dataset.hallLive = "";
-    if (directory) hall.dataset.worldMounted = "";
+    if (
+      !hall.hasAttribute("data-hall-live") ||
+      (directory && !hall.hasAttribute("data-world-mounted"))
+    )
+      keepReadingPosition(hall, () => {
+        hall.dataset.hallLive = "";
+        if (directory) hall.dataset.worldMounted = "";
+      });
     if (directory && directoryVisible) {
       for (const control of keys) {
         const item = directory.locate(control.dataset.worldKey!);
@@ -691,8 +698,11 @@ export async function prepareReadingHall(
     hall.removeEventListener("toggle", opened, true);
     window.removeEventListener("scroll", request);
     window.removeEventListener("resize", changed);
-    delete hall.dataset.hallLive;
-    delete hall.dataset.worldMounted;
+    if (hall.isConnected && hall.hasAttribute("data-hall-live"))
+      keepReadingPosition(hall, () => {
+        delete hall.dataset.hallLive;
+        delete hall.dataset.worldMounted;
+      });
     progress.reset();
     directory?.dispose();
     for (const [source, part] of portraits) {

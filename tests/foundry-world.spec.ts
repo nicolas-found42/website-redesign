@@ -372,12 +372,14 @@ test("the entrance finishes loading without moving an open inquiry [production]"
     await gate;
     await route.continue();
   });
+  const openingModel = page.waitForRequest("**/foundry-landscape.glb");
   try {
     await page.goto(current + "resources/");
+    await openingModel;
     await page
-      .locator(".opening-ledger[data-hall-live]")
+      .locator(".opening-ledger")
       .getByRole("link", { name: /Talk to our team/ })
-      .click();
+      .press("Enter");
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     const before = await page.evaluate(() => scrollY);

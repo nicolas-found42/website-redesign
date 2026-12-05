@@ -49,6 +49,8 @@ for (const [route, required] of Object.entries(liveStates)) {
   test(`the current route ${route} exercises its live migration states`, async ({
     page,
   }) => {
+    // Resources opens all three workflow outcomes and retakes the assessment.
+    if (route === "/resources/") test.setTimeout(60_000);
     const response = await page.goto(route);
     expect(response?.ok()).toBe(true);
     const observed = new Set<string>(["initial"]);

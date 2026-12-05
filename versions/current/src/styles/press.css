@@ -18,7 +18,8 @@
 
 [data-press-sizing] .press-stage {
   position: absolute;
-  visibility: hidden;
+  opacity: 0.001;
+  pointer-events: none;
 }
 
 .press-stage :is(canvas, picture, img) {
@@ -376,11 +377,11 @@
 [data-world-open] [data-press-key] {
   pointer-events: none;
 }
-html:has(#app [data-world-mounted]) {
+html:has(body:not([data-native-chrome-press]) #app [data-world-mounted]) {
   scroll-padding-top: 0;
 }
 
-body:has(#app [data-world-mounted])
+body:not([data-native-chrome-press]):has(#app [data-world-mounted])
   :is(#found42-hub-strip, #app > .site-header, .preview-note) {
   position: absolute;
   width: 1px;
@@ -412,11 +413,6 @@ body:has(#app [data-world-mounted])
   pointer-events: none;
 }
 
-/* The first worker frame must have a visible surface in the compositor. */
-#app [data-press-sizing] .press-stage {
-  position: relative;
-  visibility: visible;
-}
 #app .contact[data-press-live] {
   padding: 0;
   background: none;

@@ -14,6 +14,7 @@ import {
 import { inquirySection } from "./homepage/inquiry";
 import { mountServices } from "./homepage/services-behaviour";
 import { mountPress } from "./depth/press";
+import { trackNativePress } from "./depth/native-press";
 import { mountModeledSurface } from "./depth/modeled-surface";
 import { mountExhibits } from "./depth/exhibit";
 import { reviewRequested } from "@shared/review/activation";
@@ -244,6 +245,7 @@ export function mountPage(
 
   /* ── The scroll-linked services sequence ── */
   const review = reviewRequested();
+  if (!review) disposers.push(trackNativePress(root));
   if (root.querySelector("[data-workshop-floor]"))
     disposers.push(mountServices(root, { motionPreference, review }));
 

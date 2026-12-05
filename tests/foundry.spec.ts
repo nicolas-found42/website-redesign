@@ -87,6 +87,92 @@ test("a delayed first model frame still enters the 3D press [production]", async
   ).toBeVisible({ timeout: 20_000 });
 });
 
+test("a late 3D entrance keeps a pressed scorecard key in place [production]", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const outline = "**/space-grotesk-reading.json";
+  let release!: () => void;
+  const pending = new Promise<void>((resume) => (release = resume));
+  await page.route(outline, async (route) => {
+    await pending;
+    await route.continue();
+  });
+  const requested = page.waitForRequest(outline);
+  await page.goto(version + "resources/", { waitUntil: "domcontentloaded" });
+  try {
+    await requested;
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const answer = page.getByRole("button", { name: "ChatGPT", exact: true });
+    await answer.scrollIntoViewIfNeeded();
+    const before = await answer.boundingBox();
+    if (!before) throw new Error("The scorecard key has no bounds.");
+    await page.mouse.move(
+      before.x + before.width / 2,
+      before.y + before.height / 2,
+    );
+    await page.mouse.down();
+    release();
+    await expect(
+      page.locator("#scorecard[data-hall-live] > canvas"),
+    ).toBeVisible();
+    await expect(
+      page.locator("#scorecard-app[data-scorecard-proof] canvas"),
+    ).toBeVisible();
+    const after = await answer.boundingBox();
+    expect(Math.abs((after?.y ?? Infinity) - before.y)).toBeLessThanOrEqual(2);
+    await page.mouse.up();
+    await expect(page.getByText("Question 2 of 18")).toBeVisible();
+  } finally {
+    release();
+  }
+});
+
+test("the live entrance preserves a native navigation click already in progress [production]", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 720 });
+  let release!: () => void;
+  const loading = new Promise<void>((resume) => (release = resume));
+  await page.route(
+    /\/(?:foundry-landscape\.glb|space-grotesk-reading\.json)$/,
+    async (route) => {
+      await loading;
+      try {
+        await route.continue();
+      } catch {
+        // The preserved navigation can leave before an asset finishes.
+      }
+    },
+  );
+  await page.goto(version + "resources/", { waitUntil: "domcontentloaded" });
+  try {
+    const services = page
+      .getByRole("banner")
+      .getByRole("link", { name: "Services", exact: true });
+    const bounds = await services.boundingBox();
+    if (!bounds) throw new Error("The native navigation has no bounds.");
+    await page.mouse.move(
+      bounds.x + bounds.width / 2,
+      bounds.y + bounds.height / 2,
+    );
+    await page.mouse.down();
+    release();
+    await expect(
+      page
+        .locator(
+          ".page-opening[data-world-mounted] > [data-press-stage] > canvas, .page-opening [data-world-mounted] > canvas",
+        )
+        .first(),
+    ).toBeVisible();
+    await expect(services).toBeInViewport();
+    await page.mouse.up();
+    await expect(page).toHaveURL(version + "services/");
+  } finally {
+    release();
+  }
+});
+
 test("the modeled press follows back, restores focus and opens the work [production]", async ({
   page,
   browserName,
@@ -134,8 +220,25 @@ test("the modeled press follows back, restores focus and opens the work [product
     "data-floor-room",
     "1",
   );
+});
 
+test("the modeled dispatch restores focus and reaches the scorecard [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- This passage uses the worker-backed opening.
+  test.skip(
+    browserName !== "chromium",
+    "Requires the worker-backed press passage.",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 900, height: 550 });
   await page.goto(version + "#press-workflows");
+  const live = page.locator("#hero[data-press-live]");
+  const next = live.getByRole("link", {
+    name: "Explore workflows",
+    exact: true,
+  });
   const dispatch = live.getByRole("link", {
     name: "Free resources",
     exact: true,

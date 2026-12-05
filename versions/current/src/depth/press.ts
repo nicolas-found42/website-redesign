@@ -2,6 +2,8 @@ import { directoryMotion } from "./directory-motion";
 import type { PageMotion } from "../motion-preference";
 import type { PressScreen } from "./press-frame";
 import { connectEditorialRooms } from "./editorial-route";
+import { keepReadingPosition } from "./keep-reading-position";
+import { waitForNativePress } from "./native-press";
 
 const shots = {
   strike: { time: 0, hash: "#hero", label: "Strike bay", focus: "workflows" },
@@ -130,12 +132,18 @@ export function mountPress(
     view?.dispose();
     view = undefined;
     latestFrame = undefined;
-    delete region!.dataset.pressLive;
-    delete region!.dataset.worldMounted;
+    if (
+      region!.hasAttribute("data-press-live") ||
+      region!.hasAttribute("data-press-sizing")
+    )
+      keepReadingPosition(region!, () => {
+        delete region!.dataset.pressLive;
+        delete region!.dataset.worldMounted;
+        delete region!.dataset.pressSizing;
+      });
     shutter.reset();
     for (const control of directoryControls)
       delete control.dataset.worldVisible;
-    delete region!.dataset.pressSizing;
     delete region!.dataset.pressMoving;
     delete region!.dataset.workflows;
     delete region!.dataset.pressRoom;
@@ -199,6 +207,8 @@ export function mountPress(
       })
       .then(async (positions) => {
         if (view === screen && !region!.hasAttribute("data-press-live")) {
+          const pressed = waitForNativePress(region!);
+          if (pressed) await pressed;
           const waiting = inquiryClosed(painting);
           if (waiting) await waiting;
         }
@@ -224,10 +234,7 @@ export function mountPress(
           link.style.setProperty("--press-key-height", `${position.height}px`);
         }
         const operable = positions[expanded ? "directory-close" : "directory"];
-        if (operable) {
-          region!.dataset.worldMounted = "";
-          shutter.presented(expanded);
-        }
+        if (operable) shutter.presented(expanded);
         for (const control of directoryControls) {
           const position = positions[control.dataset.worldKey!];
           if (!position) {
@@ -263,9 +270,16 @@ export function mountPress(
             status!.textContent = label;
           const focus = pendingFocus;
           pendingFocus = undefined;
-          delete region!.dataset.pressSizing;
           delete region!.dataset.pressMoving;
-          region!.dataset.pressLive = "";
+          if (
+            !region!.hasAttribute("data-press-live") ||
+            (operable && !region!.hasAttribute("data-world-mounted"))
+          )
+            keepReadingPosition(region!, () => {
+              if (operable) region!.dataset.worldMounted = "";
+              delete region!.dataset.pressSizing;
+              region!.dataset.pressLive = "";
+            });
           if (editorialArrival) {
             editorialArrival = false;
             editorial?.land();
