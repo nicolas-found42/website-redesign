@@ -15,8 +15,10 @@ export async function waitForRoom(page: Page, selector?: string) {
 }
 
 export async function openDirectory(page: Page) {
+  // Feedback and route tests use the projected keys without timing the shutter.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const room = await waitForRoom(page);
-  await room.getByRole("button", { name: "Site directory" }).click();
+  await room.getByRole("button", { name: "Site directory" }).press("Enter");
   const directory = room.getByRole("navigation", { name: "Found42 directory" });
   await expect(
     directory.getByRole("button", { name: "Close directory" }),

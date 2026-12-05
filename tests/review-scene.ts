@@ -19,7 +19,9 @@ export async function showReviewTarget(page: Page, target: Locator) {
       { timeout: 20_000 },
     );
   }
-  await target.scrollIntoViewIfNeeded();
+  await target.evaluate((element) =>
+    element.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
 }
 
 export async function sceneServiceLink(page: Page) {
