@@ -23,6 +23,10 @@ import { castRoomCopy } from "./world-copy";
 import { openWorldDirectory } from "./world-directory";
 import { sitePath } from "../paths";
 import { applyFoundryLight, loadFoundryLight } from "./foundry-light";
+import {
+  followDispatchCase,
+  openDispatchThreshold,
+} from "./dispatch-threshold";
 
 export type PressDimensions = { width: number; height: number; ratio: number };
 export type PressKey = Pick<DOMRect, "left" | "top" | "width" | "height">;
@@ -43,6 +47,7 @@ export async function preparePress(
   canvas?: HTMLCanvasElement | OffscreenCanvas,
   copy?: Readonly<Record<string, string>>,
 ) {
+  const opening = performance.now();
   const url = sitePath(
     `assets/3d/${asset}-${portrait ? "portrait" : "landscape"}.glb`,
   );
@@ -79,11 +84,11 @@ export async function preparePress(
     for (const material of materials) material.dispose();
   };
 
-  const camera = cameras[0];
+  const authoredCamera = cameras[0];
   const shot = animations.find((clip) => clip.name === "opening-to-workflows");
   if (
     signal.aborted ||
-    !(camera instanceof PerspectiveCamera) ||
+    !(authoredCamera instanceof PerspectiveCamera) ||
     !shot ||
     geometry.size === 0
   ) {
@@ -135,6 +140,24 @@ export async function preparePress(
   scene.background = new Color(0x2d2429);
   scene.fog = new Fog(0x2d2429, 20, 33);
   scene.add(model);
+  const carrier = model.getObjectByName("Red_transfer_case");
+  const camera =
+    asset === "foundry" && carrier ? authoredCamera.clone() : authoredCamera;
+  const thresholdRequest = new AbortController();
+  let readyThreshold: Awaited<ReturnType<typeof openDispatchThreshold>>;
+  let threshold: typeof readyThreshold;
+  const gateReady =
+    asset === "foundry" && carrier
+      ? openDispatchThreshold(
+          AbortSignal.any([signal, thresholdRequest.signal]),
+        )
+          .then((loaded) => {
+            if (signal.aborted || thresholdRequest.signal.aborted)
+              loaded?.dispose();
+            else readyThreshold = loaded;
+          })
+          .catch(() => undefined)
+      : undefined;
 
   const spotlight = new DirectionalLight(0xffe7bc, 3.05);
   spotlight.position.set(-4, 9, 7);
@@ -156,6 +179,8 @@ export async function preparePress(
     const illumination = await loadFoundryLight(asset, portrait, signal);
     if (signal.aborted) {
       illumination?.close();
+      thresholdRequest.abort();
+      readyThreshold?.dispose();
       closeScene();
       renderer.dispose();
       throw new Error("The press scene was interrupted.");
@@ -191,6 +216,29 @@ export async function preparePress(
   const directory = await openWorldDirectory(scene, camera, signal).catch(
     () => undefined,
   );
+  // Share the existing startup window with the small companion asset.
+  // A late gate can attach at a rest pose without holding the opening.
+  const gateWindow = 2200 - (performance.now() - opening);
+  if (gateReady && gateWindow > 0)
+    await new Promise<void>((resume) => {
+      const deadline = setTimeout(resume, gateWindow);
+      void gateReady.then(() => {
+        clearTimeout(deadline);
+        resume();
+      });
+    });
+  if (signal.aborted) {
+    thresholdRequest.abort();
+    readyThreshold?.dispose();
+    lighting?.dispose();
+    directory?.dispose();
+    disposeCopy?.();
+    closeScene();
+    spotlight.shadow.dispose();
+    renderer.dispose();
+    signal.throwIfAborted();
+  }
+  const follow = carrier && followDispatchCase(carrier, portrait);
   const mixer = new AnimationMixer(model);
   const action = mixer.clipAction(shot).setLoop(LoopOnce, 0).play();
   action.paused = true;
@@ -236,6 +284,15 @@ export async function preparePress(
     },
     draw(position: number, expanded = 0) {
       const dispatch = Math.max(0, (position - 0.7) / 0.3);
+      const assembly = 0.54;
+      const crossing = Math.max(0, (position - assembly) / (1 - assembly));
+      // Install the gate before or after the crossing, never mid-shot.
+      if (readyThreshold && (crossing === 0 || position === 1)) {
+        threshold = readyThreshold;
+        readyThreshold = undefined;
+        scene.add(threshold.frame);
+        shadedPosition = -1;
+      }
       const narrow =
         portrait && asset === "foundry"
           ? Math.max(
@@ -247,12 +304,19 @@ export async function preparePress(
             )
           : 0;
       camera.zoom = baseZoom * (1 + dispatch * narrow);
-      camera.updateProjectionMatrix();
       action.time = Math.min(shot.duration - 1e-6, shot.duration * position);
       mixer.update(0);
+      threshold?.pose(crossing);
       scene.updateMatrixWorld(true);
+      if (camera !== authoredCamera) {
+        authoredCamera.getWorldPosition(camera.position);
+        authoredCamera.getWorldQuaternion(camera.quaternion);
+        if (threshold && follow) follow(camera, crossing);
+      }
+      camera.updateProjectionMatrix();
       camera.updateMatrixWorld(true);
-      directory?.draw({ width, height }, expanded);
+      const inThreshold = threshold && crossing > 0 && crossing < 1;
+      directory?.draw({ width, height: inThreshold ? 0 : height }, expanded);
       scene.updateMatrixWorld(true);
       if (lighting) lighting.draw(position, camera.position.x);
       else {
@@ -299,6 +363,9 @@ export async function preparePress(
       mixer.uncacheRoot(model);
       lighting?.dispose();
       directory?.dispose();
+      thresholdRequest.abort();
+      readyThreshold?.dispose();
+      threshold?.dispose();
       disposeCopy?.();
       closeScene();
       spotlight.shadow.dispose();

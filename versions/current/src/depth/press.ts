@@ -1,3 +1,4 @@
+import { connectFoundryRoutes } from "./foundry-route";
 import { directoryMotion } from "./directory-motion";
 import type { PageMotion } from "../motion-preference";
 import type { PressScreen } from "./press-frame";
@@ -74,6 +75,8 @@ export function mountPress(
     return region.dataset.pressStart === "dispatch" ? "dispatch" : "strike";
   };
 
+  const foundry =
+    asset === "foundry" ? connectFoundryRoutes(root, region) : undefined;
   const editorial =
     asset === "editorial" ? connectEditorialRooms(root, region) : undefined;
   const hero = asset === "briefing" ? root.querySelector("#hero") : null;
@@ -106,6 +109,7 @@ export function mountPress(
   let keyNames = Array.from(byKey.keys());
   let editorialArrival = false;
   let rebuildVersion = 0;
+  let routeArrival: { url: URL; push: boolean } | undefined;
   const observer = new ResizeObserver(() => size());
 
   function disposeView() {
@@ -140,6 +144,8 @@ export function mountPress(
   function restoreOpening() {
     const next = handoff?.url;
     const arrived = editorialArrival;
+    const nativeArrival = routeArrival;
+    routeArrival = undefined;
     editorialArrival = false;
     const focused = document.activeElement;
     const prior = links.find((link) => link === focused);
@@ -147,6 +153,7 @@ export function mountPress(
     disposeView();
     if (asset === "briefing") region!.dataset.pressUnavailable = "";
     if (arrived) editorial?.land();
+    if (nativeArrival) foundry?.land(nativeArrival.url, nativeArrival.push);
     if (next) {
       location.assign(next);
       return;
@@ -270,6 +277,11 @@ export function mountPress(
             editorialArrival = false;
             editorial?.land();
           }
+          if (routeArrival) {
+            const arrived = routeArrival;
+            routeArrival = undefined;
+            foundry?.land(arrived.url, arrived.push);
+          }
           const focused = document.activeElement;
           const leaving = links.some(
             (link) =>
@@ -382,11 +394,15 @@ export function mountPress(
     }
     const from = current;
     const start = performance.now();
+    const afterAssembly = (time: number) =>
+      Math.max(0, time - shots.assembly.time);
+    const gateTravel =
+      asset === "foundry"
+        ? Math.abs(afterAssembly(from) - afterAssembly(position))
+        : 0;
+    const duration = 3300 * (Math.abs(from - position) + gateTravel);
     function tick(now: number) {
-      const progress = Math.min(
-        1,
-        (now - start) / (3300 * Math.abs(from - position)),
-      );
+      const progress = Math.min(1, (now - start) / duration);
       current = from + (position - from) * progress ** 2 * (3 - 2 * progress);
       if (progress === 1) {
         animation = 0;
@@ -406,7 +422,11 @@ export function mountPress(
     move(time, label, focus);
   }
 
-  function choose(event: MouseEvent, destination: Room) {
+  function choose(
+    event: MouseEvent,
+    destination: Room,
+    source?: HTMLAnchorElement,
+  ) {
     if (
       !view ||
       event.metaKey ||
@@ -417,7 +437,17 @@ export function mountPress(
       return;
     event.preventDefault();
     const fragment = shots[destination].hash;
-    if (location.hash !== fragment) history.pushState(null, "", fragment);
+    if (location.hash !== fragment) {
+      if (foundry)
+        history.replaceState(
+          {
+            foundryScroll: scrollY,
+            foundryKey: source?.dataset.pressKey,
+          },
+          "",
+        );
+      history.pushState({}, "", fragment);
+    }
     travel(destination, byKey.get(shots[destination].focus));
   }
 
@@ -440,8 +470,30 @@ export function mountPress(
     } else editorial.land();
     return true;
   };
+  const enterFoundryRoute = (url: URL, push: boolean, key?: string) => {
+    if (!foundry?.swap(url, push, key)) return false;
+    links = Array.from(
+      region.querySelectorAll<HTMLAnchorElement>("[data-press-key]"),
+    );
+    byKey = new Map(links.map((link) => [link.dataset.pressKey!, link]));
+    keyNames = Array.from(byKey.keys());
+    selected = roomFromHash();
+    if (view && selected !== "chapter") {
+      routeArrival = { url, push };
+      if (shutter.progress) shutter.move(false);
+      scrollTo({ top: 0, behavior: "instant" });
+      const shot = shots[selected];
+      move(shot.time, shot.label, byKey.get(shot.focus));
+    } else foundry?.land(url, push);
+    return true;
+  };
+
   const syncHistory = () => {
-    if (enterEditorialRoom(new URL(location.href), false)) return;
+    const url = new URL(location.href);
+    if (enterFoundryRoute(url, false)) return;
+    if (routeArrival) routeArrival = { url, push: false };
+
+    if (enterEditorialRoom(url, false)) return;
     const destination = roomFromHash();
     if (destination !== "chapter" && selected !== destination)
       travel(destination, byKey.get(shots[destination].focus));
@@ -459,7 +511,7 @@ export function mountPress(
       .get(key)
       ?.addEventListener("click", (event) => choose(event, target), { signal });
   };
-  if (!chapter) {
+  if (!chapter && !foundry) {
     bind("workflows", "assembly");
     bind("dispatch", "dispatch");
     bind("return", "strike");
@@ -483,6 +535,7 @@ export function mountPress(
     (event) => {
       if (
         event.defaultPrevented ||
+        event.button !== 0 ||
         !(event.target instanceof Element) ||
         event.ctrlKey ||
         event.metaKey ||
@@ -491,8 +544,8 @@ export function mountPress(
       )
         return;
       const path =
-        editorial && view
-          ? "[data-press-key], #navigation a, [data-world-directory] a"
+        (editorial || foundry) && view
+          ? "[data-press-key], #navigation a, .brand, [data-world-directory] a"
           : "[data-press-key]";
       const link = event.target.closest<HTMLAnchorElement>(path);
       if (
@@ -507,6 +560,18 @@ export function mountPress(
           `#${story} details`,
         );
         if (details) details.open = true;
+      }
+      if (foundry && view) {
+        const key = link.dataset.pressKey;
+        if (enterFoundryRoute(new URL(link.href), true, key)) {
+          event.preventDefault();
+          return;
+        }
+        const pageIsHome = region.dataset.pressStart !== "dispatch";
+        if (pageIsHome && (key === "workflows" || key === "return-assembly"))
+          return choose(event, "assembly", link);
+        if (pageIsHome && key === "return")
+          return choose(event, "strike", link);
       }
       const across = link.dataset.pressTravel;
       if (!view) return;

@@ -23,7 +23,10 @@ for (const destination of destinations) {
     const pending = new Set<Request>();
     let previousRequests = new Set<Request>();
     let reloading = false;
-    let firstDocument = true;
+    let documentLoads = 0;
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) documentLoads++;
+    });
     page.on("pageerror", (error) => {
       const cancelledModule = Array.from(previousRequests).find(
         (entry) =>
@@ -39,7 +42,7 @@ for (const destination of destinations) {
         // access check during reload. Require the same previously requested
         // asset and check its HTTP status independently below.
         const asset = error.message.match(
-          /\/assets\/(3d\/[\w-]+\.glb) due to access control checks\.$/,
+          /\/assets\/(3d\/(?:[\w-]+\.glb|space-grotesk-(?:outline|reading)\.json)) due to access control checks\.$/,
         )?.[1];
         const url = base + "/assets/" + asset;
         if (
@@ -53,7 +56,7 @@ for (const destination of destinations) {
     });
     page.on("request", (started) => {
       pending.add(started);
-      if (firstDocument) firstDocumentAssets.add(started.url());
+      if (documentLoads < 2) firstDocumentAssets.add(started.url());
     });
     page.on("requestfinished", (finished) => pending.delete(finished));
     page.on("requestfailed", (failed) => {
@@ -83,7 +86,6 @@ for (const destination of destinations) {
     const title = await page.title();
     expect(title).not.toBe("Page not found | Found42");
     previousRequests = new Set(pending);
-    firstDocument = false;
     reloading = true;
     try {
       await page.reload();

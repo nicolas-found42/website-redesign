@@ -35,11 +35,18 @@ const inquiryContext = (context: InquiryContext) => {
 export function mountInteractions(root: HTMLElement) {
   const controller = new AbortController();
   const { signal } = controller;
-  const scoreHost = root.querySelector<HTMLElement>("#scorecard-app");
-  if (scoreHost) mountReadiness(scoreHost, signal);
+  const initialized = new WeakSet<HTMLElement>();
+  const mountWorksheet = () => {
+    const scoreHost = root.querySelector<HTMLElement>("#scorecard-app");
+    if (scoreHost && !initialized.has(scoreHost)) {
+      mountReadiness(scoreHost, signal);
+      initialized.add(scoreHost);
+    }
+  };
+  mountWorksheet();
   let step = 0;
   let answers: number[] = [];
-  const host = root.querySelector<HTMLElement>("#assessment");
+  let host = root.querySelector<HTMLElement>("#assessment");
   function renderAssessment(focus = false) {
     if (!host) return;
     const done = step === questions.length;
@@ -49,6 +56,19 @@ export function mountInteractions(root: HTMLElement) {
     if (focus) host.querySelector("h3")?.focus({ preventScroll: true });
   }
   renderAssessment();
+  if (host) initialized.add(host);
+  root.addEventListener(
+    "foundryroutechange",
+    () => {
+      mountWorksheet();
+      host = root.querySelector<HTMLElement>("#assessment");
+      if (host && !initialized.has(host)) {
+        renderAssessment();
+        initialized.add(host);
+      }
+    },
+    { signal },
+  );
   const dialog = document.createElement("dialog");
   dialog.className = "site-dialog";
   dialog.setAttribute("aria-labelledby", "dialog-title");
@@ -56,6 +76,13 @@ export function mountInteractions(root: HTMLElement) {
   let trigger: HTMLElement | null = null;
   let handoff: AbortController | undefined;
   const close = () => dialog.close();
+  root.addEventListener(
+    "foundryroutechange",
+    () => {
+      if (dialog.open) close();
+    },
+    { signal },
+  );
   /**
    * Opens the inquiry handoff. `data-service` keeps the published name visible
    * in the dialog; `data-interest` is reserved for the live form's domain
@@ -95,7 +122,7 @@ export function mountInteractions(root: HTMLElement) {
     () => {
       handoff?.abort();
       document.body.classList.remove("dialog-open");
-      trigger?.focus();
+      if (trigger?.isConnected) trigger.focus();
     },
     { signal },
   );
