@@ -42,7 +42,7 @@ for (const destination of destinations) {
           reason,
         );
       const graphics =
-        /\/assets\/(press-(render\.worker|screen)-[^/]+\.js|3d\/((foundry|editorial|industries|services|service-floor|departure|briefing|consultation)-(landscape|portrait)\.glb|(foundry|service-floor)-light-(landscape|portrait)\.webp))$/.test(
+        /\/assets\/((press-(render\.worker|screen|view)|RoundedBoxGeometry|three\.module)-[^/]+\.js|3d\/((foundry|editorial|industries|services|service-floor|departure|briefing|consultation)-(landscape|portrait)\.glb|(foundry|service-floor)-light-(landscape|portrait)\.webp))$/.test(
           url,
         );
       if (

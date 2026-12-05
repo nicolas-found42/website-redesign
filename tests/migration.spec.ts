@@ -1,3 +1,4 @@
+import { failOpeningModels } from "./workshop-recovery";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 const routes = [
@@ -132,6 +133,7 @@ test("active resources use published destinations and inactive forms make no req
 test("mobile menu stays readable over ink, exposes direct audience links, and traps keyboard focus", async ({
   page,
 }) => {
+  await failOpeningModels(page.context());
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/industries/private-equity/");

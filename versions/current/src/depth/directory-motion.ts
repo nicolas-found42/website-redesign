@@ -14,7 +14,6 @@ export function directoryMotion(
       const destination = Number(open);
       cancelAnimationFrame(animation);
       stage.dataset.worldMoving = "";
-      stage.dataset.worldOpen = "";
       if (staticMotion()) {
         progress = destination;
         requestFrame();

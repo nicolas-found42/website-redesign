@@ -40,6 +40,7 @@ export function mountWorkshopFloor(
   let request: AbortController | undefined;
   let view: PressScreen | undefined;
   let target = 0;
+  let selectionDuringOpen = false;
   let current = stops[0];
   let pendingFrame = 0;
   let movement = 0;
@@ -165,8 +166,13 @@ export function mountWorkshopFloor(
         delete stage.dataset.floorMoving;
         section.dataset.floorLive = "";
         if (arriving) setLive(true);
-        if (arriving && serviceAnchors.includes(location.hash))
+        if (
+          arriving &&
+          (selectionDuringOpen || serviceAnchors.includes(location.hash))
+        ) {
+          selectionDuringOpen = false;
           section.scrollIntoView({ block: "start", behavior: "instant" });
+        }
       })
       .catch(() => {
         if (view === active) disposeView();
@@ -272,6 +278,28 @@ export function mountWorkshopFloor(
     } else target = destination;
   }
 
+  // A visitor can use the initial service controls before the model is ready.
+  section.addEventListener(
+    "click",
+    (event) => {
+      if (
+        section.hasAttribute("data-floor-live") ||
+        !(event.target instanceof Element)
+      )
+        return;
+      const choice = event.target.closest<HTMLButtonElement>(
+        "button[data-service]",
+      );
+      const index = Number(choice?.dataset.service);
+      if (!Number.isInteger(index) || !stops[index]) return;
+      selectionDuringOpen = true;
+      target = index;
+      current = stops[index];
+      revision++;
+      queue();
+    },
+    { signal },
+  );
   choices.forEach((choice, index) =>
     choice.addEventListener(
       "click",

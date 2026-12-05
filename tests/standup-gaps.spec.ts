@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
+import { failWorkshopModel } from "./workshop-recovery";
 
 /*
  * The stand-up follow-up: the services sequence on a phone, the homepage's
@@ -36,6 +37,7 @@ test("on a phone, a service's drawing arrives as the one before it and settles a
   browser,
 }) => {
   const context = await browser.newContext({ viewport: phone });
+  await failWorkshopModel(context);
   const page = await context.newPage();
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
@@ -57,6 +59,7 @@ test("on a phone, a service's drawing arrives as the one before it and settles a
 test("a portrait service arrives even when its drawing is taller than a short viewport", async ({
   page,
 }) => {
+  await failWorkshopModel(page.context());
   await page.setViewportSize({ width: 628, height: 375 });
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
@@ -81,6 +84,7 @@ test("paused or reduced, every phone drawing is its own composition throughout",
     viewport: phone,
     reducedMotion: "reduce",
   });
+  await failWorkshopModel(context);
   const page = await context.newPage();
   await page.goto("/");
   const own = await labelsOf(page, 1);
@@ -103,6 +107,7 @@ for (const [width, text] of [
       viewport: { width, height: 844 },
       hasTouch: true,
     });
+    await failWorkshopModel(context);
     const page = await context.newPage();
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/#services");
@@ -167,6 +172,7 @@ for (const height of [500, 600])
       viewport: { width: 320, height },
       hasTouch: true,
     });
+    await failWorkshopModel(context);
     const page = await context.newPage();
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/#services");

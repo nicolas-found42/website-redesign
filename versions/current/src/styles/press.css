@@ -356,6 +356,7 @@
   border: 0;
 }
 [data-world-moving] .world-directory > [data-world-key],
+[data-world-moving] [data-press-key],
 [data-world-open] [data-press-key] {
   pointer-events: none;
 }
@@ -371,6 +372,7 @@ body:has(#app [data-world-mounted])
   padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
+  visibility: hidden;
 }
 #app footer.site-footer[data-press-live] {
   padding: 0;
@@ -391,6 +393,7 @@ body:has(#app [data-world-mounted])
   display: none;
 }
 [data-world-open] > :is([data-floor-select], [data-floor-contact]),
+[data-world-moving] > :is([data-floor-select], [data-floor-contact]),
 [data-floor-moving] > :is([data-floor-select], [data-floor-contact]) {
   pointer-events: none;
 }

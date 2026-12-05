@@ -1,3 +1,4 @@
+import { failWorkshopModel } from "./workshop-recovery";
 import { test, expect, type Page } from "@playwright/test";
 
 /**
@@ -75,6 +76,14 @@ const lowContrastText = () => {
     );
     if (!ownText) continue;
     const style = getComputedStyle(element);
+    if (
+      rgba(style.color)[3] === 0 &&
+      (element.matches(
+        "[data-world-key], [data-floor-select], [data-floor-contact]",
+      ) ||
+        element.closest("[data-press-live] [data-press-key]"))
+    )
+      continue;
     const [a, b] = [
       luminance(rgba(style.color)),
       luminance(ground(element)),
@@ -107,6 +116,7 @@ test("#45: every page's text is readable against its own ground", async ({
 test("#45: the services section reads on paper, with a visible current choice", async ({
   page,
 }) => {
+  await failWorkshopModel(page.context());
   await page.setViewportSize(phone);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");

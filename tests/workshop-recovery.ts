@@ -6,3 +6,11 @@ export function failWorkshopModel(context: BrowserContext) {
     route.abort("failed"),
   );
 }
+
+/** Exercise the native navigation and styles after the scene cannot load. */
+export function failOpeningModels(context: BrowserContext) {
+  return context.route(
+    /\/assets\/3d\/(foundry|editorial|industries|services|service-floor|briefing|consultation|departure)-(landscape|portrait)\.glb$/,
+    (route) => route.abort("failed"),
+  );
+}

@@ -1,3 +1,4 @@
+import { failOpeningModels } from "./workshop-recovery";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -110,6 +111,7 @@ test("#33: every filled action reads at 4.5:1 or better, at rest and on hover", 
         : getComputedStyle(el, "::before").backgroundColor,
   });
   for (const route of routes) {
+    await failOpeningModels(page.context());
     await page.goto(route);
     const actions = page.locator(".action:not(.action--ghost)");
     let checked = 0;

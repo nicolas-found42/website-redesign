@@ -104,9 +104,25 @@ export async function preparePress(
     closeScene();
     throw error;
   }
+  const graphics = renderer.getContext();
+  const debugInfo = graphics.getExtension("WEBGL_debug_renderer_info");
+  const adapter: unknown = debugInfo
+    ? graphics.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)
+    : undefined;
+  const software =
+    typeof adapter === "string" &&
+    /swiftshader|llvmpipe|softpipe/i.test(adapter);
+  const pixelBudget = software
+    ? portrait
+      ? 440_000
+      : 620_000
+    : portrait
+      ? 750_000
+      : 2_000_000;
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = PCFShadowMap;
   const scene = new Scene();
   scene.background = new Color(0x2d2429);
@@ -189,6 +205,7 @@ export async function preparePress(
     return projected;
   }
 
+  let shadedPosition = -1;
   return {
     canvas: renderer.domElement,
     resize(frame: PressDimensions) {
@@ -200,7 +217,6 @@ export async function preparePress(
         return;
       ({ width, height } = frame);
       ratio = frame.ratio;
-      const pixelBudget = portrait ? 750_000 : 2_000_000;
       renderer.setPixelRatio(
         Math.min(1.5, frame.ratio, Math.sqrt(pixelBudget / (width * height))),
       );
@@ -235,6 +251,10 @@ export async function preparePress(
       else {
         spotlight.target.position.x = position * 18;
         spotlight.target.updateMatrixWorld();
+      }
+      if (position !== shadedPosition) {
+        renderer.shadowMap.needsUpdate = true;
+        shadedPosition = position;
       }
       renderer.render(scene, camera);
     },

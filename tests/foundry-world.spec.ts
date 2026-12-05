@@ -110,3 +110,40 @@ for (const width of [320, 1366]) {
     await expect(page).toHaveURL(current + "about/");
   });
 }
+
+test("the workshop keeps a service chosen while its model loads [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- This deliberately delays a live WebGL connection.
+  test.skip(browserName !== "chromium", "Requires the live WebGL room.");
+  await page.setViewportSize({ width: 320, height: 568 });
+  let permitModel!: () => void;
+  const modelPermission = new Promise<void>(
+    (resolve) => (permitModel = resolve),
+  );
+  await page.route("**/service-floor-portrait.glb", async (route) => {
+    await modelPermission;
+    await route.continue();
+  });
+  try {
+    await page.goto(current + "services/#services");
+    const stage = page.locator("#services");
+    await stage
+      .getByRole("button", { name: "Automations", exact: true })
+      .click();
+    permitModel();
+    await expect(stage.locator("[data-workshop-floor]")).toHaveAttribute(
+      "data-floor-room",
+      "2",
+      { timeout: 18_000 },
+    );
+    await expect(
+      stage
+        .locator("[data-workshop-floor]")
+        .getByRole("button", { name: "Automations" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  } finally {
+    permitModel();
+  }
+});

@@ -1,3 +1,4 @@
+import { failWorkshopModel } from "./workshop-recovery";
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import {
@@ -215,6 +216,7 @@ test("the industry pages' drawing keeps its words and connections", async ({
 test("each service drawing keeps its words and connections in both shapes", async ({
   page,
 }) => {
+  await failWorkshopModel(page.context());
   await open(page, "/", 1440);
   const services = [
     ["training", "Workshops"],
@@ -408,6 +410,7 @@ test("each audience scene keeps its words, marks, beats and connections", async 
 });
 
 test("nothing draws itself, runs along a line, or loops", async ({ page }) => {
+  await failWorkshopModel(page.context());
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
@@ -949,6 +952,7 @@ test("the teams scene runs four separate role lanes through a labelled human-rev
 test("the contributor workflows use one neutral reviewer icon and no role figures", async ({
   page,
 }) => {
+  await failWorkshopModel(page.context());
   for (const width of [628, 1920]) {
     await open(
       page,

@@ -185,125 +185,139 @@ export async function openWorldDirectory(
     rivet(closed, side * 75 - 2, -26, 14);
   }
 
-  const casing = new Group();
-  expanded.add(casing);
-  const back = casting(
-    casing,
-    "Recessed directory body",
-    [349, 373, 30],
-    11,
-    steel,
-    0,
-    0,
-    -22,
-  );
-  const cavity = casting(
-    casing,
-    "Directory well",
-    [322, 346, 7],
-    6,
-    iron,
-    0,
-    0,
-    -5,
-  );
-  const spine = casting(
-    casing,
-    "Cast center hinge",
-    [8, 302, 23],
-    3,
-    bronze,
-    0,
-    -17,
-    -5,
-  );
-  const sides = [-1, 1].map((side) => {
-    const strut = casting(
+  function buildCabinet() {
+    const casing = new Group();
+    expanded.add(casing);
+    const back = casting(
       casing,
-      "Machined drawer rail",
-      [7, 323, 21],
-      2.7,
-      bronze,
-      0,
-      -7,
-      -2,
-    );
-    const fasteners = new Group();
-    casing.add(fasteners);
-    for (const y of [-169, 161]) rivet(fasteners, 0, y, 1);
-    return { side, strut, fasteners };
-  });
-  const gate = new Group();
-  expanded.add(gate);
-  casting(gate, "Hinged directory cover", [14, 366, 28], 5, steel, 4, 0, -7);
-  casting(gate, "Brass cover edge", [5, 342, 24], 1.9, bronze, 10, 0, -3);
-  const closeKey = latch(
-    expanded,
-    "directory-close",
-    "Close directory",
-    steel,
-    lettering,
-  );
-  const envelope = new Group();
-  expanded.add(envelope);
-  casting(
-    envelope,
-    "Design preview notice in cast frame",
-    [137, 42, 11],
-    3,
-    bronze,
-  );
-  casting(envelope, "Recessed notice stock", [133, 39, 4], 2, ivory, 0, 0, 6);
-  [
-    "Design preview:",
-    "nothing you type here is sent,",
-    "and requested resources",
-    "are not delivered yet.",
-  ].forEach((words, line) => {
-    const cut = new TextGeometry(words, {
-      font,
-      size: line === 0 ? 11 : 8.4,
-      depth: 0.55,
-      curveSegments: 3,
-    });
-    shapes.add(cut);
-    const text = new Mesh(cut, ink);
-    text.position.set(-61, 10 - 9 * line, 8.2);
-    envelope.add(text);
-  });
-  const drawers = routes.map(([id, title], index) => {
-    const drawer = new Group();
-    expanded.add(drawer);
-    const key = latch(
-      drawer,
-      id,
-      title,
-      id === "directory-contact" ? red : ivory,
-      id === "directory-contact" ? lettering : ink,
-    );
-    casting(
-      drawer,
-      "Latch receiver",
-      [keyWidth + 5, keyHeight + 4, 15],
-      5,
+      "Recessed directory body",
+      [349, 373, 30],
+      11,
       steel,
       0,
-      -1,
-      -8,
+      0,
+      -22,
     );
-    return { drawer, key, column: index % 2, row: Math.floor(index / 2) };
-  });
-  const plaque = casting(
-    casing,
-    "Bottom brass threshold",
-    [321, 7, 19],
-    2,
-    bronze,
-    0,
-    -172,
-    0,
-  );
+    const cavity = casting(
+      casing,
+      "Directory well",
+      [322, 346, 7],
+      6,
+      iron,
+      0,
+      0,
+      -5,
+    );
+    const spine = casting(
+      casing,
+      "Cast center hinge",
+      [8, 302, 23],
+      3,
+      bronze,
+      0,
+      -17,
+      -5,
+    );
+    const sides = [-1, 1].map((side) => {
+      const strut = casting(
+        casing,
+        "Machined drawer rail",
+        [7, 323, 21],
+        2.7,
+        bronze,
+        0,
+        -7,
+        -2,
+      );
+      const fasteners = new Group();
+      casing.add(fasteners);
+      for (const y of [-169, 161]) rivet(fasteners, 0, y, 1);
+      return { side, strut, fasteners };
+    });
+    const gate = new Group();
+    expanded.add(gate);
+    casting(gate, "Hinged directory cover", [14, 366, 28], 5, steel, 4, 0, -7);
+    casting(gate, "Brass cover edge", [5, 342, 24], 1.9, bronze, 10, 0, -3);
+    const closeKey = latch(
+      expanded,
+      "directory-close",
+      "Close directory",
+      steel,
+      lettering,
+    );
+    const envelope = new Group();
+    expanded.add(envelope);
+    casting(
+      envelope,
+      "Design preview notice in cast frame",
+      [137, 42, 11],
+      3,
+      bronze,
+    );
+    casting(envelope, "Recessed notice stock", [133, 39, 4], 2, ivory, 0, 0, 6);
+    [
+      "Design preview:",
+      "nothing you type here is sent,",
+      "and requested resources",
+      "are not delivered yet.",
+    ].forEach((words, line) => {
+      const cut = new TextGeometry(words, {
+        font,
+        size: line === 0 ? 11 : 8.4,
+        depth: 0.55,
+        curveSegments: 3,
+      });
+      shapes.add(cut);
+      const text = new Mesh(cut, ink);
+      text.position.set(-61, 10 - 9 * line, 8.2);
+      envelope.add(text);
+    });
+    const drawers = routes.map(([id, title], index) => {
+      const drawer = new Group();
+      expanded.add(drawer);
+      const key = latch(
+        drawer,
+        id,
+        title,
+        id === "directory-contact" ? red : ivory,
+        id === "directory-contact" ? lettering : ink,
+      );
+      casting(
+        drawer,
+        "Latch receiver",
+        [keyWidth + 5, keyHeight + 4, 15],
+        5,
+        steel,
+        0,
+        -1,
+        -8,
+      );
+      return { drawer, key, column: index % 2, row: Math.floor(index / 2) };
+    });
+    const plaque = casting(
+      casing,
+      "Bottom brass threshold",
+      [321, 7, 19],
+      2,
+      bronze,
+      0,
+      -172,
+      0,
+    );
+    return {
+      back,
+      cavity,
+      spine,
+      sides,
+      gate,
+      closeKey,
+      drawers,
+      envelope,
+      plaque,
+    };
+  }
 
+  let cabinet: ReturnType<typeof buildCabinet> | undefined;
   const position = new Vector3();
   const facing = new Quaternion();
   const tilt = new Quaternion();
@@ -365,33 +379,46 @@ export async function openWorldDirectory(
         compactHeight * (0.7 + 0.3 * travel),
         1,
       );
-      back.scale.x = cabinetWidth / 349;
-      cavity.scale.x = (cabinetWidth - 24) / 322;
-      plaque.scale.x = (cabinetWidth - 28) / 321;
-      spine.position.y = -19;
-      for (const { side, strut, fasteners } of sides) {
-        strut.position.x = side * (cabinetWidth / 2 - 12);
-        fasteners.position.x = side * (cabinetWidth / 2 - 12);
-      }
-      gate.position.x = cabinetWidth / 2 - 10;
-      gate.rotation.y = -1.12 * (1 - travel) - 0.19 * travel;
+      if (progress > 0) {
+        const {
+          back,
+          cavity,
+          spine,
+          sides,
+          gate,
+          closeKey,
+          drawers,
+          envelope,
+          plaque,
+        } = (cabinet ??= buildCabinet());
+        back.scale.x = cabinetWidth / 349;
+        cavity.scale.x = (cabinetWidth - 24) / 322;
+        plaque.scale.x = (cabinetWidth - 28) / 321;
+        spine.position.y = -19;
+        for (const { side, strut, fasteners } of sides) {
+          strut.position.x = side * (cabinetWidth / 2 - 12);
+          fasteners.position.x = side * (cabinetWidth / 2 - 12);
+        }
+        gate.position.x = cabinetWidth / 2 - 10;
+        gate.rotation.y = -1.12 * (1 - travel) - 0.19 * travel;
 
-      closeKey.scale.x = Math.min(0.88, columnScale);
-      closeKey.position.set(columnPitch / 2, 150, 3);
-      envelope.position.set(-columnPitch / 2, 150, 2);
-      envelope.scale.x = Math.min(1, (columnPitch - 12) / 137);
-      closeKey.visible = progress > 0.3;
-      for (const { drawer, key, column, row } of drawers) {
-        const side = column === 0 ? -1 : 1;
-        const seated = Math.max(0, Math.min(1, travel * 1.32 - row * 0.079));
-        drawer.scale.x = columnScale;
-        drawer.position.set(
-          side * (columnPitch / 2 - (1 - seated) * 21),
-          86 - row * pitch + (column ? -4 : 2),
-          (1 - seated) * -23 + (column ? -1 : 4) + row * 1.1,
-        );
-        drawer.rotation.y = side * 0.15 * (1 - seated);
-        key.visible = seated > 0.24;
+        closeKey.scale.x = Math.min(0.88, columnScale);
+        closeKey.position.set(columnPitch / 2, 150, 3);
+        envelope.position.set(-columnPitch / 2, 150, 2);
+        envelope.scale.x = Math.min(1, (columnPitch - 12) / 137);
+        closeKey.visible = progress > 0.3;
+        for (const { drawer, key, column, row } of drawers) {
+          const side = column === 0 ? -1 : 1;
+          const seated = Math.max(0, Math.min(1, travel * 1.32 - row * 0.079));
+          drawer.scale.x = columnScale;
+          drawer.position.set(
+            side * (columnPitch / 2 - (1 - seated) * 21),
+            86 - row * pitch + (column ? -4 : 2),
+            (1 - seated) * -23 + (column ? -1 : 4) + row * 1.1,
+          );
+          drawer.rotation.y = side * 0.15 * (1 - seated);
+          key.visible = seated > 0.24;
+        }
       }
       root.updateMatrixWorld(true);
     },

@@ -53,10 +53,9 @@ test("the current routes exercise every live migration state", async ({
     const observed = new Set<string>(["initial"]);
 
     if (route === "/") {
-      await page.getByRole("button", { name: "Menu", exact: true }).click();
       await page
-        .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("link", { name: /Talk to us/ })
+        .locator("#hero")
+        .getByRole("link", { name: "Talk to us", exact: true })
         .click();
       await expect(page.getByRole("dialog")).toBeVisible();
       observed.add("contact");
