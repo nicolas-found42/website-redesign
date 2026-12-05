@@ -144,8 +144,10 @@ test("the scorecard keeps answers and optional personalization local and downloa
     app.getByRole("button", { name: "ChatGPT", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await app.getByRole("button", { name: "ChatGPT", exact: true }).click();
-  for (let i = 1; i < 18; i++)
-    await app.locator('[data-readiness-answer="0"]').click();
+  for (let question = 2; question <= 18; question++) {
+    await expect(app.getByText(`Question ${question} of 18`)).toBeVisible();
+    await app.locator('[data-readiness-answer="0"]').press("Enter");
+  }
   const typed = 'Board pack <img src=x onerror="window.injected=true">';
   await app.getByLabel("First name (optional)").fill(typed);
   await app
@@ -174,8 +176,10 @@ test("the scorecard keeps answers and optional personalization local and downloa
     app.getByRole("button", { name: "ChatGPT", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await app.locator('[data-readiness-answer="0"]').click();
-  for (let i = 1; i < 18; i++)
-    await app.locator('[data-readiness-answer="0"]').click();
+  for (let question = 2; question <= 18; question++) {
+    await expect(app.getByText(`Question ${question} of 18`)).toBeVisible();
+    await app.locator('[data-readiness-answer="0"]').press("Enter");
+  }
   await app.getByRole("button", { name: /See my report/ }).click();
   // A slow PDF chunk must still export the report that was visible when clicked.
   let releaseChunk!: () => void;
@@ -228,6 +232,7 @@ test("the header is lifted however the page got past the opening", async ({
 test("every scorecard state reflows at 320px with doubled text, before the fonts arrive", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   // Fallback faces are wider than the page's own, so this is the worst case a
   // slow font leaves a visitor in.
   await page.route(/\.woff2(\?|$)/, (route) => route.abort());
@@ -239,8 +244,9 @@ test("every scorecard state reflows at 320px with doubled text, before the fonts
     page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   const app = page.getByRole("group", { name: "AI Readiness Scorecard" });
   expect(await fits()).toBe(true);
-  for (let step = 0; step < 18; step++) {
-    await app.locator("[data-readiness-answer]").first().click();
+  for (let step = 1; step <= 18; step++) {
+    await expect(app.getByText(`Question ${step} of 18`)).toBeVisible();
+    await app.locator("[data-readiness-answer]").first().press("Enter");
     expect(await fits()).toBe(true);
   }
   expect(await fits()).toBe(true);

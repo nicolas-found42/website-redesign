@@ -26,30 +26,31 @@ test("every manifest item targets a known page", () => {
   expect(orphans).toEqual([]);
 });
 
-test("the current routes exercise every live migration state", async ({
-  page,
-}) => {
-  const expected: Record<string, readonly string[]> = {
-    "/": ["initial", "contact"],
-    "/resources/": [
-      "initial",
-      "assessment-question-1",
-      "assessment-question-2",
-      "assessment-question-3",
-      "assessment-question-4",
-      "assessment-result-0",
-      "assessment-result-1",
-      "assessment-result-2",
-    ],
-    "/services/": ["initial"],
-    "/industries/private-equity/": ["initial"],
-    "/industries/b2b-saas/": ["initial"],
-    "/about/": ["initial"],
-    "/blog/": ["initial"],
-  };
+const liveStates: Record<string, readonly string[]> = {
+  "/": ["initial", "contact"],
+  "/resources/": [
+    "initial",
+    "assessment-question-1",
+    "assessment-question-2",
+    "assessment-question-3",
+    "assessment-question-4",
+    "assessment-result-0",
+    "assessment-result-1",
+    "assessment-result-2",
+  ],
+  "/services/": ["initial"],
+  "/industries/private-equity/": ["initial"],
+  "/industries/b2b-saas/": ["initial"],
+  "/about/": ["initial"],
+  "/blog/": ["initial"],
+};
 
-  for (const [route, required] of Object.entries(expected)) {
-    await page.goto(route);
+for (const [route, required] of Object.entries(liveStates)) {
+  test(`the current route ${route} exercises its live migration states`, async ({
+    page,
+  }) => {
+    const response = await page.goto(route);
+    expect(response?.ok()).toBe(true);
     const observed = new Set<string>(["initial"]);
 
     if (route === "/") {
@@ -63,25 +64,32 @@ test("the current routes exercise every live migration state", async ({
     }
 
     if (route === "/resources/") {
-      await page.locator(".workflow-preview summary").click();
+      const disclosure = page.locator(".workflow-preview");
+      await disclosure.locator("summary").press("Enter");
+      await expect(disclosure).toHaveAttribute("open", "");
       const host = page.locator("#assessment");
       for (let step = 1; step <= 4; step += 1) {
+        await expect(host.locator(".assessment-rail")).toContainText(
+          `${step} / 4`,
+        );
         observed.add(`assessment-question-${step}`);
-        await host.locator("[data-answer]").first().click();
+        await host.locator("[data-answer]").first().press("Enter");
       }
+      await expect(host.locator("[data-retake]")).toBeVisible();
       observed.add("assessment-result-0");
       for (let branch = 1; branch <= 2; branch += 1) {
-        await host.locator("[data-retake]").click();
+        await host.locator("[data-retake]").press("Enter");
         for (let step = 0; step < 4; step += 1)
-          await host.locator("[data-answer]").nth(branch).click();
+          await host.locator("[data-answer]").nth(branch).press("Enter");
+        await expect(host.locator("[data-retake]")).toBeVisible();
         observed.add(`assessment-result-${branch}`);
       }
     }
 
     for (const state of required)
       expect(observed, `${route}: ${state}`).toContain(state);
-  }
-});
+  });
+}
 
 test("historical records that no longer describe a current state are explicit", () => {
   const course = manifest.items.filter((item) => item.state === "course");

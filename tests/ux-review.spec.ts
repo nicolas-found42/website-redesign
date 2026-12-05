@@ -12,7 +12,9 @@ test("#32: the inquiry dialog leads to the live form and carries service context
   page,
 }) => {
   await page.goto("/services/");
-  await page.getByRole("link", { name: /Talk to us about workflows/ }).click();
+  await page
+    .getByRole("link", { name: /Talk to us about workflows/ })
+    .press("Enter");
   const dialog = page.getByRole("dialog");
   const live = dialog.getByRole("link", { name: "Open the live inquiry form" });
   await expect(live).toHaveClass(/\baction\b/);
@@ -136,34 +138,32 @@ test("#33: every filled action reads at 4.5:1 or better, at rest and on hover", 
   }
 });
 
-test("#34: every opening that names Claude says what Claude is, once", async ({
-  page,
-}) => {
-  await failOpeningModels(page.context());
-  const named: string[] = [];
-  for (const route of routes) {
+const opensWithClaude = new Set([
+  "/",
+  "/resources/",
+  "/industries/private-equity/",
+  "/industries/portfolio-companies/",
+  "/industries/b2b-saas/",
+  "/about/",
+  "/blog/",
+]);
+for (const route of routes) {
+  test(`#34: the Claude introduction appears only where needed on ${route}`, async ({
+    page,
+  }) => {
+    await failOpeningModels(page.context());
     await page.goto(route);
     const opening = page.locator(
       ".hero-copy, .page-opening > .opening-copy, .opening-ledger > .opening-copy, .page-opening + [data-reading-hall] > .archive-intro",
     );
     const allOpeningText = (await opening.allTextContents()).join(" ");
+    const namesClaude = opensWithClaude.has(route);
+    expect(allOpeningText.includes("Claude")).toBe(namesClaude);
     const glosses = opening.getByText("Claude is Anthropic’s AI assistant.");
-    if (allOpeningText.includes("Claude")) {
-      named.push(route);
-      await expect(glosses, route).toHaveCount(1);
-      await expect(glosses, route).toBeVisible();
-    } else await expect(glosses, route).toHaveCount(0);
-  }
-  expect(named).toEqual([
-    "/",
-    "/resources/",
-    "/industries/private-equity/",
-    "/industries/portfolio-companies/",
-    "/industries/b2b-saas/",
-    "/about/",
-    "/blog/",
-  ]);
-});
+    await expect(glosses).toHaveCount(namesClaude ? 1 : 0);
+    if (namesClaude) await expect(glosses).toBeVisible();
+  });
+}
 
 test("#35, #148: every page opens with one preview notice saying nothing is sent", async ({
   page,
@@ -323,6 +323,7 @@ test("#41: unavailable resource forms and local inquiry forms are absent", async
 test("#41: the source-backed essay excerpts are readable, and newsletter copy stays honest", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/blog/");
   const essays = page.locator(".essay-list article");

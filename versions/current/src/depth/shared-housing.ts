@@ -240,11 +240,17 @@ function createHousing(
     };
     if (
       next.width !== size.width ||
-      Math.abs(next.top - size.top) > 0.75 ||
+      next.top > size.top ||
       Math.abs(next.joint - size.joint) > 0.75 ||
-      Math.abs(next.bottom - size.bottom) > 0.75
-    )
-      assemble(next);
+      next.bottom < size.bottom
+    ) {
+      // A changing worksheet borrows space inside the same wall casting.
+      assemble({
+        ...next,
+        top: next.top + viewportHeight,
+        bottom: next.bottom - viewportHeight,
+      });
+    }
 
     const distance = viewportHeight / (2 * tangent);
     camera.position.set(

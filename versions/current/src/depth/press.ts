@@ -321,6 +321,22 @@ export function mountPress(
         },
         copy,
       );
+      // Inserting the opening can move the content behind an active dialog.
+      const dialog =
+        root.querySelector<HTMLDialogElement>(".site-dialog[open]");
+      if (dialog && !loading.signal.aborted) {
+        await new Promise<void>((resume) => {
+          const ready = () => {
+            loading.signal.removeEventListener("abort", ready);
+            resume();
+          };
+          dialog.addEventListener("close", ready, {
+            once: true,
+            signal: loading.signal,
+          });
+          loading.signal.addEventListener("abort", ready, { once: true });
+        });
+      }
       if (loading.signal.aborted) {
         press.dispose();
         return;

@@ -347,3 +347,60 @@ for (const width of [320, 1366]) {
       .toEqual([0, 0, 0, 0, 0]);
   });
 }
+
+test("the entrance finishes loading without moving an open inquiry [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- This check delays the Chromium worker's exact opening model.
+  test.skip(browserName !== "chromium", "Requires the worker-backed opening.");
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      set onmessage(listener: ((event: MessageEvent) => void) | null) {
+        super.onmessage = (event) => {
+          if (event.data?.type === "opened")
+            document.documentElement.dataset.openingPrepared = "";
+          listener?.call(this, event);
+        };
+      }
+    };
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/foundry-landscape.glb", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto(current + "resources/");
+    await page
+      .locator(".opening-ledger[data-hall-live]")
+      .getByRole("link", { name: /Talk to our team/ })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const before = await page.evaluate(() => scrollY);
+    release();
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-opening-prepared",
+      "",
+      { timeout: 22_000 },
+    );
+    const bounds = (await dialog.boundingBox())!;
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 200);
+    await page.mouse.wheel(0, 400);
+    await expect
+      .poll(() => dialog.evaluate((node) => node.scrollTop))
+      .toBeGreaterThan(0);
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+    await dialog.getByRole("button", { name: /Close dialog/ }).click();
+    await expect(page.locator(".page-opening")).toHaveAttribute(
+      "data-press-live",
+      "",
+      { timeout: 18_000 },
+    );
+  } finally {
+    release();
+  }
+});
