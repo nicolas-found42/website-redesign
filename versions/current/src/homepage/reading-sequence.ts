@@ -32,16 +32,24 @@ export function mountReadingSequence({
   let jumpRetried = false;
   let jumpStarted = false;
 
+  function narrowOffset(article: HTMLElement) {
+    const margin =
+      Number.parseFloat(getComputedStyle(article).scrollMarginTop) || 0;
+    const padding =
+      Number.parseFloat(
+        getComputedStyle(document.documentElement).scrollPaddingTop,
+      ) || 0;
+    return margin + padding;
+  }
+
   function land(index: number, behavior: ScrollBehavior) {
     const article = articles[index];
-    if (narrow.matches) {
-      // Stacked, reading starts under the sticky choice rail.
-      article.scrollIntoView({ behavior, block: "start" });
-      return;
-    }
     const box = article.getBoundingClientRect();
-    const top = scrollY + box.top + (box.height - innerHeight) / 2;
-    scrollTo({ top, behavior });
+    // Measure the current rail and page chrome at the time of the jump.
+    const offset = narrow.matches
+      ? -narrowOffset(article)
+      : (box.height - innerHeight) / 2;
+    scrollTo({ top: scrollY + box.top + offset, behavior });
   }
 
   /**
@@ -88,13 +96,7 @@ export function mountReadingSequence({
     if (!narrow.matches && box.top <= middle && box.bottom >= middle)
       return true;
     if (!narrow.matches) return false;
-    const margin = Number.parseFloat(
-      getComputedStyle(articles[index]).scrollMarginTop,
-    );
-    const padding = Number.parseFloat(
-      getComputedStyle(document.documentElement).scrollPaddingTop,
-    );
-    const landing = margin + padding;
+    const landing = narrowOffset(articles[index]);
     const atPageEnd =
       scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
     return (
@@ -114,7 +116,11 @@ export function mountReadingSequence({
   /** A settled scroll also catches an article the observer crossed while locked. */
   const onScrollEnd = () => {
     if (expecting === undefined) {
-      if (narrow.matches && chosen) return;
+      if (narrow.matches && chosen) {
+        // A later room can resize and pull the viewport after the jump landed.
+        if (!atRequestedArticle(chosenIndex)) land(chosenIndex, "instant");
+        return;
+      }
       const index = articleAtMiddle();
       if (index >= 0) show(index);
       return;
@@ -129,7 +135,7 @@ export function mountReadingSequence({
         land(expecting, "instant");
       } else {
         expecting = undefined;
-        chosen = false;
+        if (!narrow.matches) chosen = false;
       }
       return;
     }
@@ -158,6 +164,7 @@ export function mountReadingSequence({
         "ArrowUp",
         "PageDown",
         "PageUp",
+        "Tab",
         "Home",
         "End",
         " ",
@@ -220,8 +227,8 @@ export function mountReadingSequence({
   updateRail();
   const holdLanding = new ResizeObserver(() => {
     if (!narrow.matches || !chosen || !jumpStarted) return;
-    if (expecting !== undefined || atRequestedArticle(current)) return;
-    land(current, "instant");
+    if (expecting !== undefined || atRequestedArticle(chosenIndex)) return;
+    land(chosenIndex, "instant");
   });
   holdLanding.observe(document.body);
   const onPreference = () => {
@@ -266,6 +273,7 @@ export function mountReadingSequence({
     });
   };
   addEventListener("resize", onViewportResize);
+  narrow.addEventListener("change", onManualScroll);
   motionPreference.addEventListener("change", onPreference);
   return () => {
     cancelAnimationFrame(jumpFrame);
@@ -278,6 +286,7 @@ export function mountReadingSequence({
     removeEventListener("keydown", onManualKey);
     removeEventListener("hashchange", onHashChange);
     removeEventListener("resize", onViewportResize);
+    narrow.removeEventListener("change", onManualScroll);
     reader.disconnect();
     measureRail.disconnect();
     holdLanding.disconnect();

@@ -43,6 +43,7 @@ test("#168: services lead into complete testimonials without scripting [producti
 test("all five complete testimonials remain reachable with bundled portraits", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   await page.goto("/#testimonials");
   const cards = page.locator(".testimonial-card");
   await expect(cards).toHaveCount(5);

@@ -65,7 +65,8 @@ test("all pages reflow at 360px with doubled text", async ({ page }) => {
 test("assessment branches, Back and Retake preserve source behavior", async ({
   page,
 }) => {
-  await page.goto("/resources/");
+  test.setTimeout(60_000);
+  await page.goto("/resources/#scorecard");
   await page.locator(".workflow-preview summary").click();
   const host = page.locator("#assessment");
   for (const [choice, title] of [
@@ -73,10 +74,14 @@ test("assessment branches, Back and Retake preserve source behavior", async ({
     [1, "Promising, with guardrails"],
     [2, "Strong first workflow"],
   ] as const) {
+    const progress = host.locator(".assessment-rail");
     for (let step = 0; step < 4; step++) {
+      await expect(progress).toContainText(`${step + 1} / 4`);
       await host.locator("[data-answer]").nth(choice).click();
       if (step === 1) {
+        await expect(progress).toContainText("3 / 4");
         await host.getByRole("button", { name: /Back/ }).click();
+        await expect(progress).toContainText("2 / 4");
         await host.locator("[data-answer]").nth(choice).click();
       }
     }

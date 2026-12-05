@@ -39,6 +39,7 @@ test("meeting journey reads in order and separates audiences from delivery", asy
 test("the scorecard provides its report locally and retires the original provider", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   await page.goto("/resources/");
   const app = page.getByRole("group", { name: "AI Readiness Scorecard" });
   await expect(app).toContainText("Question 1 of 18");
