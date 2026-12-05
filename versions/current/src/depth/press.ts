@@ -74,8 +74,8 @@ export function mountPress(
 
   const editorial =
     asset === "editorial" ? connectEditorialRooms(root, region) : undefined;
-  const copySource =
-    asset === "briefing" ? root.querySelector("#hero") : region;
+  const hero = asset === "briefing" ? root.querySelector("#hero") : null;
+  const copySource = hero ?? region;
   const lettering = Object.fromEntries(
     Array.from(
       copySource?.querySelectorAll<HTMLElement>("[data-press-copy]") ?? [],
@@ -298,7 +298,13 @@ export function mountPress(
   async function rebuild() {
     const previousFocus = links.find((link) => link === document.activeElement);
     disposeView();
-    if (!near || contrast.matches || lost) return;
+    if (
+      !near ||
+      contrast.matches ||
+      lost ||
+      (hero && !hero.hasAttribute("data-press-live"))
+    )
+      return;
     delete region!.dataset.pressUnavailable;
     const loading = new AbortController();
     request = loading;
@@ -511,8 +517,19 @@ export function mountPress(
     { rootMargin: "100px 0px" },
   );
   viewport.observe(region);
+  // A direct jump past the opening must not expand its second room above the
+  // reader. The briefing can start if the live press has opened the entrance.
+  const entrance = hero
+    ? new MutationObserver(() => {
+        if (hero.hasAttribute("data-press-live")) {
+          if (near && !view && !request) void rebuild();
+        } else if (view || request) disposeView();
+      })
+    : undefined;
+  if (hero) entrance?.observe(hero, { attributeFilter: ["data-press-live"] });
   return () => {
     lifecycle.abort();
+    entrance?.disconnect();
     preference.removeEventListener("change", pause);
     viewport.disconnect();
     disposeView();

@@ -258,6 +258,18 @@ export async function mountCompanyRoom(room: HTMLElement, signal: AbortSignal) {
   strip.addEventListener("lostpointercapture", letGo, pointerOptions);
   window.addEventListener("pointerup", letGo, pointerOptions);
   window.addEventListener("pointercancel", letGo, pointerOptions);
+  window.addEventListener(
+    "scroll",
+    () => {
+      const { top, bottom } = room.getBoundingClientRect();
+      if (
+        (top < innerHeight && bottom > 0) ||
+        room.hasAttribute("data-world-open")
+      )
+        request();
+    },
+    { ...pointerOptions, passive: true },
+  );
   function close() {
     if (closed) return;
     closed = true;
