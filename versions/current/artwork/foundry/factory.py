@@ -2,7 +2,7 @@
 from math import pi
 
 
-def build(kit):
+def build_factory(kit):
     portrait = kit.orientation == "vertical"
     service_catalog = "Services landscape" in kit.brief["title"] or "Services portrait" in kit.brief["title"]
     concrete = kit.material("Oyster enamel concrete", "#C5B294", roughness=.83)
@@ -212,3 +212,7 @@ def build(kit):
     kit.area("Cobalt far edge",(15,5.90,7.70),(10,1.05,1.9),2250,"#B2CEFF",8.2)
     kit.scene.frame_set(1)
     kit.render(engine="EEVEE",exposure=.34,look="AgX - Medium High Contrast",motion_blur=False)
+
+
+def build(kit):
+    build_factory(kit)

@@ -163,18 +163,6 @@
   visibility: hidden;
 }
 
-[data-press-moving] .press-announcement {
-  z-index: 2;
-  inset: 4.5rem auto auto 0.5rem;
-  width: auto;
-  height: auto;
-  padding: 0.45rem 0.72rem;
-  clip-path: none;
-  border-radius: 5px;
-  color: #fff0d4;
-  background: #281e24;
-}
-
 [data-press-room="strike"]
   [data-press-controls]:not([data-press-controls="strike"]),
 [data-press-room="assembly"]
@@ -247,8 +235,45 @@
   pointer-events: none;
 }
 
-[data-scorecard-proof] .assessment-body :is(h3, .answer, .answer span) {
+#app
+  [data-scorecard-proof]
+  :is(
+    .assessment-rail,
+    .assessment-rail span,
+    .assessment-body h3,
+    .assessment-body p,
+    .assessment-body label,
+    .assessment-body button,
+    .answer span
+  ) {
   color: transparent;
+}
+
+#app [data-scorecard-proof] .scorecard-open :is(input, select, button) {
+  background: transparent;
+  border-color: transparent;
+}
+
+#app [data-scorecard-proof] .scorecard-open input {
+  position: relative;
+  z-index: 1;
+}
+
+#app [data-scorecard-proof] .scorecard-open [data-cast-value] {
+  color: transparent;
+  caret-color: var(--ink);
+}
+
+#app [data-scorecard-proof] .scorecard-open option {
+  color: var(--ink);
+}
+
+.field-lettering {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 
 [data-scorecard-proof] :is(h3, .answer):focus-visible {
@@ -310,4 +335,49 @@
 #app [data-masthead-live] :is(.nav-contact, .menu-toggle) {
   background-color: transparent;
   border-color: transparent;
+}
+
+.scorecard-result {
+  position: relative;
+  isolation: isolate;
+}
+.scorecard-result canvas.report-cast {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 100svh;
+  max-width: none;
+  pointer-events: none;
+  z-index: -1;
+}
+.scorecard-result [data-report-leaf] {
+  padding: clamp(12px, 3.8vw, 42px);
+  margin-block: 8px;
+}
+.scorecard-result [data-report-cast],
+.scorecard-result
+  [data-report-cast]
+  :is(h3, h4, h5, p, span, a, button, summary, li) {
+  color: transparent;
+  background: transparent;
+}
+.scorecard-result
+  [data-report-cast]
+  :is(.readiness-warning, .readiness-offer, .readiness-bar) {
+  background: transparent;
+  border-color: transparent;
+}
+
+#app
+  .scorecard-result
+  [data-report-cast]
+  .form-actions
+  :is(.action, .link):hover {
+  color: transparent;
+  background: transparent;
+}
+
+#app [data-scorecard-proof] .scorecard-open .action::before,
+#app .scorecard-result [data-report-cast] .action::before {
+  content: none;
 }

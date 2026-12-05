@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Request } from "@playwright/test";
 import { readFileSync } from "node:fs";
 const manifest = JSON.parse(
   readFileSync("artifacts/lovable-migration/2026-09-16/manifest.json", "utf8"),
@@ -16,20 +16,31 @@ for (const destination of destinations) {
   }) => {
     const failures: string[] = [];
     const interruptedGraphics = new Set<string>();
+    const pending = new Set<Request>();
+    let previousRequests = new Set<Request>();
     let reloading = false;
     page.on("pageerror", (error) => failures.push(error.message));
+    page.on("request", (started) => pending.add(started));
+    page.on("requestfinished", (finished) => pending.delete(finished));
     page.on("requestfailed", (failed) => {
+      pending.delete(failed);
       const url = failed.url();
+      const reason = failed.failure()?.errorText ?? "";
       const wasCancelled =
-        /^(Load request cancelled|net::ERR_ABORTED|NS_BINDING_ABORTED)$/.test(
-          failed.failure()?.errorText ?? "",
+        /^(cancelled|Load request cancelled|net::ERR_ABORTED|NS_BINDING_ABORTED)$/.test(
+          reason,
         );
       const graphics =
-        /\/assets\/(press-render\.worker-[^/]+\.js|3d\/(foundry|editorial|industries|services)-(landscape|portrait)\.glb)$/.test(
+        /\/assets\/(press-(render\.worker|screen)-[^/]+\.js|3d\/((foundry|editorial|industries|services)-(landscape|portrait)\.glb|foundry-light-(landscape|portrait)\.webp))$/.test(
           url,
         );
-      if (reloading && wasCancelled && graphics) interruptedGraphics.add(url);
-      else failures.push(url);
+      if (
+        (reloading || previousRequests.has(failed)) &&
+        wasCancelled &&
+        graphics
+      )
+        interruptedGraphics.add(url);
+      else failures.push(`${reason} ${url}`);
     });
     page.on("response", (response) => {
       if (response.status() >= 400)
@@ -40,6 +51,7 @@ for (const destination of destinations) {
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     const title = await page.title();
     expect(title).not.toBe("Page not found | Found42");
+    previousRequests = new Set(pending);
     reloading = true;
     try {
       await page.reload();

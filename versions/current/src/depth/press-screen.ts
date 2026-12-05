@@ -7,6 +7,9 @@ import {
 } from "./press-frame";
 import type { PressAsset } from "./press-view";
 
+const OPEN_TIMEOUT = 12_000;
+const FRAME_TIMEOUT = 10_000;
+
 async function openWorker(
   canvas: HTMLCanvasElement,
   asset: PressAsset,
@@ -65,7 +68,7 @@ async function openWorker(
   try {
     const target = canvas.transferControlToOffscreen();
     send({ type: "open", asset, portrait, canvas: target }, [target]);
-    deadline = window.setTimeout(close, 12000);
+    deadline = window.setTimeout(close, OPEN_TIMEOUT);
     await promise;
   } catch (error) {
     signal.removeEventListener("abort", close);
@@ -83,7 +86,7 @@ async function openWorker(
         }
         response = accept;
         rejectFrame = fail;
-        deadline = window.setTimeout(close, 2500);
+        deadline = window.setTimeout(close, FRAME_TIMEOUT);
         send({ type: "draw", shot });
       });
     },

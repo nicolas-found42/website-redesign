@@ -169,7 +169,7 @@ export async function modelMasthead(header: HTMLElement, signal: AbortSignal) {
   const menu = new MutationObserver(queue);
   menu.observe(header, {
     subtree: true,
-    attributeFilter: ["aria-expanded"],
+    attributeFilter: ["aria-expanded", "aria-current"],
     attributes: true,
   });
 

@@ -1272,7 +1272,14 @@ for (const [route, text] of [
           a.top < b.bottom - 1 &&
           b.top < a.bottom - 1;
         const problems: string[] = [];
-        let drawings = 0;
+        let drawings = [
+          ...document.querySelectorAll(
+            "[data-press-live] [data-press-stage] canvas",
+          ),
+        ].filter((canvas) => {
+          const { width, height } = canvas.getBoundingClientRect();
+          return width > 0 && height > 0;
+        }).length;
         for (const field of document.querySelectorAll(".system-field")) {
           if (!(field as HTMLElement).offsetParent) continue;
           drawings += 1;

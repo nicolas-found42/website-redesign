@@ -1,14 +1,16 @@
 import { test, expect } from "@playwright/test";
 
 test("homepage renders using local assets without contacting an external content host", async ({
+  baseURL,
   page,
 }) => {
+  const siteOrigin = new URL("/", baseURL).origin;
   const externalRequests: string[] = [];
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
-    if (url.hostname !== "127.0.0.1") {
+    if (url.origin !== siteOrigin) {
       externalRequests.push(url.href);
       return route.abort();
     }

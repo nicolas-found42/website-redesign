@@ -1,6 +1,37 @@
-import { expect, test } from "@playwright/test";
+import { expect as assert, test } from "@playwright/test";
+
+const expect = assert.configure({ timeout: 15_000 });
+test.describe.configure({ timeout: 60_000 });
 
 const version = "http://127.0.0.1:4179/website-redesign/current/";
+
+test("the ordinary Chromium dev page enters the working 3D press", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- Live WebGL is required by the Chromium release project.
+  test.skip(browserName !== "chromium", "This smoke test uses Chromium WebGL.");
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/");
+  const scene = page.locator('[data-press-live][data-press-room="strike"]');
+  const canvas = scene.locator("[data-press-stage] canvas");
+  await expect(canvas).toBeVisible();
+  const surface = await canvas.elementHandle();
+
+  await scene.getByRole("link", { name: "Workflows", exact: true }).click();
+  const assembly = page.locator(
+    '[data-press-live][data-press-room="assembly"]',
+  );
+  await expect(
+    assembly.getByRole("link", { name: "Explore workflows" }),
+  ).toBeVisible();
+  const nextSurface = await assembly
+    .locator("[data-press-stage] canvas")
+    .elementHandle();
+  expect(
+    await surface!.evaluate((element, next) => element === next, nextSurface),
+  ).toBe(true);
+});
 
 test("the opening stays operable after the press asset fails [production]", async ({
   page,
@@ -20,6 +51,34 @@ test("the opening stays operable after the press asset fails [production]", asyn
     .getByRole("link", { name: "Talk to us", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("a delayed first model frame still enters the 3D press [production]", async ({
+  browserName,
+  page,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- The worker WebGL path is required by the Chromium release project.
+  test.skip(
+    browserName !== "chromium",
+    "This test delays a worker WebGL frame.",
+  );
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      set onmessage(listener: ((event: MessageEvent) => void) | null) {
+        let firstFrame = true;
+        super.onmessage = (event) => {
+          if (firstFrame && event.data?.type === "frame") {
+            firstFrame = false;
+            setTimeout(() => listener?.call(this, event), 3200);
+          } else listener?.call(this, event);
+        };
+      }
+    };
+  });
+  await page.goto(version);
+  await expect(
+    page.locator("[data-press-live] [data-press-stage] canvas"),
+  ).toBeVisible();
 });
 
 test("the modeled press follows back, restores focus and opens the work [production]", async ({
@@ -254,4 +313,137 @@ test("resizing a live press leaves the document within the viewport [production]
     ).toBeLessThanOrEqual(width);
   }
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("editorial rooms keep one world during route and history changes [production]", async ({
+  page,
+  browserName,
+}) => {
+  await page.goto(version + "about/");
+  if (browserName !== "chromium") {
+    await expect(
+      page.getByRole("heading", { name: "Built for operators." }),
+    ).toBeVisible();
+    await page.goto(version + "blog/#essay-2");
+    await expect(page.locator("#essay-2 summary")).toBeVisible();
+    return;
+  }
+  const live = page.locator("[data-press-live]");
+  const canvas = live.locator("[data-press-stage] canvas");
+  await expect(canvas).toHaveCount(1);
+  const surface = await canvas.elementHandle();
+  await live.getByRole("link", { name: "Operator notes" }).click();
+  await expect(page).toHaveURL(version + "blog/");
+  await expect(live).toHaveAttribute("data-press-moving", "");
+  await page.goBack();
+  await expect(page).toHaveURL(version + "about/");
+  await expect(
+    live.getByRole("link", { name: "Operator notes" }),
+  ).toBeVisible();
+  await page.goForward();
+  const essay = live.locator('[data-press-key="blog-essay-2"]');
+  await essay.click();
+  await expect(page).toHaveURL(version + "blog/#essay-2");
+  await expect(page.locator("#essay-2 details")).toHaveAttribute("open", "");
+  expect(await surface?.evaluate((node) => node.isConnected)).toBe(true);
+  await surface?.dispose();
+});
+
+test("the real scorecard carries its result into the proof and keeps its actions [production]", async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(version + "resources/#scorecard");
+  const host = page.getByRole("group", { name: "AI Readiness Scorecard" });
+  for (let step = 1; step <= 18; step++) {
+    await expect(host.getByText(`Question ${step} of 18`)).toBeVisible();
+    await host.locator("[data-readiness-answer]").first().click();
+  }
+  const name = host.getByLabel("First name (optional)");
+  await name.fill("W".repeat(80));
+  await host.getByLabel("Your role (optional)").focus();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(320);
+  await name.fill("李🙂");
+  await host.getByRole("button", { name: "See my report" }).click();
+  if (browserName === "chromium") {
+    await expect(host.locator("canvas.report-cast")).toBeVisible();
+    await expect(host.locator("header[data-report-cast]")).toContainText(
+      "李🙂",
+    );
+  }
+  await expect(
+    host.getByRole("heading", { name: "李🙂, here's where you stand" }),
+  ).toBeVisible();
+  const answers = host.getByText("See all your answers", { exact: true });
+  await answers.click();
+  await expect(host.locator(".readiness-answers")).toHaveAttribute("open", "");
+  await answers.click();
+  await expect(host.locator(".readiness-answers")).not.toHaveAttribute("open");
+  await expect(
+    host.locator(".readiness-answers li[data-report-cast]"),
+  ).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await host.getByRole("button", { name: "Download my PDF report" }).click();
+  expect((await download).suggestedFilename()).toBe(
+    "Found42-AI-Readiness-Report.pdf",
+  );
+  await expect(host.getByText("Your PDF is ready to save.")).toBeVisible();
+  await host.getByRole("button", { name: "Change my answers" }).click();
+  await expect(host.getByText("Question 1 of 18")).toBeVisible();
+  await expect(host.locator("canvas.report-cast")).toHaveCount(0);
+});
+
+test("a still press opening paints once on a stable frame [production]", async ({
+  page,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  if (browserName !== "chromium") {
+    await page.goto(version);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    return;
+  }
+  await page.addInitScript(() => {
+    const native = Worker.prototype.postMessage;
+    const frames: unknown[] = [];
+    Worker.prototype.postMessage = function (
+      this: Worker,
+      message: unknown,
+      transfer?: Transferable[] | StructuredSerializeOptions,
+    ) {
+      if (
+        message &&
+        typeof message === "object" &&
+        "type" in message &&
+        message.type === "draw"
+      ) {
+        frames.push(message);
+        document.documentElement.dataset.testPressFrames = String(
+          frames.length,
+        );
+      }
+      if (Array.isArray(transfer)) native.call(this, message, { transfer });
+      else native.call(this, message, transfer);
+    };
+  });
+  await page.goto(version);
+  const live = page.locator("[data-press-live]");
+  await expect(live.locator("[data-press-stage] canvas")).toBeVisible();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-test-press-frames",
+    "1",
+  );
+  await live.getByRole("link", { name: "Workflows", exact: true }).click();
+  await expect(
+    live.getByRole("link", { name: "Explore workflows" }),
+  ).toBeVisible();
 });

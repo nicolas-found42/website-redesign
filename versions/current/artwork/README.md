@@ -80,3 +80,27 @@ Services composition. About and Blog use `foundry/editorial.py`. The
 three industry stops use `foundry/industries.py`. These sources export
 through the same camera script. Update each portrait or landscape still
 alongside its scene when camera or control geometry changes.
+
+## Factory illumination
+
+Append `foundry/lighting.py` to `foundry/factory.py` for the lit Studio
+brief. The second entry point dresses the space around the original
+factory and assigns distinct finishes to the metal and the lettering.
+The Services workshop continues to use the factory script on its own.
+
+Bake the saved Studio scene from Blender's background process. Keep the
+second UV channel in the optimized GLB. The browser reads the packed
+linear illumination atlas separately from the geometry.
+
+```sh
+cat versions/current/artwork/foundry/factory.py \
+  versions/current/artwork/foundry/lighting.py > /tmp/found42-lit-factory.py
+blender -b /path/to/scene.blend --python-exit-code 1 \
+  --python versions/current/artwork/foundry/bake-illumination.py -- /tmp/found42-light
+```
+
+Export `foundry-web-light.blend` with `export-camera.py`. Add `-kv` to
+the gltfpack command above to retain the light coordinates. Convert the
+1024 × 1024 linear RGB data to lossless WebP. The existing portrait and
+landscape atlas normalization rounds to 7.9. Keep that scale in sync
+with the shader if the light rig changes.

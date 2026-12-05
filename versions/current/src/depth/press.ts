@@ -1,5 +1,6 @@
 import type { PageMotion } from "../motion-preference";
 import type { PressScreen } from "./press-frame";
+import { connectEditorialRooms } from "./editorial-route";
 
 const shots = {
   strike: { time: 0, hash: "#hero", label: "Strike bay", focus: "workflows" },
@@ -27,10 +28,10 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
 
   const portrait = matchMedia("(max-width: 700px)");
   const contrast = matchMedia("(forced-colors: active)");
-  const links = Array.from(
+  let links = Array.from(
     region.querySelectorAll<HTMLAnchorElement>("[data-press-key]"),
   );
-  const byKey = new Map(links.map((link) => [link.dataset.pressKey!, link]));
+  let byKey = new Map(links.map((link) => [link.dataset.pressKey!, link]));
   const requested = region.dataset.pressAsset;
   const asset =
     requested === "editorial" ||
@@ -38,7 +39,7 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     requested === "services"
       ? requested
       : "foundry";
-  const chapter =
+  let chapter =
     asset === "foundry"
       ? undefined
       : {
@@ -52,6 +53,8 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     return region.dataset.pressStart === "dispatch" ? "dispatch" : "strike";
   };
 
+  const editorial =
+    asset === "editorial" ? connectEditorialRooms(root, region) : undefined;
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   let request: AbortController | undefined;
@@ -66,8 +69,10 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
   let lost = false;
   let queued = false;
   let drawing = false;
+  let latestFrame: { width: number; height: number; ratio: number } | undefined;
   let near = false;
-  const keyNames = Array.from(byKey.keys());
+  let keyNames = Array.from(byKey.keys());
+  let editorialArrival = false;
   const observer = new ResizeObserver(() => size());
 
   function disposeView() {
@@ -79,6 +84,7 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     view?.canvas.remove();
     view?.dispose();
     view = undefined;
+    latestFrame = undefined;
     delete region!.dataset.pressLive;
     delete region!.dataset.pressSizing;
     delete region!.dataset.pressMoving;
@@ -90,10 +96,13 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
 
   function restoreOpening() {
     const next = handoff?.url;
+    const arrived = editorialArrival;
+    editorialArrival = false;
     const focused = document.activeElement;
     const prior = links.find((link) => link === focused);
     const onStage = prior || focused === status;
     disposeView();
+    if (arrived) editorial?.land();
     if (next) {
       location.assign(next);
       return;
@@ -125,15 +134,19 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     const { width, height } = stage!.getBoundingClientRect();
     if (width < 1 || height < 1) return;
     const progress = current;
+    const frameKeys = keyNames;
+    const frame = { width, height, ratio: devicePixelRatio };
+    latestFrame = frame;
     drawing = true;
     void screen
       .render({
-        frame: { width, height, ratio: devicePixelRatio },
+        frame,
         progress,
-        keys: keyNames,
+        keys: frameKeys,
       })
       .then((positions) => {
-        if (view !== screen) return;
+        // A reply for the outgoing room has its own set of physical keys.
+        if (view !== screen || frameKeys !== keyNames) return;
         if (!animation && handoff?.position === progress) {
           const next = handoff.url;
           handoff = undefined;
@@ -143,7 +156,6 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
         for (const link of links) {
           const position = positions[link.dataset.pressKey!];
           if (!position) continue;
-          // Native links retain their own box when the scene is unavailable.
           link.style.setProperty("--press-key-left", `${position.left}px`);
           link.style.setProperty("--press-key-top", `${position.top}px`);
           link.style.setProperty("--press-key-width", `${position.width}px`);
@@ -168,15 +180,19 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
           if (label && status!.textContent !== label)
             status!.textContent = label;
           const focus = pendingFocus;
+          pendingFocus = undefined;
+          delete region!.dataset.pressSizing;
+          delete region!.dataset.pressMoving;
+          region!.dataset.pressLive = "";
+          if (editorialArrival) {
+            editorialArrival = false;
+            editorial?.land();
+          }
           const focused = document.activeElement;
           const leaving = links.some(
             (link) =>
               link === focused && link.dataset.pressControls !== selected,
           );
-          pendingFocus = undefined;
-          delete region!.dataset.pressSizing;
-          delete region!.dataset.pressMoving;
-          region!.dataset.pressLive = "";
           if (
             focus &&
             (leaving || focused === document.body || focused === status)
@@ -208,6 +224,12 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     if (!view) return;
     const frame = stage!.getBoundingClientRect();
     if (frame.width < 1 || frame.height < 1) return;
+    if (
+      latestFrame?.width === frame.width &&
+      latestFrame.height === frame.height &&
+      latestFrame.ratio === devicePixelRatio
+    )
+      return;
     paint();
   }
 
@@ -300,7 +322,26 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     travel(destination, byKey.get(shots[destination].focus));
   }
 
+  const enterEditorialRoom = (url: URL, push: boolean) => {
+    if (!editorial?.swap(url, push)) return false;
+    chapter = {
+      time: Number(region.dataset.pressPosition),
+      label: region.dataset.pressName,
+    };
+    links = Array.from(
+      region.querySelectorAll<HTMLAnchorElement>("[data-press-key]"),
+    );
+    byKey = new Map(links.map((link) => [link.dataset.pressKey!, link]));
+    keyNames = Array.from(byKey.keys());
+    if (view) {
+      editorialArrival = true;
+      if (!url.hash) scrollTo({ top: 0, behavior: "instant" });
+      move(chapter.time, chapter.label ?? "the next room", links[0]);
+    } else editorial.land();
+    return true;
+  };
   const syncHistory = () => {
+    if (enterEditorialRoom(new URL(location.href), false)) return;
     const destination = roomFromHash();
     if (destination !== "chapter" && selected !== destination)
       travel(destination, byKey.get(shots[destination].focus));
@@ -325,44 +366,54 @@ export function mountPress(root: HTMLElement, preference: PageMotion) {
     if (region.dataset.pressStart !== "dispatch")
       bind("return-assembly", "assembly");
   }
-  for (const link of links) {
-    const across = link.dataset.pressTravel;
-    if (across !== undefined) {
-      link.addEventListener(
-        "click",
-        (event) => {
-          if (
-            !view ||
-            preference.matches ||
-            event.ctrlKey ||
-            event.metaKey ||
-            event.altKey ||
-            event.shiftKey
-          )
-            return;
-          event.preventDefault();
-          const position = Number(across);
-          handoff = { url: link.href, position };
-          move(position, link.textContent?.trim() || "the next room", link);
-        },
-        { signal },
-      );
-    }
-    const story = link.dataset.pressArticle;
-    if (!story) continue;
-    link.addEventListener(
-      "click",
-      (event) => {
-        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
-          return;
+  root.addEventListener(
+    "click",
+    (event) => {
+      if (
+        event.defaultPrevented ||
+        !(event.target instanceof Element) ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey
+      )
+        return;
+      const path =
+        editorial && view
+          ? "[data-press-key], #navigation a"
+          : "[data-press-key]";
+      const link = event.target.closest<HTMLAnchorElement>(path);
+      if (
+        !link ||
+        link.hasAttribute("download") ||
+        (link.target && link.target !== "_self")
+      )
+        return;
+      const story = link.dataset.pressArticle;
+      if (story) {
         const details = root.querySelector<HTMLDetailsElement>(
           `#${story} details`,
         );
         if (details) details.open = true;
-      },
-      { signal },
-    );
-  }
+      }
+      const across = link.dataset.pressTravel;
+      if (!view) return;
+      const url = new URL(link.href);
+      if (
+        (across !== undefined || link.closest("#navigation")) &&
+        enterEditorialRoom(url, true)
+      ) {
+        event.preventDefault();
+        return;
+      }
+      if (across === undefined || preference.matches) return;
+      event.preventDefault();
+      const position = Number(across);
+      handoff = { url: link.href, position };
+      move(position, link.textContent?.trim() || "the next room", link);
+    },
+    { signal },
+  );
   portrait.addEventListener("change", () => void rebuild(), { signal });
   contrast.addEventListener("change", () => void rebuild(), { signal });
   addEventListener("popstate", syncHistory, { signal });

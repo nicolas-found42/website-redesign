@@ -216,10 +216,11 @@ export function mountPage(
    * scroll against the header's own box, because the bands change height with
    * the viewport and a precomputed observer margin would drift.
    */
-  const grounds = [...root.querySelectorAll<HTMLElement>("[data-ground]")];
+
   let ground = "";
   const readGround = () => {
     const line = header.getBoundingClientRect().bottom - 2;
+    const grounds = [...root.querySelectorAll<HTMLElement>("[data-ground]")];
     const behind = grounds.find((band) => {
       const box = band.getBoundingClientRect();
       return box.top <= line && box.bottom >= line;
@@ -275,15 +276,23 @@ export function mountPage(
       disposeMasthead?.();
     });
   }
-  const proofs = root.querySelectorAll<HTMLElement>("[data-proof-panel]");
-  if (proofs.length && !review) {
-    disposers.push(
-      mountModeledSurface(proofs, async (signal) => {
+  let disposeProofs: (() => void) | undefined;
+  const refreshProofs = () => {
+    disposeProofs?.();
+    const proofs = root.querySelectorAll<HTMLElement>("[data-proof-panel]");
+    if (proofs.length && !review) {
+      disposeProofs = mountModeledSurface(proofs, async (signal) => {
         const { prepareProofPages } = await import("./depth/proof-pages");
         if (!signal.aborted) await prepareProofPages(root, signal);
-      }),
-    );
-  }
+      });
+    }
+  };
+  root.addEventListener("editorialroomchange", refreshProofs);
+  refreshProofs();
+  disposers.push(() => {
+    root.removeEventListener("editorialroomchange", refreshProofs);
+    disposeProofs?.();
+  });
   const scorecard = root.querySelector<HTMLElement>("#scorecard-app");
   if (scorecard && !review) {
     disposers.push(

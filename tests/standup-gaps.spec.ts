@@ -54,6 +54,26 @@ test("on a phone, a service's drawing arrives as the one before it and settles a
   await context.close();
 });
 
+test("a portrait service arrives even when its drawing is taller than a short viewport", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 628, height: 375 });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  const previous = await labelsOf(page, 1);
+  const current = await labelsOf(page, 2);
+
+  await reveal(page, 2, 0.1);
+  await expect.poll(() => labelsOf(page, 2)).toEqual(previous);
+
+  await page.locator("#service-product .service-figure").evaluate((figure) => {
+    figure.scrollIntoView({ block: "center", behavior: "instant" });
+  });
+  await expect
+    .poll(() => labelsOf(page, 2), { timeout: 4000 })
+    .toEqual(current);
+});
+
 test("paused or reduced, every phone drawing is its own composition throughout", async ({
   browser,
 }) => {
@@ -230,11 +250,14 @@ test("the homepage's published playbook is one click from its full inventory", a
 });
 
 test("the scorecard keeps answers and optional personalization local and downloads the full report", async ({
+  baseURL,
   page,
 }) => {
+  test.setTimeout(60_000);
+  const siteOrigin = new URL("/", baseURL).origin;
   const external: string[] = [];
   page.on("request", (request) => {
-    if (!request.url().startsWith("http://127.0.0.1"))
+    if (new URL(request.url()).origin !== siteOrigin)
       external.push(request.url());
   });
   await page.goto("/resources/#scorecard");

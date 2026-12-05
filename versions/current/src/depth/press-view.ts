@@ -20,6 +20,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { sitePath } from "../paths";
+import { applyFoundryLight, loadFoundryLight } from "./foundry-light";
 
 export type PressDimensions = { width: number; height: number; ratio: number };
 export type PressKey = Pick<DOMRect, "left" | "top" | "width" | "height">;
@@ -116,12 +117,36 @@ export async function preparePress(
   edge.position.set(11, 6, -4);
   const bench = new DirectionalLight(0xffe5c3, 2.4);
   bench.position.set(9, 8, 7);
-  scene.add(
-    new HemisphereLight(0xe7edfd, 0xa77e64, 1.2),
-    spotlight,
-    edge,
-    bench,
-  );
+  let lighting: ReturnType<typeof applyFoundryLight> | undefined;
+  if (asset === "foundry") {
+    const illumination = await loadFoundryLight(portrait, signal);
+    if (signal.aborted) {
+      illumination?.close();
+      closeScene();
+      renderer.dispose();
+      throw new Error("The press scene was interrupted.");
+    }
+    if (illumination) {
+      try {
+        lighting = applyFoundryLight(
+          renderer,
+          scene,
+          model,
+          shot,
+          illumination,
+        );
+      } catch {
+        illumination.close();
+      }
+    }
+  }
+  if (!lighting)
+    scene.add(
+      new HemisphereLight(0xe7edfd, 0xa77e64, 1.2),
+      spotlight,
+      edge,
+      bench,
+    );
 
   const mixer = new AnimationMixer(model);
   const action = mixer.clipAction(shot).setLoop(LoopOnce, 0).play();
@@ -184,8 +209,11 @@ export async function preparePress(
       mixer.update(0);
       scene.updateMatrixWorld(true);
       camera.updateMatrixWorld(true);
-      spotlight.target.position.x = position * 18;
-      spotlight.target.updateMatrixWorld();
+      if (lighting) lighting.draw(position);
+      else {
+        spotlight.target.position.x = position * 18;
+        spotlight.target.updateMatrixWorld();
+      }
       renderer.render(scene, camera);
     },
     locate(name: string): PressKey | undefined {
@@ -220,6 +248,7 @@ export async function preparePress(
     dispose() {
       mixer.stopAllAction();
       mixer.uncacheRoot(model);
+      lighting?.dispose();
       closeScene();
       spotlight.shadow.dispose();
       renderer.dispose();
