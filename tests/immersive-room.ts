@@ -20,6 +20,6 @@ export async function openDirectory(page: Page) {
   const directory = room.getByRole("navigation", { name: "Found42 directory" });
   await expect(
     directory.getByRole("button", { name: "Close directory" }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 12_000 });
   return directory;
 }

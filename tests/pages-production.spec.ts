@@ -104,6 +104,7 @@ for (const destination of destinations) {
     await page.goto(url);
     await waitForRoom(page);
     await expect(page.locator("#current-entry")).toBeHidden();
+    await expect(page.locator("main")).toHaveCount(1);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     const title = await page.title();
     expect(title).not.toBe("Page not found | Found42");

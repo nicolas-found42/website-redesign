@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { waitForRoom } from "./immersive-room";
 
 for (const route of [
   "/",
@@ -15,7 +16,7 @@ for (const route of [
   }) => {
     const response = await page.goto(route);
     expect(response?.ok()).toBe(true);
-    await expect(page.locator("main")).toBeVisible();
+    await waitForRoom(page);
     await expect(page.locator(".system-svg")).toHaveCount(0);
   });
 }

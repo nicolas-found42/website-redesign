@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { Box3, Group, Object3D } from "three";
 import { FontLoader } from "three/addons/loaders/FontLoader.js";
+import { waitForRoom } from "./immersive-room";
 import { renderHomepage } from "../versions/current/src/homepage";
 import { renderPage } from "../versions/current/src/pages";
 import {
@@ -125,6 +126,7 @@ test("the complete resource page owns the current catalog and availability [brow
   page,
 }) => {
   await page.goto("/resources/");
+  await waitForRoom(page, "#opening");
   const sections = page.locator(".resource-detail, #scorecard");
   await expect(sections).toHaveCount(5);
   await expect(

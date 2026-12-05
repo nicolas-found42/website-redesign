@@ -41,6 +41,7 @@ export function mountWorkshopFloor(
   );
   let request: AbortController | undefined;
   let view: PressScreen | undefined;
+  let orientation: "landscape" | "portrait" = "landscape";
   let target = 0;
   let current = stops[0];
   let pendingFrame = 0;
@@ -65,6 +66,7 @@ export function mountWorkshopFloor(
     pendingFrame = movement = 0;
     delete section.dataset.floorLive;
     delete stage.dataset.floorRoom;
+    delete stage.dataset.floorOrientation;
     delete stage.dataset.floorSizing;
     delete stage.dataset.floorMoving;
     delete stage.dataset.worldMounted;
@@ -164,6 +166,7 @@ export function mountWorkshopFloor(
           (summary, index) => (summary.hidden = room !== index),
         );
         stage.dataset.floorRoom = String(room);
+        stage.dataset.floorOrientation = orientation;
         delete stage.dataset.floorMoving;
         section.dataset.floorLive = "";
       })
@@ -220,11 +223,12 @@ export function mountWorkshopFloor(
     if (request || signal.aborted) return;
     const opening = new AbortController();
     request = opening;
+    const narrow = portrait.matches;
     stage.dataset.floorSizing = "";
     try {
       const screen = await openPressScreen(
         "service-floor",
-        portrait.matches,
+        narrow,
         opening.signal,
         disposeView,
       );
@@ -233,6 +237,7 @@ export function mountWorkshopFloor(
         return;
       }
       view = screen;
+      orientation = narrow ? "portrait" : "landscape";
       stage.prepend(screen.canvas);
       current = stops[target];
       queue();

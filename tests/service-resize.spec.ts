@@ -16,7 +16,7 @@ test("the modeled workshop keeps its bay when the viewport changes orientation [
     "http://127.0.0.1:4179/website-redesign/current/services/#service-automation",
   );
   const floor = page.locator(
-    "#services[data-floor-live] [data-workshop-floor]",
+    "#services[data-scene-ready] [data-workshop-floor]",
   );
   await expect(floor).toHaveAttribute("data-floor-room", "1", {
     timeout: 18_000,
@@ -27,6 +27,10 @@ test("the modeled workshop keeps its bay when the viewport changes orientation [
     { width: 320, height: 568 },
   ]) {
     await page.setViewportSize(viewport);
+    const orientation = viewport.width <= 700 ? "portrait" : "landscape";
+    await expect(floor).toHaveAttribute("data-floor-orientation", orientation, {
+      timeout: 18_000,
+    });
     await expect(floor).toHaveAttribute("data-floor-room", "1", {
       timeout: 18_000,
     });

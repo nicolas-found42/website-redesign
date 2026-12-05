@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { openDirectory } from "./immersive-room";
 
 export const audienceHeading = "#audiences-title";
 export const audienceTitle = "Find the work that sounds like yours";
@@ -24,11 +25,11 @@ export async function showReviewTarget(page: Page, target: Locator) {
 export async function sceneServiceLink(page: Page) {
   const rooms = page.getByRole("combobox", { name: "Choose a room" });
   if ((await rooms.inputValue()) !== "hero") await rooms.selectOption("hero");
-  const directory = page.locator("#hero [data-world-directory]");
-  await directory.getByRole("button", { name: "Site directory" }).click({
+  await expect(page.locator("#hero")).toHaveAttribute("data-scene-ready", "", {
     timeout: 20_000,
   });
+  const directory = await openDirectory(page);
   const link = directory.getByRole("link", { name: "Services", exact: true });
-  await expect(link).toBeVisible();
+  await expect(link).toBeVisible({ timeout: 12_000 });
   return link;
 }

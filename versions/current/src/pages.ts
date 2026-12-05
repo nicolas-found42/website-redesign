@@ -83,6 +83,7 @@ const opening = (
   return `<section id="opening" class="page-opening" data-press ${attributes}>
     ${pressStage(chapter?.still)}
     <h1 class="scene-transcript">${title.replace(/<br>/g, " ")}</h1>
+    ${registration ? `<p class="scene-transcript">${registration.body}</p>` : ""}
     <nav class="press-chapters" aria-label="${label}">${chapter?.links ?? dispatchLinks(false)}</nav>
   </section>${
     registration
