@@ -264,6 +264,7 @@ test("the Automation output branch stays clear of the direction and review words
   page,
 }) => {
   for (const text of ["100%", "150%", "200%"]) {
+    await failWorkshopModel(page.context());
     await open(page, "/", 1440);
     await page.evaluate((size) => {
       document.documentElement.style.fontSize = size;
