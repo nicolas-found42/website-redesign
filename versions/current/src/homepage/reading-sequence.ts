@@ -18,7 +18,7 @@ export function mountReadingSequence({
   aside: HTMLElement;
   railProperty: string;
   motionPreference: MotionPreference;
-  onSelect: (index: number) => void;
+  onSelect?: (index: number) => void;
 }) {
   const narrow = matchMedia(NARROW);
   const updateRail = () =>
@@ -52,7 +52,7 @@ export function mountReadingSequence({
   function show(index: number, options: { scroll?: boolean } = {}) {
     if (index !== current) {
       current = index;
-      onSelect(index);
+      onSelect?.(index);
       choices.forEach((choice, i) =>
         choice.setAttribute("aria-pressed", String(i === index)),
       );

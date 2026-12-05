@@ -128,3 +128,27 @@ the closed latch, moving drawers and final key locations in both
 orientations. The worker sends the rendered frame with its projected
 coordinates. The browser presents the image before applying the
 corresponding action targets.
+
+## Audience workbench and reading rooms
+
+`foundry/audience-workbench.py` authors the three inspection cradles. The
+scroll position drives their keyframes as the reader enters the audience
+stories. `foundry/archive-machine.py` supplies the carriage and gearing
+above the route's reading corridor. The browser casts the actual route copy
+and projects the directory controls in the same room as each mechanism.
+
+Use a horizontal, four-second Studio brief at 24 fps. Inspect the three
+probe poses, then pack the saved animation for the browser. These
+mechanisms do not use the Blender camera in the live room.
+
+```sh
+blender -b /path/to/studio/scene.blend --python-exit-code 1 \
+  --python versions/current/artwork/foundry/export-camera.py \
+  -- /tmp/audience-workbench.glb
+npx --yes --package=gltfpack@1.3.0 gltfpack \
+  -i /tmp/audience-workbench.glb \
+  -o versions/current/public/assets/3d/audience-workbench.glb \
+  -c -ce ext -kn -km -ke -vpf -vp 18
+```
+
+Use the same export and pack steps for `archive-machine.glb`.

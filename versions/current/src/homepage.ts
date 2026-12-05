@@ -12,7 +12,6 @@ import {
 } from "./homepage/testimonials";
 import { inquirySection } from "./homepage/inquiry";
 import { mountServices } from "./homepage/services-behaviour";
-import { mountAudiences } from "./homepage/audiences-behaviour";
 import { mountPress } from "./depth/press";
 import { mountModeledSurface } from "./depth/modeled-surface";
 import { mountExhibits } from "./depth/exhibit";
@@ -241,12 +240,8 @@ export function mountPage(
 
   /* ── The scroll-linked services sequence ── */
   const review = reviewRequested();
-  if (root.querySelector(".services-art"))
+  if (root.querySelector("[data-workshop-floor]"))
     disposers.push(mountServices(root, { motionPreference, review }));
-
-  /* ── The audience gallery and any scene drawn on its own ── */
-  if (root.querySelector("[data-scene-host]"))
-    disposers.push(mountAudiences(root, { motionPreference }));
 
   if (root.querySelector("#testimonials"))
     disposers.push(mountTestimonials(root));
@@ -278,10 +273,29 @@ export function mountPage(
       for (const dispose of pressRooms.values()) dispose();
     });
   }
+  let disposeHall: (() => void) | undefined;
+  const refreshHall = () => {
+    disposeHall?.();
+    const hall = root.querySelector<HTMLElement>("[data-reading-hall]");
+    if (hall && !review) {
+      disposeHall = mountModeledSurface([hall], async (signal) => {
+        const { prepareReadingHall } = await import("./depth/reading-hall");
+        if (!signal.aborted) await prepareReadingHall(hall, signal);
+      });
+    }
+  };
+  root.addEventListener("editorialroomchange", refreshHall);
+  refreshHall();
+  disposers.push(() => {
+    root.removeEventListener("editorialroomchange", refreshHall);
+    disposeHall?.();
+  });
   let disposeProofs: (() => void) | undefined;
   const refreshProofs = () => {
     disposeProofs?.();
-    const proofs = root.querySelectorAll<HTMLElement>("[data-proof-panel]");
+    const proofs = root.querySelectorAll<HTMLElement>(
+      "[data-proof-panel]:not([data-reading-hall] [data-proof-panel])",
+    );
     if (proofs.length && !review) {
       disposeProofs = mountModeledSurface(proofs, async (signal) => {
         const { prepareProofPages } = await import("./depth/proof-pages");

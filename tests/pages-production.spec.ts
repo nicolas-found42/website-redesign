@@ -1,5 +1,6 @@
 import { test, expect, type Request } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { failOpeningModels } from "./workshop-recovery";
 const manifest = JSON.parse(
   readFileSync("artifacts/lovable-migration/2026-09-16/manifest.json", "utf8"),
 );
@@ -115,10 +116,12 @@ test("static GitHub Pages returns its own missing page, and browser history foll
   expect(missingHtml).toContain(
     "This destination is not part of the Found42 preview.",
   );
+  await failOpeningModels(page.context());
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(base + "/resources/");
   await page
+    .getByRole("navigation", { name: "Main navigation" })
     .getByRole("link", { name: "Services", exact: true })
-    .first()
     .click();
   await expect(page).toHaveURL(base + "/services/");
   await page.goBack();
@@ -147,16 +150,14 @@ test("prerendered content survives script failure and forms cannot submit accide
   );
   await expect(page.locator("#library form")).toHaveCount(0);
   await page.goto(base + "/");
-  // Without a script the gallery is three panels read one after another.
   await expect(page.locator(".audience-panel")).toHaveCount(3);
-  for (const panel of await page.locator(".audience-panel").all())
+  for (const panel of await page.locator(".audience-panel").all()) {
     await expect(panel).toBeVisible();
-  await expect(page.locator(".audience-nav")).toBeHidden();
-  await expect(
-    page
-      .locator("#audience-builders")
-      .getByText("Troubleshoot", { exact: true }),
-  ).toBeVisible();
+    await expect(panel.locator('a[href*="/services/#track-"]')).toHaveAttribute(
+      "href",
+      /services\/#track-/,
+    );
+  }
   await page.goto(base + "/industries/portfolio-companies/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Useful skills for operating teams.",

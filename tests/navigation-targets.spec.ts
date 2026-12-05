@@ -11,6 +11,9 @@ test("three business audiences have direct top-level navigation links", async ({
   page,
 }) => {
   await failOpeningModels(page.context());
+  await page.route("**/assets/3d/space-grotesk-outline.json", (route) =>
+    route.abort(),
+  );
   await page.setViewportSize({ width: 1920, height: 821 });
   await page.goto("/services/");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
@@ -35,6 +38,9 @@ for (const [width, size] of [
     page,
   }) => {
     await failOpeningModels(page.context());
+    await page.route("**/assets/3d/space-grotesk-outline.json", (route) =>
+      route.abort(),
+    );
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/industries/portfolio-companies/");

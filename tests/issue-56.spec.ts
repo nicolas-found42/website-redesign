@@ -41,30 +41,6 @@ test("#168: services lead into complete testimonials without scripting [producti
   await context.close();
 });
 
-test("audience pills jump to complete articles linked to catalog tracks", async ({
-  page,
-}) => {
-  await page.goto("/#audiences");
-  const articles = page.locator(".audience-panel");
-  const choices = page
-    .getByRole("group", { name: "Choose an audience" })
-    .getByRole("button");
-  await expect(articles).toHaveCount(3);
-  for (const [index, anchor] of [
-    "c-level-ai",
-    "role-based",
-    "ai-builders",
-  ].entries()) {
-    await expect(articles.nth(index).getByRole("link")).toHaveAttribute(
-      "href",
-      `/services/#track-${anchor}`,
-    );
-    await choices.nth(index).click();
-    await expect(choices.nth(index)).toHaveAttribute("aria-pressed", "true");
-    await expect(articles.nth(index)).toBeInViewport();
-  }
-});
-
 test("all five complete testimonials remain reachable with bundled portraits", async ({
   page,
 }) => {

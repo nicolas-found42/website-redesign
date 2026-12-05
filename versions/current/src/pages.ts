@@ -13,8 +13,6 @@ import { previewNotice, siteHeader, siteFooter } from "./homepage/chrome";
 import { inquirySection } from "./homepage/inquiry";
 import { servicesSection } from "./homepage/services";
 import { audiencesSection } from "./homepage/audiences";
-import { reviewScene, sceneFigure } from "./audiences";
-import { schematicFigure, masterSchematic } from "./schematic";
 import { sitePath } from "./paths";
 import {
   folioGrip,
@@ -24,7 +22,7 @@ import {
 } from "./depth/exhibit-markup";
 import { catalogSections } from "./catalog";
 import { starterSkills } from "./resource-materials";
-import { dispatchLinks, pressStage } from "./depth/press-markup";
+import { directoryKeys, dispatchLinks, pressStage } from "./depth/press-markup";
 export const pageMeta: Record<string, { title: string; description: string }> =
   {
     "": {
@@ -104,9 +102,12 @@ const opening = (
       ? ' data-press data-press-start="dispatch"'
       : "";
   const navigation = chapter?.links ?? (dispatch ? dispatchLinks(false) : "");
+  const author =
+    study === "blog" || study === "about" || chapter?.asset === "industries";
+  const heading = `<h1 class="display" data-solid-lettering>${title}</h1>`;
   return `<section class="page-opening wrap folio-spread"${study ? " data-folio" : ""}${press}>
     ${press ? pressStage(chapter?.still) : ""}
-    <div class="opening-copy">${sectionLabel(label)}<h1 class="display" data-solid-lettering>${title}</h1>${lead(body)}<a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a>${quickLinks ? `<div class="opening-links">${quickLinks}</div>` : ""}</div>
+    <div class="opening-copy${author ? " opening-archive-title" : ""}">${author ? heading : `${sectionLabel(label)}${heading}${lead(body)}<a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a>${quickLinks ? `<div class="opening-links">${quickLinks}</div>` : ""}`}</div>
     <div class="opening-companion">${study ? workingObjects(study, study === "workflows") : ""}${aside ? `<aside class="page-aside">${aside}</aside>` : ""}</div>
     ${study && folioDestinations[study] ? folioGrip(folioDestinations[study]) : ""}
     ${navigation ? `<nav class="press-chapters" aria-label="${label}">${navigation}</nav>` : ""}
@@ -138,7 +139,7 @@ function resourcesPage() {
           resource.id === "playbook"
             ? `<a class="link" href="${resource.href}">${resource.action}&nbsp;→</a><p class="note--plain">The published playbook is requested on found42.com. Its form asks for your email, LinkedIn profile and a human check.</p>`
             : `<a class="link" href="${resource.href}">${resource.action}&nbsp;→</a>`;
-        return `<section id="${resource.id}" class="resource-detail"><div class="wrap content-split"><div><h2 class="display">${resource.title}</h2><p>${resource.description}</p>${resource.id === "playbook" ? `<figure class="review-figure">${sceneFigure(reviewScene, "landscape", "system review-scene")}<figcaption class="note--plain review-caption">Three failure modes the published playbook is built to catch, and the human review a result passes before it reaches the business. The complete check list is not reproduced here.</figcaption></figure>` : ""}<a class="link" href="${destinationRegister.liveInquiry}" data-dialog="contact" data-interest="${resource.title}">Want this tailored? Talk to us&nbsp;→</a></div><div class="resource-access" data-proof-panel><h3>${resource.outcome}</h3><p class="note--plain">${resource.gate}</p>${access}</div></div>${resourceMaterials(resource.id)}</section>`;
+        return `<section id="${resource.id}" class="resource-detail"><div class="wrap content-split"><div><h2 class="display">${resource.title}</h2><p>${resource.description}</p><a class="link" href="${destinationRegister.liveInquiry}" data-dialog="contact" data-interest="${resource.title}">Want this tailored? Talk to us&nbsp;→</a></div><div class="resource-access" data-proof-panel><h3>${resource.outcome}</h3><p class="note--plain">${resource.gate}</p>${access}</div></div>${resourceMaterials(resource.id)}</section>`;
       })
       .join("") +
     `<section class="wrap band closing-band"><h2 class="display">A pattern is a starting point.</h2><p>For publicly available workshop materials, explore the <a class="link" href="${destinationRegister.toolkit}">C-Level AI Toolkit&nbsp;→</a>: video, slides, fictional practice cases and custom GPT links. Its practice advisors are custom GPTs, so they need a ChatGPT account. The toolkit’s custom GPT exercises are separate from the Claude skill packages above.</p><p class="lead">Bespoke work adapts it to your responsibilities, source documents and company’s quality standard. Your expertise supplies the context.</p><a class="link" href="${sitePath("services/#tracks")}">Explore training and services&nbsp;→</a></section>` +
@@ -205,7 +206,7 @@ function servicesPage() {
  * whether anyone here has done this before. The About page carries the rest.
  */
 const founderBand = (lines: readonly string[]) =>
-  `<section class="wrap band biography founder-band" aria-labelledby="founder-title"><figure class="portrait"><img src="${sitePath("assets/richard-achee.png")}" alt="Richard Achée, Founder and CEO of Found42" width="750" height="750" loading="lazy"><figcaption class="note">Richard Achée, Founder and CEO</figcaption></figure><div data-proof-panel>${sectionLabel("Founder and CEO")}<h2 id="founder-title" class="display">Richard Achée</h2>${lines.map((line) => `<p>${line}</p>`).join("")}<a class="link" href="${sitePath("about/")}">Meet Richard Achée&nbsp;→</a></div></section>`;
+  `<section class="wrap band biography founder-band" aria-labelledby="founder-title"><figure class="portrait" data-reading-leaf><img src="${sitePath("assets/richard-achee.png")}" alt="Richard Achée, Founder and CEO of Found42" width="750" height="750" loading="lazy"><figcaption class="note">Richard Achée, Founder and CEO</figcaption></figure><div data-reading-leaf>${sectionLabel("Founder and CEO")}<h2 id="founder-title" class="display">Richard Achée</h2>${lines.map((line) => `<p>${line}</p>`).join("")}<a class="link" href="${sitePath("about/")}">Meet Richard Achée&nbsp;→</a></div></section>`;
 const industryStudy: Record<keyof typeof industries, Study> = {
   "private-equity": "diligence",
   "portfolio-companies": "portfolio",
@@ -257,17 +258,37 @@ function industryPage(key: keyof typeof industries) {
           ),
       },
     ) +
-    `<section id="industry-work" class="band on-ink" data-ground="ink"><div class="wrap"><div class="section-head"><div>${sectionLabel("Where we work")}<h2 class="display">${d.heading}</h2></div><p class="lead">${d.context}</p></div><div class="industry-grid">${d.items.map(([t, b]) => `<article data-proof-panel><h3>${t}</h3><p>${b}</p></article>`).join("")}</div></div></section>${founder ? founderBand(founder) : ""}<section class="wrap band content-split"><div data-proof-panel>${sectionLabel("Built around your company")}<h2 class="display">Context in.<br>Judgment throughout.</h2><p>Built around your role, your industry, and your company—not a generic AI curriculum.</p><a class="link" href="${sitePath("services/#tracks")}">Explore training tracks&nbsp;→</a><a class="link" href="${sitePath("resources/#scorecard")}">Take the AI Readiness Scorecard&nbsp;→</a></div><div class="page-drawing">${schematicFigure(masterSchematic, "portrait")}</div></section>` +
+    `<div class="reading-world" data-reading-hall data-reading-machine="industry">
+    ${directoryKeys()}
+    <div class="wrap archive-intro" data-reading-leaf>
+      ${sectionLabel(d.name)}${lead(d.intro)}<p class="note">${d.aside}</p><h2 class="heading-h3">${d.asideTitle}</h2>${d.asideBody ? `<p>${d.asideBody}</p>` : ""}
+      <a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a>
+    </div>
+    <section id="industry-work" class="band on-ink" data-ground="ink">
+      <div class="wrap">
+        <div class="section-head" data-reading-leaf><div>${sectionLabel("Where we work")}<h2 class="display">${d.heading}</h2></div><p class="lead">${d.context}</p></div>
+        <div class="industry-grid">${d.items.map(([t, b]) => `<article data-reading-leaf><h3>${t}</h3><p>${b}</p></article>`).join("")}</div>
+      </div>
+    </section>
+    ${founder ? founderBand(founder) : ""}
+    <section class="wrap band" data-reading-leaf>
+      ${sectionLabel("Built around your company")}<h2 class="display">Context in.<br>Judgment throughout.</h2><p>Built around your role, your industry, and your company—not a generic AI curriculum.</p>
+      <a class="link" href="${sitePath("services/#tracks")}">Explore training tracks&nbsp;→</a><a class="link" href="${sitePath("resources/#scorecard")}">Take the AI Readiness Scorecard&nbsp;→</a>
+    </section></div>` +
     inquirySection(d.cta, d.ctaBody)
   );
 }
 function aboutPage() {
+  const introduction =
+    "Found42 helps non-technical teams make Claude useful in the work they already own, without outsourcing judgment or buying into theatre.";
+  const purpose =
+    "The goal is not more AI activity. It is better work, with less drag.";
   return (
     opening(
       "Who we are",
       "Built for operators.",
-      "Found42 helps non-technical teams make Claude useful in the work they already own, without outsourcing judgment or buying into theatre.",
-      "<p>The goal is not more AI activity. It is better work, with less drag.</p>",
+      introduction,
+      "",
       "about",
       "",
       {
@@ -281,7 +302,7 @@ function aboutPage() {
           }),
       },
     ) +
-    `<section id="founder" class="wrap band biography"><figure class="portrait"><img src="${sitePath("assets/richard-achee.png")}" alt="Richard Achée, Founder and CEO of Found42" width="750" height="750"><figcaption class="note">Richard Achée, Founder and CEO</figcaption></figure><div data-proof-panel>${sectionLabel("Founder and CEO")}<h2 class="display">Richard Achée</h2><p>${biography[0]}</p><ul class="scope-list">${biography
+    `<div class="reading-world" data-reading-hall>${directoryKeys()}<div class="wrap archive-intro" data-reading-leaf>${sectionLabel("Who we are")}${lead(introduction)}<p>${purpose}</p><a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a></div><section id="founder" class="wrap band biography"><figure class="portrait" data-reading-leaf><img src="${sitePath("assets/richard-achee.png")}" alt="Richard Achée, Founder and CEO of Found42" width="750" height="750"><figcaption class="note">Richard Achée, Founder and CEO</figcaption></figure><div data-reading-leaf>${sectionLabel("Founder and CEO")}<h2 class="display">Richard Achée</h2><p>${biography[0]}</p><ul class="scope-list">${biography
       .slice(1, 4)
       .map((t) => `<li>${t}</li>`)
       .join("")}</ul>${biography
@@ -289,17 +310,19 @@ function aboutPage() {
       .map((t) => `<p>${t}</p>`)
       .join(
         "",
-      )}</div></section><section class="on-ink band" data-ground="ink"><div class="wrap">${sectionLabel("Operating principles")}<h2 class="display">Useful. Testable. Owned.</h2><div class="principles">${principles.map(([t, b]) => `<article data-proof-panel><h3>${t}</h3><p>${b}</p></article>`).join("")}</div><p class="lead">That means training and systems shaped around the knowledge owners: their role, industry, company and standards for good work.</p></div></section>` +
+      )}</div></section><section class="on-ink band" data-ground="ink"><div class="wrap"><div data-reading-leaf>${sectionLabel("Operating principles")}<h2 class="display">Useful. Testable. Owned.</h2></div><div class="principles">${principles.map(([t, b]) => `<article data-reading-leaf><h3>${t}</h3><p>${b}</p></article>`).join("")}</div><p class="lead" data-reading-leaf>That means training and systems shaped around the knowledge owners: their role, industry, company and standards for good work.</p></div></section></div>` +
     inquirySection()
   );
 }
 function blogPage() {
+  const blogLead =
+    "Field notes on training teams, designing Claude skills, and deciding what should, and should not, be automated.";
   return (
     opening(
       "Operator notes",
       'Useful thinking,<br><span class="signal">plainly written.</span>',
-      "Field notes on training teams, designing Claude skills, and deciding what should, and should not, be automated.",
-      '<p class="note">Three method excerpts from Found42’s existing essay drafts.</p><p>No newsletter subscription is available yet.</p>',
+      blogLead,
+      "",
       "blog",
       "",
       {
@@ -326,7 +349,7 @@ function blogPage() {
             .join(""),
       },
     ) +
-    `<section id="essays" class="wrap band essay-list" aria-label="Essay excerpts">${essays.map((essay, index) => `<article id="essay-${index + 1}" data-proof-panel><p class="note">Draft excerpt</p><div><h2>${essay.title}</h2><p>${essay.description}</p><details class="essay-body"><summary>Read ${essay.title.toLowerCase()}</summary>${essay.sections.map((section) => `<section><h3>${section.title}</h3>${section.paragraphs.map((paragraph) => `<p>${paragraph}</p>`).join("")}</section>`).join("")}</details></div></article>`).join("")}<p class="note--plain">Selected method sections from existing Found42 drafts, edited for this preview. Full articles await editorial review.</p><a class="link" href="${sitePath("resources/#scorecard")}">Try the readiness check now&nbsp;→</a></section>`
+    `<section id="essays" class="wrap band essay-list" data-reading-hall aria-label="Essay excerpts">${directoryKeys()}<div class="archive-intro" data-reading-leaf><p class="note">Operator notes</p>${lead(blogLead)}<p>Three method excerpts from Found42’s existing essay drafts. No newsletter subscription is available yet.</p><a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a></div>${essays.map((essay, index) => `<article id="essay-${index + 1}" data-proof-panel><p class="note">Draft excerpt</p><div><h2>${essay.title}</h2><p>${essay.description}</p><details class="essay-body"><summary>Read ${essay.title.toLowerCase()}</summary>${essay.sections.map((section) => `<section><h3>${section.title}</h3>${section.paragraphs.map((paragraph) => `<p>${paragraph}</p>`).join("")}</section>`).join("")}</details></div></article>`).join("")}<p class="note--plain">Selected method sections from existing Found42 drafts, edited for this preview. Full articles await editorial review.</p><a class="link" href="${sitePath("resources/#scorecard")}">Try the readiness check now&nbsp;→</a></section>`
   );
 }
 export function renderPage(route: string) {

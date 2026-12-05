@@ -33,57 +33,6 @@ test("mobile menu supports keyboard navigation and returns focus to the chosen s
   await expect(menu).toHaveAttribute("aria-expanded", "false");
 });
 
-test("reduced-motion visitors can operate the drawing without animated movement", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/#services");
-  const automate = page.getByRole("button", {
-    name: "Workflows",
-    exact: true,
-  });
-  await automate.focus();
-  await page.keyboard.press("Enter");
-  await expect(automate).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    page
-      .locator(".services-art .system-label")
-      .filter({ hasText: "Brief / operating problem" })
-      .first(),
-  ).toBeVisible();
-  await expect(
-    page
-      .locator(".services-caption")
-      .filter({ hasText: "Operating problem" })
-      .first(),
-  ).toBeVisible();
-  // Nothing perceptible: the reduced-motion clamp is in force on every effect
-  // the page has, and none of them is still running once the choice is made.
-  expect(
-    await page.evaluate(() =>
-      document
-        .getAnimations()
-        .map((animation) => Number(animation.effect?.getTiming().duration ?? 0))
-        .filter((duration) => duration > 1),
-    ),
-  ).toEqual([]);
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          document
-            .getAnimations()
-            .filter((animation) => animation.playState === "running").length,
-      ),
-    )
-    .toBe(0);
-  expect(
-    await automate.evaluate(
-      (element) => getComputedStyle(element).outlineStyle,
-    ),
-  ).toBe("solid");
-});
-
 test("the testimonial rail is keyboard-operable and keeps every quote in the DOM", async ({
   page,
 }) => {
