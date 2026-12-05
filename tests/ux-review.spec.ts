@@ -170,6 +170,7 @@ test("#37: before handing off, the dialog says what the live form will ask", asy
   page,
 }) => {
   await page.goto("/about/#about-archive");
+  await waitForRoom(page, "#about-archive");
   await page.getByRole("link", { name: /Talk to our team/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText(
@@ -184,6 +185,7 @@ test("#38: the Private Equity page shows the founder's published M&A experience"
   page,
 }) => {
   await page.goto("/industries/private-equity/#industry-work");
+  await waitForRoom(page, "#industry-archive");
   const band = page.locator(".founder-band");
   await expect(band.getByRole("heading", { level: 2 })).toHaveText(
     "Richard Achée",
@@ -232,6 +234,7 @@ test("#39: Services opens with what an engagement starts with, asks and gives, a
   await expect(band).not.toContainText(/price|fees/i);
   // The resources page's pointer lands on the public catalog.
   await page.goto("/resources/#course");
+  await waitForRoom(page, "#resource-rack");
   await page
     .getByRole("link", { name: /Explore training and services/ })
     .click();
@@ -298,6 +301,7 @@ test("#41: the source-backed essay excerpts are readable, and newsletter copy st
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/blog/#essays");
+  await waitForRoom(page, "#essays");
   const essays = page.locator(".essay-list article");
   await expect(essays).toHaveCount(3);
   await expect(essays.getByText("Draft excerpt", { exact: true })).toHaveCount(

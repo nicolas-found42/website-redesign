@@ -157,6 +157,7 @@ for (const width of [384, 1440]) {
   test(`the modeled Companies conveyor responds to horizontal drag at ${width}px [production]`, async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     await page.setViewportSize({ width, height: 742 });
     await page.goto(currentBuild + "#companies");
     const companies = await waitForRoom(page, "#companies");

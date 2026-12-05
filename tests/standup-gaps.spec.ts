@@ -2,6 +2,7 @@ import { failWorkshopModel } from "./workshop-recovery";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
+import { waitForRoom } from "./immersive-room";
 
 /*
  * The stand-up follow-up: the services sequence on a phone, the homepage's
@@ -119,6 +120,7 @@ test("the scorecard keeps answers and optional personalization local", async ({
       external.push(request.url());
   });
   await page.goto("/resources/#scorecard");
+  await waitForRoom(page, "#scorecard");
   const app = page.getByRole("group", { name: "AI Readiness Scorecard" });
   await app.getByRole("button", { name: "ChatGPT", exact: true }).click();
   await expect(app).toContainText("Question 2 of 18");
@@ -177,6 +179,7 @@ test("a pending PDF download keeps the report that was visible before retaking",
       remote.push(request.url());
   });
   await page.goto("/resources/#scorecard");
+  await waitForRoom(page, "#scorecard");
   const app = page.getByRole("group", { name: "AI Readiness Scorecard" });
   for (let question = 1; question <= 18; question++) {
     await expect(app.getByText(`Question ${question} of 18`)).toBeVisible();
@@ -245,6 +248,7 @@ test("every scorecard state reflows at 320px with doubled text, before the fonts
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/resources/#scorecard");
   await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  await waitForRoom(page, "#scorecard");
   const fits = () =>
     page
       .locator("#app")

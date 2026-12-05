@@ -1,6 +1,7 @@
 import { test, expect, type Download } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { waitForRoom } from "./immersive-room";
 
 // These hashes identify the original Drive packages independently validated by
 // ZIP extraction. A truncated, corrupt or substituted download cannot match.
@@ -67,6 +68,7 @@ for (const width of [384, 1455]) {
       await expectOriginalPackage(download, filename);
     }
     await page.goto("/resources/#course");
+    await waitForRoom(page, "#resource-rack");
     const course = page.locator("#course");
     await expect(
       course.getByRole("link", { name: "Read the verified lesson" }),
@@ -90,6 +92,7 @@ for (const width of [384, 1455]) {
     test.setTimeout(60_000);
     await page.setViewportSize({ width, height: 742 });
     await page.goto("/resources/#scorecard");
+    await waitForRoom(page, "#scorecard");
     const app = page.getByRole("group", { name: "AI Readiness Scorecard" });
     for (let question = 1; question <= 18; question++) {
       await expect(app.getByText(`Question ${question} of 18`)).toBeVisible();

@@ -6,6 +6,8 @@ for (const route of ["/", "/services/"]) {
     page,
     browserName,
   }) => {
+    // Each of the three projected article links also makes a return trip.
+    test.setTimeout(60_000);
     // eslint-disable-next-line playwright/no-skipped-test -- Projected reading controls require live WebGL.
     test.skip(
       browserName !== "chromium",

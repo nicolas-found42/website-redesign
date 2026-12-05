@@ -582,6 +582,7 @@ test("the real scorecard carries its result into the proof and keeps its actions
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto(version + "resources/#scorecard");
+  await waitForRoom(page, "#scorecard");
   const host = page.getByRole("group", { name: "AI Readiness Scorecard" });
   for (let step = 1; step <= 18; step++) {
     await expect(host.getByText(`Question ${step} of 18`)).toBeVisible();

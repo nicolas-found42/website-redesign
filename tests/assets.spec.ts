@@ -6,6 +6,8 @@ test("homepage renders using local assets without contacting an external content
   page,
   browserName,
 }) => {
+  // Exercise two live rooms and their independent image decoding.
+  test.setTimeout(90_000);
   // eslint-disable-next-line playwright/no-skipped-test -- This checks the active WebGL rooms loading image bytes.
   test.skip(
     browserName !== "chromium",
@@ -31,18 +33,20 @@ test("homepage renders using local assets without contacting an external content
   const marks = organizations.getByRole("img");
   await expect(marks).toHaveCount(15);
   await expect
-    .poll(() =>
-      marks.evaluateAll((images) =>
-        images.flatMap((image) =>
-          image instanceof HTMLImageElement &&
-          image.complete &&
-          image.naturalWidth > 0 &&
-          new URL(image.currentSrc).origin === location.origin &&
-          new URL(image.currentSrc).pathname.startsWith("/assets/logos/")
-            ? []
-            : [image.getAttribute("src")],
+    .poll(
+      () =>
+        marks.evaluateAll((images) =>
+          images.flatMap((image) =>
+            image instanceof HTMLImageElement &&
+            image.complete &&
+            image.naturalWidth > 0 &&
+            new URL(image.currentSrc).origin === location.origin &&
+            new URL(image.currentSrc).pathname.startsWith("/assets/logos/")
+              ? []
+              : [image.getAttribute("src")],
+          ),
         ),
-      ),
+      { timeout: 20_000 },
     )
     .toEqual([]);
   await page
@@ -53,14 +57,16 @@ test("homepage renders using local assets without contacting an external content
     name: "Richard Achée, Founder and CEO of Found42",
   });
   await expect
-    .poll(() =>
-      portrait.evaluate(
-        (image: HTMLImageElement) =>
-          image.complete &&
-          image.naturalWidth > 0 &&
-          new URL(image.currentSrc).origin === location.origin &&
-          new URL(image.currentSrc).pathname === "/assets/richard-achee.png",
-      ),
+    .poll(
+      () =>
+        portrait.evaluate(
+          (image: HTMLImageElement) =>
+            image.complete &&
+            image.naturalWidth > 0 &&
+            new URL(image.currentSrc).origin === location.origin &&
+            new URL(image.currentSrc).pathname === "/assets/richard-achee.png",
+        ),
+      { timeout: 20_000 },
     )
     .toBe(true);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute(

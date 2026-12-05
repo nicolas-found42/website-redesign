@@ -136,6 +136,7 @@ test("active resources use published destinations and inactive forms make no req
     if (request.method() !== "GET") submissions.push(request.url());
   });
   await page.goto("/resources/#course");
+  await waitForRoom(page, "#resource-rack");
   await expect(page.locator("#playbook form")).toHaveCount(0);
   await expect(page.locator("#library form")).toHaveCount(0);
   await expect(page.locator("#course form")).toHaveCount(0);

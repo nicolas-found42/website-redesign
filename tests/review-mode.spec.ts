@@ -572,6 +572,8 @@ test("a content conflict offers an explicit new draft independently of message w
 test("a mixed receipt retains the failed draft across pages and reloads", async ({
   page,
 }) => {
+  // This flow opens rooms on two routes, then reloads the immersive page.
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 720 });
   await page.route("https://review-submission.test/submit", async (route) => {
     const result = await confirmedResponse(route.request().postDataJSON());

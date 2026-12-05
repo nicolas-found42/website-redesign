@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { waitForRoom } from "./immersive-room";
 
 test("meeting journey reads in order and separates audiences from delivery", async ({
   page,
@@ -43,6 +44,7 @@ test("the scorecard provides its report locally and retires the original provide
 }) => {
   test.setTimeout(60_000);
   await page.goto("/resources/#scorecard");
+  await waitForRoom(page, "#scorecard");
   const app = page.getByRole("group", { name: "AI Readiness Scorecard" });
   await expect(app).toContainText("Question 1 of 18");
   await expect(page.locator('a[href*="scoreapp"]')).toHaveCount(0);
