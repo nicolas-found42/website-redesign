@@ -12,7 +12,13 @@ export function directoryMotion(
 
   function dismissOnEscape(event: KeyboardEvent) {
     if (event.defaultPrevented || event.key !== "Escape") return;
-    if (owner.querySelector("dialog[open]")) return;
+    if (
+      owner.querySelector("dialog[open]") ||
+      event
+        .composedPath()
+        .some((node) => node instanceof HTMLDialogElement && node.open)
+    )
+      return;
     const activeDirectory = owner.activeElement?.closest(
       "[data-world-directory]",
     );

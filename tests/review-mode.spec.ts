@@ -220,6 +220,24 @@ test("while picking, a press chooses a link instead of following it", async ({
   ).toBeDisabled();
 });
 
+test("Escape closes the review dialog before the open Directory", async ({
+  page,
+}) => {
+  await page.goto("/?review");
+  const link = await sceneServiceLink(page);
+  await page.getByRole("button", { name: "Add feedback" }).click();
+  await link.click();
+  const form = panel(page);
+  await expect(form).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(form).toBeHidden();
+  await expect(link).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(link).toBeHidden();
+});
+
 test("layout feedback names the section it should move next to", async ({
   page,
 }) => {
