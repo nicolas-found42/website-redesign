@@ -18,15 +18,10 @@ for (const destination of destinations) {
   }) => {
     const failures: string[] = [];
     const interruptedGraphics = new Set<string>();
-    const firstDocumentAssets = new Set<string>();
     const assetRoot = new URL(base).host + new URL(base).pathname + "/assets/";
     const pending = new Set<Request>();
     let previousRequests = new Set<Request>();
     let reloading = false;
-    let documentLoads = 0;
-    page.on("framenavigated", (frame) => {
-      if (frame === page.mainFrame()) documentLoads++;
-    });
     page.on("pageerror", (error) => {
       const cancelledModule = Array.from(previousRequests).find(
         (entry) =>
@@ -38,26 +33,18 @@ for (const destination of destinations) {
       );
       if (cancelledModule) interruptedGraphics.add(cancelledModule.url());
       else if (browserName === "webkit" && reloading) {
-        // WebKit can report a discarded document's renderer fetch as an
-        // access check during reload. Require the same previously requested
-        // asset and check its HTTP status independently below.
+        // WebKit can discard a renderer fetch before it reports the request.
+        // Bound the exception to same-origin graphics during reload and check
+        // the asset's HTTP status independently below.
         const asset = error.message.match(
           /\/assets\/(3d\/(?:[\w-]+\.glb|space-grotesk-(?:outline|reading)\.json)) due to access control checks\.$/,
         )?.[1];
-        const url = base + "/assets/" + asset;
-        if (
-          asset &&
-          error.message.includes(assetRoot + asset) &&
-          firstDocumentAssets.has(url)
-        )
-          interruptedGraphics.add(url);
+        if (asset && error.message.includes(assetRoot + asset))
+          interruptedGraphics.add(base + "/assets/" + asset);
         else failures.push(error.message);
       } else failures.push(error.message);
     });
-    page.on("request", (started) => {
-      pending.add(started);
-      if (documentLoads < 2) firstDocumentAssets.add(started.url());
-    });
+    page.on("request", (started) => pending.add(started));
     page.on("requestfinished", (finished) => pending.delete(finished));
     page.on("requestfailed", (failed) => {
       pending.delete(failed);

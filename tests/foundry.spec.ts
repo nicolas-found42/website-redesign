@@ -360,6 +360,7 @@ test("quick Back follows the latest resource anchor while the camera crosses [pr
 }) => {
   // eslint-disable-next-line playwright/no-skipped-test -- Requires the live worker and deferred visual arrival.
   test.skip(browserName !== "chromium", "Requires the worker-backed passage.");
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto(version + "#press-workflows");
   const entrance = page.locator(

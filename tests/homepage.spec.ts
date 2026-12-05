@@ -442,11 +442,12 @@ test("the companies strip moves without script at phone and desktop widths [prod
   }
 });
 
-test("the companies strip is still and shows every mark in wrapped rows with reduced motion", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  for (const width of [384, 1440]) {
+for (const width of [384, 1440]) {
+  test(`the native companies strip wraps every mark at ${width}px with reduced motion when its model is unavailable`, async ({
+    page,
+  }) => {
+    await page.route("**/company-register.glb", (route) => route.abort());
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width, height: 742 });
     await page.goto("/");
     const region = page.getByRole("region", {
@@ -465,5 +466,5 @@ test("the companies strip is still and shows every mark in wrapped rows with red
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-  }
-});
+  });
+}
