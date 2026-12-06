@@ -144,7 +144,9 @@
    keeps it a caption beneath the artwork rather than a second heading, and it
    wraps within the plate instead of overflowing. */
 .company-logo-name {
+  min-inline-size: 0;
   max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: var(--size-note);
   line-height: 1.3;
   color: var(--ink);
