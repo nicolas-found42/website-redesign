@@ -189,7 +189,7 @@ test("the audience latch stays at its entrance on small screens [production]", a
   const executives = guide.getByRole("link", { name: "C-level executives" });
   await expect(room).toHaveAttribute("data-hall-live", "", { timeout: 18_000 });
   await expect(room).toHaveAttribute("data-world-mounted", "");
-  await expect(latch).toBeVisible({ timeout: 18_000 });
+  await expect(latch).toBeInViewport({ timeout: 18_000 });
   await latch.click();
   await expect(room).toHaveAttribute("data-world-open", "");
   await expect(executives).toHaveCSS("pointer-events", "none");

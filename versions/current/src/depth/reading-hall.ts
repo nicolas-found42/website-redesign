@@ -32,6 +32,7 @@ import { directoryMotion } from "./directory-motion";
 import { joinSharedHousing } from "./shared-housing";
 import { keepReadingPosition, waitForInquiry } from "./keep-reading-position";
 import { retainScenePainter } from "./scene-frame";
+import { sceneViewport } from "./scene-viewport";
 
 const typeNodes =
   "h1, h2, h3, h4, p, dt, dd, li:not(:has(a)), figcaption, summary, a";
@@ -462,12 +463,6 @@ export async function prepareReadingHall(
     last = now;
     const rect = hall.getBoundingClientRect();
     if (
-      progress.progress > 0 &&
-      Math.min(innerHeight - Math.max(0, rect.top), rect.bottom) <= 180
-    ) {
-      progress.reset();
-    }
-    if (
       rect.width < 4 ||
       rect.height < 4 ||
       rect.bottom < -innerHeight ||
@@ -492,8 +487,8 @@ export async function prepareReadingHall(
     const start = resident
       ? covered!.start
       : Math.max(0, Math.min(rect.height - full, y - innerHeight * 0.25));
+    const activeDirectory = directoryWindow(rect, start, full);
     const openness = progress.progress;
-    const activeDirectory = directoryWindow(rect, start, full, openness);
     const directoryVisible = Boolean(directory && activeDirectory.height > 180);
     let keyMoving = false;
     for (const [control, casting] of tactile) {
@@ -644,28 +639,27 @@ export async function prepareReadingHall(
     lastDirectoryVisible = directoryVisible;
     if (turning || keyMoving || carriageMoving) request();
   }
-  function directoryWindow(
-    rect: DOMRect,
-    start: number,
-    band: number,
-    openness: number,
-  ) {
-    const viewportOffset = Math.max(0, -rect.top - start);
-    if (openness > 0)
+  function directoryWindow(rect: DOMRect, start: number, band: number) {
+    const viewport = sceneViewport()?.getBoundingClientRect();
+    const viewportTop = viewport?.top ?? 0;
+    const viewportHeight = viewport?.height ?? innerHeight;
+    const top = rect.top - viewportTop;
+    const exposed =
+      Math.min(viewportHeight, rect.bottom - viewportTop) - Math.max(0, top);
+    if (progress.progress > 0 && exposed <= 180) progress.reset();
+    if (progress.progress > 0) {
+      const viewportOffset = Math.max(0, -top - start);
       return {
         offset: viewportOffset,
-        height: Math.min(
-          band - viewportOffset,
-          innerHeight,
-          Math.max(0, rect.bottom),
-        ),
+        height: Math.min(band - viewportOffset, exposed),
       };
+    }
     // Keep the resting latch fixed to its own wall segment at the entrance.
     return {
       offset: -start,
       height:
-        rect.top > -122 && rect.top <= innerHeight * 0.24
-          ? Math.min(band, innerHeight)
+        top > -122 && top <= viewportHeight * 0.24
+          ? Math.min(band, viewportHeight)
           : 0,
     };
   }
