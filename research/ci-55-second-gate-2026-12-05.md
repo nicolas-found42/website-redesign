@@ -44,6 +44,18 @@ Record workflow creation, actual runner start, tests, evidence upload, `verify`,
 
 An advisory signal can surface type errors or likely affected tests earlier using the existing `test:jev` command. It can run alongside the required full gate and has a separate service objective. Reusing successful full-suite results for truly identical inputs could help duplicate runs but would change fresh execution semantics. That option would need a trusted producer, exact identities and toolchain, transitive input coverage and a full execution path on a miss. Neither shortcut contributes to the fresh full-gate target in this report. [Testing guide](../docs/guides/testing.md) · [Required verifier](../.github/workflows/pages.yml)
 
+## Local follow-up on the browser critical path
+
+The isolated macOS test ran the same uninterrupted Chromium walk against a fresh Pages fixture using Playwright 1.63 with CI tracing enabled. A browser `MutationObserver` timestamped all 12 moving-marker additions and removals in each attempt. Each row uses Playwright's case duration. The final column measures time from marker removal to the next in-browser timestamp after the wait, so it includes the measurement round trip.
+
+| Landing wait                            | Samples | Playwright case time | Total time to observe 12 landings |
+| --------------------------------------- | ------: | -------------------: | --------------------------------: |
+| Existing locator count assertion        |       2 |     52.96 s, 55.64 s |                    5.04 s, 6.55 s |
+| Browser `requestAnimationFrame` polling |       2 |     54.41 s, 58.33 s |                    5.78 s, 8.37 s |
+| Direct browser mutation wait            |       1 |              52.50 s |                            4.22 s |
+
+All five attempts reached all 12 landings and retained the same document. The direct mutation wait's best result improved on the faster baseline by 0.46 seconds, within the 2.68-second spread of the two baseline attempts. Polling per frame was slower in both comparisons. Measured browser motion alone ranged from 44.87 to 46.03 seconds. The difference between landing and test observation includes browser scheduling and Playwright transport and cannot all be attributed to locator backoff. The existing wait stays in the test. [Flight test](../tests/one-scene.spec.ts) · [Playwright browser polling](https://playwright.dev/docs/api/class-page#page-wait-for-function)
+
 ## Evidence checks
 
 Two research agents independently examined runner and Pages mechanics and browser workloads. TypeSafe Jev (`typesafe/jev-1.14-20261014`) classified claim support from bounded source excerpts. Raw Actions timestamps and artifact JSON determined elapsed times and test membership. An initial semantic pass gave unreliable verdicts on timestamp arithmetic. Elapsed times were computed directly from timestamps before rechecking the scope and manually resolving low-confidence claims against the source. The record establishes the standard-runner bottleneck and the measured suite timings. GPU and larger-runner scenarios remain hypotheses. [TypeSafe citation checking](https://docs.typesafe.ai/cookbooks/citation_check.md)
