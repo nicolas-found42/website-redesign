@@ -1,6 +1,8 @@
 import { test, expect, type Request } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { waitForRoom } from "./immersive-room";
+
+test.describe.configure({ mode: "parallel" });
 const manifest = JSON.parse(
   readFileSync("artifacts/lovable-migration/2026-09-16/manifest.json", "utf8"),
 );

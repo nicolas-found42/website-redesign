@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const current = "http://127.0.0.1:4179/website-redesign/current/";
 const activeRoom = "[data-scene-room]:not([hidden])";
-test.describe.configure({ timeout: 60_000 });
+test.describe.configure({ mode: "parallel", timeout: 60_000 });
 
 async function selectRoom(page: Page, selector: string) {
   const room = page.locator(selector);

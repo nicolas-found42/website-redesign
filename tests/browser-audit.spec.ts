@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { waitForRoom } from "./immersive-room";
 
+test.describe.configure({ mode: "parallel" });
+
 // These hashes identify the original Drive packages independently validated by
 // ZIP extraction. A truncated, corrupt or substituted download cannot match.
 const originalPackages: Record<string, { sha256: string; entry: string }> = {

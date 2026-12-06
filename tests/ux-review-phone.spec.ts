@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 
+test.describe.configure({ mode: "parallel" });
+
 /**
  * Regression checks for the second September 23 adversarial UX review: a
  * small-business owner on a phone. Each test is named for the GitHub issue it

@@ -4,6 +4,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { readFile } from "node:fs/promises";
 import { waitForRoom } from "./immersive-room";
 
+test.describe.configure({ mode: "parallel" });
+
 /*
  * The stand-up follow-up: the services sequence on a phone, the homepage's
  * failure-mode figure and the scorecard answered on the page.

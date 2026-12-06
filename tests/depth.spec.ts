@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { currentBuild, currentRoom, waitForRoom } from "./immersive-room";
 
+test.describe.configure({ mode: "parallel" });
+
 for (const width of [1440, 390]) {
   test(`the live opening stays onscreen when the wheel and scroll keys move at ${width}px [production]`, async ({
     page,

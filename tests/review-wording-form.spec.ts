@@ -6,6 +6,8 @@ import {
   showReviewTarget,
 } from "./review-scene";
 
+test.describe.configure({ mode: "parallel" });
+
 /**
  * The wording form's own behaviour, apart from the send/list journeys:
  * #118 a prefilled replacement must be replaced, not appended to;

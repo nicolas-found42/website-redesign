@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { openDirectory, waitForRoom } from "./immersive-room";
 
+test.describe.configure({ mode: "parallel" });
+
 /**
  * Regression checks for the September 23 adversarial UX review. Each test is
  * named for the GitHub issue it closes and asserts what a visitor should

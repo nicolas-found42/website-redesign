@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { waitForRoom } from "./immersive-room";
+
+test.describe.configure({ mode: "parallel" });
 const routes = [
   "resources",
   "services",

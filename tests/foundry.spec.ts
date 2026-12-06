@@ -2,7 +2,7 @@ import { expect as assert, test } from "@playwright/test";
 import { waitForRoom } from "./immersive-room";
 
 const expect = assert.configure({ timeout: 15_000 });
-test.describe.configure({ timeout: 60_000 });
+test.describe.configure({ mode: "parallel", timeout: 60_000 });
 
 const version = "http://127.0.0.1:4179/website-redesign/current/";
 

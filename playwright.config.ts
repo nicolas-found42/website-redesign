@@ -8,6 +8,9 @@ export default defineConfig({
   ...(process.env.CI ? { timeout: 60_000, expect: { timeout: 15_000 } } : {}),
   reporter: process.env.CI
     ? [
+        ...(process.env.PW_BALANCED_SHARDS
+          ? [["./scripts/balance-ci-shards.mjs"] as [string]]
+          : []),
         ["dot"],
         ["html", { open: "never" }],
         ["json", { outputFile: "playwright-timings/results.json" }],
@@ -48,6 +51,7 @@ export default defineConfig({
     // engine, so they run once instead of once per browser.
     {
       name: "unit",
+      ...(process.env.PW_BALANCED_SHARDS ? { workers: 1 } : {}),
       testMatch: /(?:render|submission-service|versions)\.spec\.ts/,
     },
     // The one-scene flights run on Chromium only: software-rendered 3D across
@@ -55,6 +59,7 @@ export default defineConfig({
     // opens that scene on every engine.
     ...["chromium", "firefox", "webkit"].map((name) => ({
       name,
+      ...(process.env.PW_BALANCED_SHARDS ? { workers: 1 } : {}),
       testIgnore:
         name === "chromium"
           ? /(?:render|submission-service|versions)\.spec\.ts/

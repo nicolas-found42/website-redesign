@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { waitForRoom } from "./immersive-room";
 
+test.describe.configure({ mode: "parallel" });
+
 for (const route of ["/", "/services/"]) {
   test(`each audience has a complete article and a direct jump from ${route}`, async ({
     page,

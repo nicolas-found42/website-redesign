@@ -7,6 +7,8 @@ import {
   showReviewTarget,
 } from "./review-scene";
 
+test.describe.configure({ mode: "parallel" });
+
 /**
  * The review shell's reviewer-facing copy and actions: the public-GitHub
  * notice and its explainer (#123), the target tools that must never render as

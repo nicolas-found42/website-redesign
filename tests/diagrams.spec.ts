@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { waitForRoom } from "./immersive-room";
 
+test.describe.configure({ mode: "parallel" });
+
 for (const route of [
   "/",
   "/services/",
