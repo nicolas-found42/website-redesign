@@ -35,10 +35,10 @@ import {
 } from "./form";
 
 const phone = matchMedia("(max-width: 700px)");
+const compactWidth = 560;
 const compactBar = matchMedia(
-  "(max-width: 560px) and (max-height: 740px), (max-height: 420px)",
+  `(max-width: ${compactWidth}px) and (max-height: 740px), (max-height: 420px)`,
 );
-const tightBar = matchMedia("(max-width: 26rem) and (max-height: 26rem)");
 
 /** The warning every surface carries. Sending is impossible without reading it. */
 const publicNotice =
@@ -194,6 +194,31 @@ export function mountReview() {
     observePanelLayout(panel);
   }
   for (const panel of [pickPanel, formPanel, listPanel, sendPanel]) {
+    panel.addEventListener("focusin", (event) => {
+      const control = event.target;
+      if (!(control instanceof HTMLElement)) return;
+      if (control.closest(".panel-close")) return;
+      // A keyboard-focused control can remain outside the visible part of a
+      // scrollable dialog when the virtual keyboard changes its height.
+      requestAnimationFrame(() => {
+        if (
+          !panel.open ||
+          !panel.hasAttribute("data-flow-scroll") ||
+          shadow.activeElement !== control
+        )
+          return;
+        const panelBox = panel.getBoundingClientRect();
+        const controlBox = control.getBoundingClientRect();
+        const scrollPadding =
+          Number.parseFloat(getComputedStyle(panel).scrollPaddingBlockStart) ||
+          0;
+        const visibleTop = panelBox.top + scrollPadding;
+        if (controlBox.bottom > panelBox.bottom)
+          panel.scrollTop += controlBox.bottom - panelBox.bottom;
+        else if (controlBox.top < visibleTop)
+          panel.scrollTop += controlBox.top - visibleTop;
+      });
+    });
     panel.addEventListener("close", () => {
       if (panel.open) return;
       panel.removeAttribute("data-flow-scroll");
@@ -214,27 +239,35 @@ export function mountReview() {
   const listButton = $<HTMLButtonElement>('.bar-idle [data-act="list"]');
   const barCommands = $(".bar-commands");
   function adaptBar() {
-    const compact = compactBar.matches;
-    const tight = compact && tightBar.matches;
+    const textScale =
+      Number.parseFloat(getComputedStyle(document.documentElement).fontSize) /
+      16;
+    const availableWidth = innerWidth / textScale;
+    const availableHeight = innerHeight / textScale;
+    // Keep the usual layout at standard text size. Enlarged text can run out
+    // of horizontal space even on a tall screen, so also check its fit there.
+    const compact =
+      compactBar.matches || (textScale > 1 && availableWidth <= compactWidth);
+    const tight = compact && availableWidth <= 416 && availableHeight <= 416;
+    const focused = shadow.activeElement;
+    const focusMovesIntoMenu =
+      compact && !options.hasAttribute("popover") && options.contains(focused);
     if (!compact && options.matches(":popover-open")) options.hidePopover();
     options.toggleAttribute("popover", compact);
     more.hidden = !compact;
     bar.toggleAttribute("data-tight", tight);
     if (tight !== barCommands.contains(listButton)) {
-      const focused = shadow.activeElement === listButton;
       if (tight) barCommands.prepend(listButton);
       else more.before(listButton);
-      if (focused)
+      if (focused === listButton)
         (tight && !options.matches(":popover-open")
           ? more
           : listButton
         ).focus();
     }
+    if (focused === more && !compact) listButton.focus({ preventScroll: true });
+    else if (focusMovesIntoMenu) more.focus({ preventScroll: true });
   }
-  adaptBar();
-  compactBar.addEventListener("change", adaptBar);
-  tightBar.addEventListener("change", adaptBar);
-
   const pageLayout = document.documentElement.style;
   function reserveBar() {
     const bounds = bar.getBoundingClientRect();
@@ -253,9 +286,22 @@ export function mountReview() {
       `${Math.ceil(bounds.height + 48)}px`,
     );
   }
-  const barLayout = new ResizeObserver(reserveBar);
+  function syncBarLayout() {
+    adaptBar();
+    reserveBar();
+  }
+  let barLayoutFrame = 0;
+  function queueBarLayout() {
+    if (barLayoutFrame) return;
+    barLayoutFrame = requestAnimationFrame(() => {
+      barLayoutFrame = 0;
+      syncBarLayout();
+    });
+  }
+  const barLayout = new ResizeObserver(queueBarLayout);
   barLayout.observe(bar);
-  reserveBar();
+  window.addEventListener("resize", queueBarLayout);
+  syncBarLayout();
 
   /* ── Highlight ── */
   let highlighted: Element | null = null;
@@ -1304,8 +1350,8 @@ export function mountReview() {
     roomLayout?.disconnect();
     barLayout.disconnect();
     panelLayout.disconnect();
-    compactBar.removeEventListener("change", adaptBar);
-    tightBar.removeEventListener("change", adaptBar);
+    window.removeEventListener("resize", queueBarLayout);
+    cancelAnimationFrame(barLayoutFrame);
     pageLayout.removeProperty("--found42-review-space");
     pageLayout.removeProperty("--found42-review-inset");
     shadow.removeEventListener("click", onPress);

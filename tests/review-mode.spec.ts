@@ -1071,6 +1071,7 @@ test("a reviewer previews, replaces and removes a genuine screenshot on desktop 
     await page.setViewportSize(viewport);
     await page.goto("/?review");
     const heading = page.locator("#audiences-title");
+    await showReviewTarget(page, heading);
     const png = await page.screenshot({ type: "png" });
     const form = await pick(page, heading);
     await form.getByLabel("Attach screenshot file").setInputFiles({
@@ -1105,6 +1106,7 @@ test("a reviewer previews, replaces and removes a genuine screenshot on desktop 
 async function saveScreenshotFeedback(page: Page) {
   await page.goto("/?review");
   const heading = page.locator("#audiences-title");
+  await showReviewTarget(page, heading);
   const png = await page.screenshot({ type: "png" });
   const form = await pick(page, heading);
   await form

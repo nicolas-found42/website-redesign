@@ -60,6 +60,55 @@ const axe = (page: Page) =>
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
 
+test("the review bar keeps enlarged text clear of a resized scene", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 320 });
+  await page.goto("/?review#testimonials");
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+    document.documentElement.style.fontSize = "200%";
+  });
+  const review = bar(page);
+  const more = review.getByRole("button", { name: "More review actions" });
+  for (const [width, height] of [
+    [320, 320],
+    [320, 820],
+    [640, 720],
+    [750, 520],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(more).toBeVisible();
+    await expect
+      .poll(() =>
+        review.evaluate((toolbar) => {
+          const bounds = toolbar.getBoundingClientRect();
+          const scene = document.querySelector("#app[data-immersive]");
+          if (!scene) return false;
+          const sceneBounds = scene.getBoundingClientRect();
+          return (
+            sceneBounds.height >= 100 && bounds.top - sceneBounds.bottom >= 8
+          );
+        }),
+      )
+      .toBe(true);
+  }
+  await more.focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "";
+  });
+  await expect(more).toBeHidden();
+  await expect(notice(page)).toBeVisible();
+  await expect(
+    review.getByRole("button", { name: /My feedback/ }),
+  ).toBeFocused();
+
+  await review.getByRole("button", { name: "Exit", exact: true }).focus();
+  await page.setViewportSize({ width: 320, height: 320 });
+  await expect(more).toBeFocused();
+});
+
 test("#123 the bar warning stays verbatim and now explains what public means", async ({
   page,
 }) => {

@@ -581,6 +581,15 @@ for (const size of [
     await assertReachable(save);
     await moveFocus(save, cancel);
     await assertReachable(cancel);
+    if (size.width === 360) {
+      // Reproduce a browser moving focus while leaving the short sheet at its top.
+      await expect(form).toHaveAttribute("data-flow-scroll", "");
+      await save.evaluate((button) => {
+        button.closest("dialog")!.scrollTop = 0;
+        button.focus({ preventScroll: true });
+      });
+      await assertReachable(save);
+    }
     await page.evaluate(() => {
       const viewport = window.visualViewport!;
       delete (viewport as unknown as { height?: number }).height;
