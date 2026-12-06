@@ -439,6 +439,7 @@ button:disabled {
 }
 
 .panel-close .close {
+  z-index: 1;
   right: auto;
   inset-inline-end: 8px;
 }

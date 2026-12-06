@@ -250,7 +250,11 @@ test.describe("one scene [production]", () => {
         raf((time) => callback(slow(time)));
     });
 
-    await expect(closeDirectory).toHaveCount(0);
+    const unprojectedClose = directory.locator(
+      '[data-world-key="directory-close"]',
+    );
+    await expect(unprojectedClose).toHaveAttribute("inert", "");
+    await expect(unprojectedClose).not.toHaveAttribute("data-key-live", "");
     await showDirectory.press("Enter");
     await expect(atlas).toHaveAttribute("data-world-moving", "");
     await page.emulateMedia({ reducedMotion: "reduce" });
