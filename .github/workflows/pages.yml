@@ -55,41 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard:
-          [
-            1,
-            2,
-            3,
-            4,
-            5,
-            6,
-            7,
-            8,
-            9,
-            10,
-            11,
-            12,
-            13,
-            14,
-            15,
-            16,
-            17,
-            18,
-            19,
-            20,
-            21,
-            22,
-            23,
-            24,
-            25,
-            26,
-            27,
-            28,
-            29,
-            30,
-            31,
-            32,
-          ]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
       - uses: actions/checkout@v4
       - name: Make the container home usable by Firefox
@@ -131,7 +97,7 @@ jobs:
         with:
           path: dist
           key: ${{ steps.test-site.outputs.cache-primary-key }}
-      - run: xvfb-run -a npm test -- --workers=2 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - run: xvfb-run -a npm test -- --workers=2 --shard=${{ matrix.shard }}/18
         env:
           PW_BALANCED_SHARDS: "1"
           PW_PREBUILT_DIST: "1"
