@@ -605,7 +605,7 @@ test("the real scorecard carries its result into the proof and keeps its actions
     );
   }
   await expect(
-    host.getByRole("heading", { name: "李🙂, here's where you stand" }),
+    host.getByRole("heading", { name: "李🙂, here’s where you stand" }),
   ).toBeVisible();
   const answers = host.getByText("See all your answers", { exact: true });
   await answers.click();

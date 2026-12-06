@@ -137,10 +137,12 @@ test("a first-time visitor is told what Open, Review and the labels mean [produc
     guide.getByRole("heading", { name: "What the labels mean", level: 2 }),
   ).toBeVisible();
   await expect(guide).toContainText("A dark bar at the top names the version");
-  await expect(guide).toContainText("posted publicly on GitHub");
-  await expect(guide).toContainText(
-    "It stays empty until someone sends feedback",
+  await expect(guide.locator(".public")).toHaveText(
+    "When you send feedback, anyone can see it, the name you enter, and any screenshots. Leave out private information.",
   );
+  await expect(
+    guide.getByRole("listitem").filter({ hasText: "Feedback on GitHub" }),
+  ).toContainText("It stays empty until someone sends feedback");
   for (const label of [
     "Baseline",
     "Draft",

@@ -214,34 +214,36 @@ test("#124: helper text keeps its meaning — nothing is hidden to pass", async 
 test("#124: close, radios and checkbox present measured >= 24px targets", async ({
   page,
 }) => {
-  await openForm(page);
-  const sizes = await page.evaluate((view) => {
-    const root = document.querySelector(view)!.shadowRoot!;
+  const form = await openForm(page);
+  const sizes = await form.evaluate((panel) => {
     const box = (selector: string) => {
-      const element = root.querySelector(selector);
+      const element = panel.querySelector(selector);
       if (!element) return null;
       const rect = element.getBoundingClientRect();
       return { w: +rect.width.toFixed(1), h: +rect.height.toFixed(1) };
     };
     const visible = (element: Element) => element.getClientRects().length > 0;
     return {
-      close: box(".panel .close"),
+      close: box(".close"),
       checkbox: box(".check input"),
       card: box(".choice"),
       // Only rendered radios: a radio inside a hidden kind/action group is
       // display:none and is meant to have no box.
-      radios: [...root.querySelectorAll(".choice input")]
+      radios: [...panel.querySelectorAll(".choice input")]
         .filter(visible)
         .map((input) => {
           const rect = input.getBoundingClientRect();
           return { w: +rect.width.toFixed(1), h: +rect.height.toFixed(1) };
         }),
     };
-  }, VIEW);
+  });
 
   // 44px preferred for close, and the whole square is the hit area.
   expect(sizes.close!.w).toBeGreaterThanOrEqual(44);
   expect(sizes.close!.h).toBeGreaterThanOrEqual(44);
+  await form.getByRole("button", { name: "Close without saving" }).click({
+    trial: true,
+  });
   // Every radio and the checkbox present at least a 24x24 target.
   expect(sizes.radios.length).toBeGreaterThanOrEqual(4);
   for (const radio of sizes.radios) {
@@ -282,9 +284,9 @@ test("#124: whole-card tappability is visibly afforded for pointer and touch", a
 test("#128: selection, primary, invalid and destructive are four distinct hues", async ({
   page,
 }) => {
-  await openForm(page);
-  const styles = await page.evaluate((view) => {
-    const root = document.querySelector(view)!.shadowRoot!;
+  const form = await openForm(page);
+  const styles = await form.evaluate((panel) => {
+    const root = panel.getRootNode() as ShadowRoot;
     const hue = (value: string) => {
       const [r, g, b] = (value.match(/[\d.]+/g) ?? ["0", "0", "0"]).map(Number);
       const [rn, gn, bn] = [r / 255, g / 255, b / 255];
@@ -298,9 +300,10 @@ test("#128: selection, primary, invalid and destructive are four distinct hues",
       else h = (rn - gn) / d + 4;
       return +((h * 60 + 360) % 360).toFixed(1);
     };
-    const selected = root.querySelector(".choice:has(input:checked)")!;
+    const selected = panel.querySelector(".choice:has(input:checked)")!;
     const selectedStyle = getComputedStyle(selected);
-    const primary = root.querySelector(".panel .primary")!;
+    const selectedMark = getComputedStyle(selected, "::after");
+    const primary = panel.querySelector('button[type="submit"]')!;
     const primaryStyle = getComputedStyle(primary);
     const barPrimary = root.querySelector(".bar .primary")!;
     return {
@@ -308,25 +311,26 @@ test("#128: selection, primary, invalid and destructive are four distinct hues",
       selectedBorderHue: hue(selectedStyle.borderTopColor),
       selectedWash: selectedStyle.backgroundColor,
       selectedWashHue: hue(selectedStyle.backgroundColor),
-      selectedGlyph: getComputedStyle(selected, "::after").content,
+      selectedGlyph: selectedMark.content,
       selectedGlyphShown:
-        getComputedStyle(selected, "::after").display === "block",
+        selectedMark.display !== "none" &&
+        selectedMark.visibility === "visible",
       radioAccent: getComputedStyle(
-        root.querySelector('.choice input[value="wording"]')!,
+        panel.querySelector('.choice input[value="wording"]')!,
       ).accentColor,
-      checkboxAccent: getComputedStyle(root.querySelector(".check input")!)
+      checkboxAccent: getComputedStyle(panel.querySelector(".check input")!)
         .accentColor,
       primaryBackground: primaryStyle.backgroundColor,
       primaryHue: hue(primaryStyle.backgroundColor),
       primaryText: primaryStyle.color,
       barPrimaryBackground: getComputedStyle(barPrimary).backgroundColor,
       barPrimaryHue: hue(getComputedStyle(barPrimary).backgroundColor),
-      errorText: getComputedStyle(root.querySelector(".field-error")!).color,
-      redToken: getComputedStyle(
-        root.querySelector(".panel form")!,
-      ).getPropertyValue("--red"),
+      errorText: getComputedStyle(panel.querySelector(".field-error")!).color,
+      redToken: getComputedStyle(panel.querySelector("form")!).getPropertyValue(
+        "--red",
+      ),
     };
-  }, VIEW);
+  });
 
   // Red band: hues at or above ~330 or below ~30 degrees.
   const redHue = (h: number) => h >= 330 || h <= 30;
@@ -390,12 +394,14 @@ test("#126: the current target pins to the top of the scrolling form", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await openForm(page);
-  const pinned = await page.evaluate((view) => {
-    const root = document.querySelector(view)!.shadowRoot!;
-    const current = root.querySelector(".current")!;
-    const body = root.querySelector(".panel-body")!;
-    const wording = root.querySelector('textarea[name="proposed"]')!;
+  const form = await openForm(page);
+  const scroller = form.locator(".panel-body");
+  // Wait for the runtime's resize observer to measure the scrollable body.
+  await expect(scroller).toHaveClass(/has-more/);
+  const pinned = await form.evaluate((panel) => {
+    const current = panel.querySelector(".current")!;
+    const body = panel.querySelector(".panel-body")!;
+    const wording = panel.querySelector('textarea[name="proposed"]')!;
     // Classes must come from the production form, not this test.
     const style = getComputedStyle(current);
     // Scroll so the wording field is in view — the moment the acceptance
@@ -425,7 +431,7 @@ test("#126: the current target pins to the top of the scrolling form", async ({
       wordingTop: +wordingRect.top.toFixed(1),
       wordingBottom: +wordingRect.bottom.toFixed(1),
     };
-  }, VIEW);
+  });
 
   expect(pinned.position).toBe("sticky");
   expect(pinned.top).toBe("-18px");
@@ -443,12 +449,10 @@ test("#126: the current target pins to the top of the scrolling form", async ({
   expect(pinned.currentBottom).toBeLessThanOrEqual(pinned.wordingTop);
 
   // The cue disappears at the end; the runtime owns both states.
-  await page.locator("#found42-review .panel-body").evaluate((body) => {
+  await scroller.evaluate((body) => {
     body.scrollTo({ top: body.scrollHeight, behavior: "instant" });
   });
-  await expect(page.locator("#found42-review .panel-body")).not.toHaveClass(
-    /has-more/,
-  );
+  await expect(scroller).not.toHaveClass(/has-more/);
 });
 
 test("#126: the pinned quote names the surrounding context, not just the words", async ({
@@ -516,8 +520,9 @@ for (const size of [
   { width: 360, height: 640 },
   { width: 390, height: 844 },
 ]) {
-  test(`#126: a simulated keyboard viewport keeps Save and Cancel visible (${size.width}x${size.height})`, async ({
+  test(`#126: a simulated keyboard viewport keeps Save and Cancel reachable (${size.width}x${size.height})`, async ({
     page,
+    browserName,
   }) => {
     await page.setViewportSize(size);
     const form = await openForm(page);
@@ -541,13 +546,40 @@ for (const size of [
         ),
       )
       .toBe(available);
-    for (const name of ["Save feedback", "Cancel"]) {
-      const button = form.getByRole("button", { name, exact: true });
-      await expect(button).toBeVisible();
-      const box = await button.boundingBox();
-      expect(box!.y).toBeGreaterThanOrEqual(0);
-      expect(box!.y + box!.height).toBeLessThanOrEqual(available);
-    }
+    const save = form.getByRole("button", { name: "Save feedback" });
+    const cancel = form.getByRole("button", { name: "Cancel", exact: true });
+    const moveFocus = async (
+      from: typeof save,
+      to: typeof save,
+      shift = "",
+    ) => {
+      await from.focus();
+      await page.keyboard.press(`${shift}Tab`);
+      // WebKit can use Option+Tab to include buttons in sequential focus.
+      if (
+        browserName === "webkit" &&
+        !(await to.evaluate((element) => element.matches(":focus")))
+      ) {
+        await from.focus();
+        await page.keyboard.press(`${shift}Alt+Tab`);
+      }
+    };
+    const assertReachable = async (button: typeof save) => {
+      await expect(button).toBeFocused();
+      await expect
+        .poll(async () => {
+          const box = await button.boundingBox();
+          return !!box && box.y >= 0 && box.y + box.height <= available;
+        })
+        .toBe(true);
+      await button.click({ trial: true });
+    };
+    // The short layout scrolls the entire dialog. Tab must move the actions
+    // above the keyboard even when they start below the visible region.
+    await moveFocus(save, cancel);
+    await assertReachable(cancel);
+    await moveFocus(cancel, save, "Shift+");
+    await assertReachable(save);
     await page.evaluate(() => {
       const viewport = window.visualViewport!;
       delete (viewport as unknown as { height?: number }).height;

@@ -85,12 +85,28 @@ for (const [route, required] of Object.entries(liveStates)) {
         await host.locator("[data-answer]").first().press("Enter");
       }
       await expect(host.locator("[data-retake]")).toBeVisible();
+      await expect(
+        host.getByRole("heading", { name: "Clarify before building" }),
+      ).toBeVisible();
       observed.add("assessment-result-0");
-      for (let branch = 1; branch <= 2; branch += 1) {
+      for (const [branch, outcome] of [
+        [1, "Promising, with guardrails"],
+        [2, "Strong first workflow"],
+      ] as const) {
         await host.locator("[data-retake]").press("Enter");
+        const reset = host.getByRole("dialog", {
+          name: "Clear your workflow answers?",
+        });
+        await reset
+          .getByRole("button", { name: "Clear answers and start again" })
+          .press("Enter");
+        await expect(host.locator(".assessment-rail")).toContainText("1 / 4");
         for (let step = 0; step < 4; step += 1)
           await host.locator("[data-answer]").nth(branch).press("Enter");
         await expect(host.locator("[data-retake]")).toBeVisible();
+        await expect(
+          host.getByRole("heading", { name: outcome }),
+        ).toBeVisible();
         observed.add(`assessment-result-${branch}`);
       }
     }

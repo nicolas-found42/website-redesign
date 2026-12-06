@@ -317,9 +317,11 @@ test("#129: the form chrome is plain context, not internal vocabulary", async ({
   await expect(form.locator("[data-target-where]")).toHaveText(audienceContext);
   await expect(form).not.toContainText("FEEDBACK ON");
 
-  // The name note states where it is kept and that it is once per browser.
-  await expect(form).toContainText(
-    "We save your name in this browser, so you only type it once.",
+  // The name field explains what to enter and who will see it.
+  await expect(
+    form.getByRole("textbox", { name: "Your name" }),
+  ).toHaveAccessibleDescription(
+    "A first name is enough. It is posted publicly on GitHub with your feedback.",
   );
 
   // "Change everywhere" states its scope with an example.

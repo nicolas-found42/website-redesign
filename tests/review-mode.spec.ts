@@ -995,16 +995,23 @@ test("mobile page space follows the review bar including warning and receipt sta
   });
   await page.goto("/?review");
   const bar = page.getByRole("region", { name: "Review mode" });
-  await expect(bar).toContainText("isn’t keeping feedback");
-  await expect
-    .poll(async () => {
-      const bounds = (await bar.boundingBox())!;
-      const reservation = await page.evaluate(() =>
-        parseFloat(getComputedStyle(document.body).paddingBottom),
-      );
-      return reservation >= bounds.height + 24;
-    })
-    .toBe(true);
+  const room = page.locator("#app");
+  const clearance = async () => {
+    const [barBox, roomBox] = await Promise.all([
+      bar.boundingBox(),
+      room.boundingBox(),
+    ]);
+    return barBox && roomBox ? barBox.y - roomBox.y - roomBox.height : 0;
+  };
+  await expect(
+    bar.getByText(
+      "This browser can’t keep feedback when you leave this page.",
+      {
+        exact: false,
+      },
+    ),
+  ).toBeVisible();
+  await expect.poll(clearance).toBeGreaterThanOrEqual(8);
   await saveWording(page, "Phone feedback.");
   await page.route("https://review-submission.test/submit", async (route) => {
     await route.fulfill({
@@ -1019,17 +1026,8 @@ test("mobile page space follows the review bar including warning and receipt sta
     .getByRole("button", { name: "Close", exact: true })
     .first()
     .click();
-  await expect
-    .poll(async () => {
-      const bounds = (await bar.boundingBox())!;
-      return (
-        (await page.evaluate(() =>
-          parseFloat(getComputedStyle(document.body).paddingBottom),
-        )) >=
-        bounds.height + 24
-      );
-    })
-    .toBe(true);
+  await expect(bar.getByRole("button", { name: "Last receipt" })).toBeVisible();
+  await expect.poll(clearance).toBeGreaterThanOrEqual(8);
 });
 
 test("invalid overlong IDs retain the service validation message using input index", async ({

@@ -347,16 +347,38 @@ for (const [width, pose, destination, asset] of [
       expect(
         await still.evaluate((img: HTMLImageElement) => img.currentSrc),
       ).toContain(asset);
-      expect(await still.boundingBox()).toEqual({
-        x: 0,
-        y: 0,
-        width,
-        height: 800,
-      });
+      const strip = page.getByRole("navigation", { name: "Redesign hub" });
+      await expect(strip).toBeVisible();
+      await expect(
+        strip.getByRole("link", { name: "All versions" }),
+      ).toHaveAttribute("href", "/website-redesign/");
+      // The early still fills the scene viewport below the hub strip. The
+      // module adds the room chooser later, once it owns the scene.
+      await expect
+        .poll(() =>
+          still.evaluate((img) => {
+            const frame = img.getBoundingClientRect();
+            const hub = document
+              .getElementById("found42-hub-strip")!
+              .getBoundingClientRect();
+            return {
+              strip: [hub.left, hub.top, hub.right],
+              frame: [
+                frame.left,
+                frame.top - Math.ceil(hub.bottom),
+                frame.right,
+                frame.bottom,
+              ],
+            };
+          }),
+        )
+        .toEqual({ strip: [0, 0, width], frame: [0, 0, width, 800] });
       await expect(
         page.locator("#current-entry [data-entry-actions]"),
       ).toBeHidden();
-      await expect(page.locator("#found42-hub-strip")).toBeHidden();
+      await expect(
+        page.getByRole("navigation", { name: "Room navigation" }),
+      ).toHaveCount(0);
       await expect(page.locator("#app")).toBeEmpty();
     } finally {
       release();
