@@ -35,8 +35,8 @@ export function directoryKeys() {
   </nav>`;
 }
 
-export function stillDirectory() {
-  return `<details class="company-directory">
+export function stillDirectory(className = "company-directory") {
+  return `<details class="${className}">
     <summary>Site directory</summary>
     <nav aria-label="Found42 directory">${directoryLinks()}</nav>
   </details>`;

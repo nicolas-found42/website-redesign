@@ -32,7 +32,7 @@ import { directoryMotion } from "./directory-motion";
 import { joinSharedHousing } from "./shared-housing";
 import { keepReadingPosition, waitForInquiry } from "./keep-reading-position";
 import { retainScenePainter } from "./scene-frame";
-import { sceneViewport } from "./scene-viewport";
+import { cabinetMinimumHeight, sceneViewport } from "./scene-viewport";
 
 const typeNodes =
   "h1, h2, h3, h4, p, dt, dd, li:not(:has(a)), figcaption, summary, a";
@@ -489,7 +489,9 @@ export async function prepareReadingHall(
       : Math.max(0, Math.min(rect.height - full, y - innerHeight * 0.25));
     const activeDirectory = directoryWindow(rect, start, full);
     const openness = progress.progress;
-    const directoryVisible = Boolean(directory && activeDirectory.height > 180);
+    const directoryVisible = Boolean(
+      directory && activeDirectory.height > cabinetMinimumHeight,
+    );
     let keyMoving = false;
     for (const [control, casting] of tactile) {
       const lift =
@@ -646,7 +648,8 @@ export async function prepareReadingHall(
     const top = rect.top - viewportTop;
     const exposed =
       Math.min(viewportHeight, rect.bottom - viewportTop) - Math.max(0, top);
-    if (progress.progress > 0 && exposed <= 180) progress.reset();
+    if (progress.progress > 0 && exposed <= cabinetMinimumHeight)
+      progress.reset();
     if (progress.progress > 0) {
       const viewportOffset = Math.max(0, -top - start);
       return {

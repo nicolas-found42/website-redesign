@@ -182,6 +182,46 @@ html:has(#app[data-immersive]) {
   outline-offset: 2px;
 }
 
+#app[data-native-room-directory] [data-world-directory],
+#app[data-native-room-directory] #companies .company-directory {
+  display: none;
+}
+
+.scene-directory:not([hidden]) {
+  position: fixed;
+  z-index: 8;
+  inset-block-start: calc(var(--current-scene-top) + 4px);
+  inset-inline-end: 4px;
+  width: min(22rem, calc(100% - 8px));
+  max-block-size: calc(var(--current-scene-height) - 8px);
+  padding: 0 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #8b7257;
+  border-radius: 7px;
+  background: #f3e4c9;
+  color: #263238;
+}
+
+.scene-directory summary {
+  min-height: 44px;
+  padding-block: 8px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.scene-directory a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.scene-directory :is(summary, a):focus-visible {
+  outline-offset: -2px;
+}
+
 .scene-recovery {
   position: fixed;
   z-index: 21;

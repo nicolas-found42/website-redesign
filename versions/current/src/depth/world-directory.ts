@@ -356,7 +356,10 @@ export async function openWorldDirectory(
         window.y + Math.min(87, Math.max(56, window.height * 0.12));
       const x = closedX + (openX - closedX) * travel;
       const y = closedY + (openY - closedY) * travel;
-      const distance = Math.min(directoryDistance, camera.far * 0.75);
+      const distance = Math.min(
+        Math.max(directoryDistance, camera.near * 1.15),
+        camera.far * 0.75,
+      );
       const units =
         (2 * Math.tan((camera.getEffectiveFOV() * Math.PI) / 360) * distance) /
         height;

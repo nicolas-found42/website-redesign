@@ -297,6 +297,44 @@ test("the company directory covers the modeled conveyor [production]", async ({
   ).toBeVisible();
 });
 
+test("short Current rooms keep a scrollable native directory [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- The native directory replaces an active modeled cabinet.
+  test.skip(browserName !== "chromium", "Requires the live WebGL rooms.");
+  await page.setViewportSize({ width: 320, height: 320 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(current + "?review#testimonials");
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+    document.documentElement.style.fontSize = "200%";
+  });
+  const app = page.locator("#app");
+  const directory = app.locator(".scene-directory");
+  const summary = directory.locator("summary");
+  const services = directory.getByRole("link", {
+    name: "Services",
+    exact: true,
+  });
+  for (const selector of ["#testimonials", "#audiences", "#companies"]) {
+    await selectRoom(page, selector);
+    await expect(app).toHaveAttribute("data-native-room-directory", "");
+    await expect(summary).toBeVisible();
+    await expect(
+      page.locator(selector).getByRole("button", { name: "Site directory" }),
+    ).toHaveCount(0);
+    await summary.press("Enter");
+    await services.click({ trial: true });
+    await services.press("Escape");
+    await expect(summary).toBeFocused();
+    await expect(directory).not.toHaveAttribute("open", "");
+  }
+  await summary.press("Enter");
+  await services.click();
+  await expect(page).toHaveURL(/\/current\/services\//);
+});
+
 for (const width of [320, 1366]) {
   test(`Resources opens each independent room at full viewport width at ${width}px [production]`, async ({
     page,

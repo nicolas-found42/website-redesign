@@ -1,7 +1,7 @@
 import { Box3, PerspectiveCamera, Scene, Vector3 } from "three";
 import type { MotionPreference } from "../motion-preference";
 import { directoryMotion } from "./directory-motion";
-import { sceneViewport } from "./scene-viewport";
+import { cabinetMinimumHeight, sceneViewport } from "./scene-viewport";
 import { openWorldDirectory } from "./world-directory";
 
 export async function roomDirectory(
@@ -45,10 +45,10 @@ export async function roomDirectory(
       const top = rect.top - viewportTop;
       const expose =
         Math.min(viewportHeight, rect.bottom - viewportTop) - Math.max(0, top);
-      if (motion.progress && expose <= 180) motion.reset();
-      visible = Boolean(
-        motion.progress || (top > -124 && top < viewportHeight * 0.23),
-      );
+      if (motion.progress && expose <= cabinetMinimumHeight) motion.reset();
+      visible =
+        viewportHeight > cabinetMinimumHeight &&
+        Boolean(motion.progress || (top > -124 && top < viewportHeight * 0.23));
       directory.draw({ width, height: visible ? height : 0 }, motion.progress, {
         y: motion.progress ? Math.max(0, -top) : 0,
         height: motion.progress ? expose : Math.min(viewportHeight, height),

@@ -377,6 +377,17 @@
   background: none;
   border: 0;
 }
+/* Projected keys can sit over both dark castings and pale reading plates. */
+[data-world-mounted] .world-directory > [data-world-visible]:focus-visible {
+  outline: 3px solid #b3e8ff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px #17242c;
+}
+@media (forced-colors: active) {
+  [data-world-mounted] .world-directory > [data-world-visible]:focus-visible {
+    outline-color: Highlight;
+  }
+}
 [data-world-moving] .world-directory > [data-world-key],
 [data-world-open] [data-press-key] {
   pointer-events: none;
@@ -741,6 +752,12 @@ html:has([data-reading-hall][data-hall-live]) {
   position: relative;
   z-index: 4;
   margin: 24px auto;
+}
+
+#app
+  #companies[data-company-room]:is([data-world-open], [data-world-moving])
+  .company-view {
+  visibility: hidden;
 }
 
 #app #companies[data-company-room] {

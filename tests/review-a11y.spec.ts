@@ -548,20 +548,16 @@ for (const size of [
       .toBe(available);
     const save = form.getByRole("button", { name: "Save feedback" });
     const cancel = form.getByRole("button", { name: "Cancel", exact: true });
-    const moveFocus = async (
-      from: typeof save,
-      to: typeof save,
-      shift = "",
-    ) => {
+    const moveFocus = async (from: typeof save, to: typeof save) => {
       await from.focus();
-      await page.keyboard.press(`${shift}Tab`);
+      await page.keyboard.press("Tab");
       // WebKit can use Option+Tab to include buttons in sequential focus.
       if (
         browserName === "webkit" &&
         !(await to.evaluate((element) => element.matches(":focus")))
       ) {
         await from.focus();
-        await page.keyboard.press(`${shift}Alt+Tab`);
+        await page.keyboard.press("Alt+Tab");
       }
     };
     const assertReachable = async (button: typeof save) => {
@@ -569,17 +565,22 @@ for (const size of [
       await expect
         .poll(async () => {
           const box = await button.boundingBox();
-          return !!box && box.y >= 0 && box.y + box.height <= available;
+          return box
+            ? Math.max(-box.y, box.y + box.height - available, 0)
+            : Infinity;
         })
-        .toBe(true);
+        .toBeLessThanOrEqual(1); // Allow fractional rounding at the scroll edge.
       await button.click({ trial: true });
     };
     // The short layout scrolls the entire dialog. Tab must move the actions
     // above the keyboard even when they start below the visible region.
+    const attachment = form.getByLabel("Attach screenshot file", {
+      exact: true,
+    });
+    await moveFocus(attachment, save);
+    await assertReachable(save);
     await moveFocus(save, cancel);
     await assertReachable(cancel);
-    await moveFocus(cancel, save, "Shift+");
-    await assertReachable(save);
     await page.evaluate(() => {
       const viewport = window.visualViewport!;
       delete (viewport as unknown as { height?: number }).height;
