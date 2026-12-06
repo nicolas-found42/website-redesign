@@ -33,7 +33,8 @@ const routes = [
 const keyWidth = 154;
 const keyHeight = 53;
 const pitch = 60;
-const directoryDistance = 5.5;
+// Seat the camera-mounted fixture inside the workshop camera's clearance.
+const directoryDistance = 0.5;
 
 export async function openWorldDirectory(
   scene: Scene,
