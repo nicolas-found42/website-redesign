@@ -23,17 +23,33 @@ function previewQuote(quote: string) {
   return end > 0 ? `${quote.slice(0, end)}…”` : quote;
 }
 
+function testimonialCard(quote: (typeof homepageTestimonials)[number]) {
+  const briefCredit = mobileCredits[quote.name] ?? quote.role;
+  const extraCredit = quote.note
+    ? `<small class="testimonial-role-note">${quote.note}</small>`
+    : "";
+  const fullCredit = quote.note
+    ? `<p class="testimonial-full-role">${quote.note}</p>`
+    : "";
+  return `<figure class="testimonial-card">
+    <figcaption><img src="${sitePath(`assets/${quote.image}`)}" alt="${quote.name}" width="64" height="64" decoding="async"><span><strong>${quote.name}</strong><span class="testimonial-role">${quote.role}</span><span class="testimonial-short-role">${briefCredit}</span>${extraCredit}</span></figcaption>
+    <p class="testimonial-excerpt">${previewQuote(quote.quote)}</p>
+    <details data-testimonial-quote>
+      <summary>Read the full testimonial</summary>
+      <p class="testimonial-full-role">${quote.role}</p>${fullCredit}
+      <blockquote><p>${quote.quote}</p></blockquote>
+    </details>
+  </figure>`;
+}
+
 export function testimonialsSection() {
   return `<section id="testimonials" class="testimonials band" aria-labelledby="testimonials-title">${directoryKeys()}<div class="wrap">
    <div class="section-head"><div><h2 id="testimonials-title" class="display">Testimonials</h2></div><div class="testimonial-nav" hidden><button type="button" data-testimonial-step="-1" aria-label="Previous testimonial">←</button><span data-testimonial-count aria-live="polite">1 / ${homepageTestimonials.length}</span><button type="button" data-testimonial-step="1" aria-label="Next testimonial">→</button></div></div>
-   <div class="testimonial-track" data-testimonial-track tabindex="0" aria-label="Testimonials">${homepageTestimonials.map((quote) => `<figure class="testimonial-card"><figcaption><img src="${sitePath(`assets/${quote.image}`)}" alt="${quote.name}" width="64" height="64" decoding="async"><span><strong>${quote.name}</strong><span class="testimonial-role">${quote.role}</span><span class="testimonial-short-role">${mobileCredits[quote.name] ?? quote.role}</span>${quote.note ? `<small class="testimonial-role-note">${quote.note}</small>` : ""}</span></figcaption><p class="testimonial-excerpt">${previewQuote(quote.quote)}</p><details data-testimonial-quote><summary>Read the full testimonial</summary><p class="testimonial-full-role">${quote.role}</p>${quote.note ? `<p class="testimonial-full-role">${quote.note}</p>` : ""}<blockquote><p>${quote.quote}</p></blockquote></details></figure>`).join("")}</div>
+   <div class="testimonial-track" data-testimonial-track tabindex="0" aria-label="Testimonials">${homepageTestimonials.map(testimonialCard).join("")}</div>
   </div></section>`;
 }
 
-/** Owns the current quote for the native track and the modeled carrier. */
-export function mountTestimonials(root: HTMLElement) {
-  const section = root.querySelector<HTMLElement>("#testimonials");
-  if (!section) return () => {};
+export function mountTestimonials(section: HTMLElement) {
   const track = section.querySelector<HTMLElement>(".testimonial-track")!;
   const nav = section.querySelector<HTMLElement>(".testimonial-nav")!;
   const count = section.querySelector<HTMLElement>("[data-testimonial-count]")!;
@@ -53,8 +69,9 @@ export function mountTestimonials(root: HTMLElement) {
       new CustomEvent("testimonialchange", { detail: current }),
     );
   };
-  const onClick = (event: Event) => {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
+  const onClick = (event: MouseEvent) => {
+    if (!(event.target instanceof Element)) return;
+    const button = event.target.closest<HTMLButtonElement>(
       "[data-testimonial-step]",
     );
     if (button) show(current + Number(button.dataset.testimonialStep));
@@ -92,14 +109,11 @@ export function mountTestimonials(root: HTMLElement) {
   track.classList.add("is-carousel");
   nav.hidden = false;
   show(0);
-  section.addEventListener("click", onClick);
-  track.addEventListener("keydown", onKey);
-  track.addEventListener("touchstart", onTouchStart, { passive: true });
-  track.addEventListener("touchend", onTouchEnd, { passive: true });
-  return () => {
-    section.removeEventListener("click", onClick);
-    track.removeEventListener("keydown", onKey);
-    track.removeEventListener("touchstart", onTouchStart);
-    track.removeEventListener("touchend", onTouchEnd);
-  };
+  const lifecycle = new AbortController();
+  const { signal } = lifecycle;
+  section.addEventListener("click", onClick, { signal });
+  track.addEventListener("keydown", onKey, { signal });
+  track.addEventListener("touchstart", onTouchStart, { passive: true, signal });
+  track.addEventListener("touchend", onTouchEnd, { passive: true, signal });
+  return () => lifecycle.abort();
 }

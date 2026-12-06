@@ -1,6 +1,6 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import { workshop } from "./layout";
-import { copyPose, makePose, type Pose } from "./world";
+import { copyPose, makePose, type Pose } from "./pose";
 
 const smoother = (u: number) => u * u * u * (u * (u * 6 - 15) + 10);
 const lift = new Vector3(0, 1, 0);

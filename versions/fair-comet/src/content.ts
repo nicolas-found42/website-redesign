@@ -91,32 +91,25 @@ export const inquirySteps = [
 export const claudeGloss = "Claude is Anthropic’s AI assistant.";
 /** The complete, honest resource inventory used by the Free Resources page. */
 export const resources = resourceInventory;
-/**
- * Each service's `engagement` restates what the site already publishes about
- * that service (its description, scope and context) as what an engagement
- * starts with, asks of the client and leaves behind. No length, price or tier:
- * the September 23 stand-up added none, and they await the business owner
- * (Launch dependency 10).
- */
-/** The live form's current service-interest vocabulary, separate from public names. */
-export const inquiryInterests = {
-  workshops: { form: "Training", carry: "Workshops" },
-  workflows: { form: "Automation", carry: "Workflows" },
-  automations: { form: "Automation", carry: "Automations" },
-  "ai-builder-support": { form: "Automation", carry: "AI builder support" },
-  "c-level-ai": { form: "Training", carry: "the C-Level AI track" },
-  analysts: { form: "Training", carry: "the Analysts track" },
-  "gtm-teams": { form: "Training", carry: "the GTM Teams track" },
-  "ai-builders": { form: "Training", carry: "the AI Builders track" },
-  "role-based": { form: "Training", carry: "Customized Role-Based Training" },
-  "free-session": { form: "Training", carry: "a no-charge 30-minute session" },
-  "custom-build": { form: "Automation", carry: "Custom build" },
-  "advisory-retainer": { form: null, carry: "Advisory retainer" },
-  "advisory-facilitation": { form: null, carry: "Advisory facilitation" },
-  "annual-program": { form: null, carry: "Annual program" },
-} as const;
+const inquiryTopicEntries = [
+  ["workshops", "Workshops"],
+  ["workflows", "Workflows"],
+  ["automations", "Automations"],
+  ["ai-builder-support", "AI builder support"],
+  ["c-level-ai", "the C-Level AI track"],
+  ["analysts", "the Analysts track"],
+  ["gtm-teams", "the GTM Teams track"],
+  ["ai-builders", "the AI Builders track"],
+  ["role-based", "Customized Role-Based Training"],
+  ["free-session", "a no-charge 30-minute session"],
+  ["custom-build", "Custom build"],
+  ["advisory-retainer", "Advisory retainer"],
+  ["advisory-facilitation", "Advisory facilitation"],
+  ["annual-program", "Annual program"],
+] as const;
 
-export type InquiryContext = keyof typeof inquiryInterests;
+export type InquiryContext = (typeof inquiryTopicEntries)[number][0];
+export const inquiryTopics = new Map<string, string>(inquiryTopicEntries);
 
 export const services = [
   {

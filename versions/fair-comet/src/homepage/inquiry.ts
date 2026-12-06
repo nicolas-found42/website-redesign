@@ -1,4 +1,4 @@
-import { directContact, inquirySteps } from "../content";
+import { directContact, inquirySteps, inquiryTopics } from "../content";
 
 export function inquirySection(
   title = "Want this built for your team?",
@@ -11,4 +11,23 @@ export function inquirySection(
   <p data-inquiry-topic hidden></p><details class="inquiry-materials"><summary>What to bring</summary><p class="contact-prompt">${title}</p><p class="body contact-body" data-press-copy="description">${body}</p><p class="note--plain inquiry-note" data-press-copy="followup">Bring the decision, source material, and how the team reviews the output today.</p></details></div></div>
   <div data-console-face="receipt" tabindex="0" role="region" aria-labelledby="inquiry-next-title">
   <div class="inquiry-next"><h3 id="inquiry-next-title" data-press-copy="workflow">What happens next</h3><ol class="inquiry-steps">${inquirySteps.map((step, index) => `<li data-press-copy="step-${index + 1}">${step}</li>`).join("")}</ol></div></div></section>`;
+}
+
+export function inquiryTopicFor(link: HTMLAnchorElement) {
+  const { service, interest, contact } = link.dataset;
+  return service || interest || inquiryTopics.get(contact ?? "");
+}
+
+export function setInquiryTopic(
+  room: HTMLElement,
+  inquiry: string | undefined,
+) {
+  const topic = room.querySelector<HTMLElement>("[data-inquiry-topic]")!;
+  const email = room.querySelector<HTMLAnchorElement>("[data-inquiry-email]")!;
+  topic.hidden = !inquiry;
+  topic.textContent = inquiry ? `I’d like to discuss ${inquiry}.` : "";
+  const subject = inquiry
+    ? `?subject=${encodeURIComponent(`Found42 inquiry: ${inquiry}`)}`
+    : "";
+  email.href = `mailto:${directContact.email}${subject}`;
 }

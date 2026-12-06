@@ -1,13 +1,6 @@
-import {
-  dockSceneActions,
-  restoreSceneActions,
-} from "@shared/scene-action-dock";
+import { restoreSceneActions } from "@shared/scene-action-dock";
 import type { MotionPreference } from "../motion-preference";
-import {
-  directContact,
-  inquiryInterests,
-  type InquiryContext,
-} from "../content";
+import { inquiryTopicFor, setInquiryTopic } from "../homepage/inquiry";
 import { pageMeta } from "../pages";
 import { routeFromPath, sitePath } from "../paths";
 import { directoryMotion } from "../depth/directory-motion";
@@ -15,7 +8,7 @@ import { directoryNavigation } from "../depth/press-markup";
 import { scenePreview } from "../depth/scene-preview";
 import {
   floorAnchors,
-  floorStops,
+  serviceBay,
   foundryShots,
   placementOf,
   stationSpecs,
@@ -23,13 +16,16 @@ import {
   type StationId,
 } from "./layout";
 import { planFlight } from "./flight";
+import { copyPose, makePose, type Pose } from "./pose";
+import { createWorld, type World } from "./world";
+import type { Station } from "./station";
+import { mountProjectedControls } from "./projected-controls";
 import {
-  copyPose,
-  createWorld,
-  makePose,
-  type Pose,
-  type World,
-} from "./world";
+  dockRoom,
+  prepareReadingFace,
+  projectRoomFaces,
+  type DockedRoom,
+} from "./room-faces";
 
 const roomContents =
   "[data-press], [data-reading-hall], #companies, #services, #testimonials";
@@ -92,36 +88,19 @@ export function mountAtlas(
   holder.innerHTML = directoryNavigation();
   const directoryNav = holder.firstElementChild as HTMLElement;
   root.append(status, steps, directoryNav);
-  const stepsLayout = new ResizeObserver(() => {
-    root.style.setProperty(
-      "--atlas-steps-height",
-      `${Math.ceil(steps.getBoundingClientRect().height)}px`,
-    );
-    requestDraw();
-  });
-  stepsLayout.observe(steps);
-  const dockLayout = new MutationObserver(requestDraw);
-  dockLayout.observe(root, {
-    subtree: true,
-    attributeFilter: ["data-scene-action-expanded"],
-  });
-  signal.addEventListener("abort", () => stepsLayout.disconnect(), {
-    once: true,
-  });
-  signal.addEventListener("abort", () => dockLayout.disconnect(), {
-    once: true,
-  });
-  const directoryLinks = Array.from(
-    directoryNav.querySelectorAll<HTMLElement>("[data-world-key]"),
+  const controls = mountProjectedControls(
+    root,
+    steps,
+    [back, next],
+    directoryNav,
+    signal,
+    requestDraw,
   );
 
   let world: World | undefined;
   let route = routeFromPath(location.pathname);
   let rooms: HTMLElement[] = [];
-  let active: HTMLElement | undefined;
-  let readingFace: HTMLElement | undefined;
-  let activePlacement: Placement | undefined;
-  let activeShot = "";
+  let active: DockedRoom | undefined;
   const current = makePose();
   let haze = 0;
   let moving = false;
@@ -129,9 +108,6 @@ export function mountAtlas(
   let travelToken = 0;
   let pendingAddress: string | undefined;
   let rail: Placement | undefined;
-  let width = 0;
-  let height = 0;
-  let ratio = 1;
   let scorecard: HTMLElement | undefined;
   let heroCopy: Record<string, string> | undefined;
   let opened = false;
@@ -191,26 +167,9 @@ export function mountAtlas(
       room.hidden = true;
       room.inert = true;
       delete room.dataset.atlas;
-      if (
-        !room.hasAttribute("data-press") &&
-        room.id !== "services" &&
-        !room.querySelector(":scope > [data-console-face]")
-      ) {
-        const face = document.createElement("div");
-        face.dataset.consoleFace = "reading";
-        face.tabIndex = 0;
-        face.setAttribute("role", "region");
-        face.setAttribute("aria-label", `${labelOf(room)} console`);
-        const page = document.createElement("div");
-        page.className = "console-page";
-        page.append(...room.childNodes);
-        face.append(page);
-        room.append(face);
-      }
+      prepareReadingFace(room, labelOf(room));
     }
     active = undefined;
-    readingFace = undefined;
-    activePlacement = undefined;
   }
 
   function describeStations() {
@@ -287,12 +246,13 @@ export function mountAtlas(
   }
 
   // ───────────────────────── the world ─────────────────────────
-  function measure() {
-    const box = root.getBoundingClientRect();
-    width = Math.max(1, Math.round(box.width));
-    height = Math.max(1, Math.round(box.height));
-    ratio = devicePixelRatio;
-    world?.resize(width, height, ratio);
+  function resizeWorld(view: World) {
+    const { width, height } = root.getBoundingClientRect();
+    view.resize(
+      Math.max(1, Math.round(width)),
+      Math.max(1, Math.round(height)),
+      devicePixelRatio,
+    );
   }
 
   function requestDraw() {
@@ -305,75 +265,28 @@ export function mountAtlas(
   }
 
   function frame() {
-    if (signal.aborted || !world || !width || (!opened && !active)) return;
-    const viewport = root.getBoundingClientRect();
-    const relative = (element: HTMLElement) => {
-      const rect = element.getBoundingClientRect();
-      return {
-        left: rect.left - viewport.left,
-        top: rect.top - viewport.top,
-        width: rect.width,
-        height: rect.height,
-      };
-    };
-    const canNavigate = !moving && !shutter.progress;
-    const stepBounds = [back, next].map((button) =>
-      button.hidden || !canNavigate ? undefined : relative(button),
-    );
-    const dock = canNavigate
-      ? active?.querySelector<HTMLElement>("[data-scene-action-dock]")
-      : undefined;
-    const expanded = dock?.hasAttribute("data-scene-action-expanded");
-    const selector = dock
-      ? {
-          panel: expanded ? relative(dock) : undefined,
-          controls: [
-            ...dock.querySelectorAll<HTMLElement>(
-              expanded
-                ? ":scope > :is([data-press-key], [data-scene-action-toggle])"
-                : "[data-scene-action-toggle]",
-            ),
-          ]
-            .filter((control) => control.checkVisibility())
-            .map(relative),
-        }
-      : undefined;
+    if (signal.aborted || !world || (!opened && !active)) return;
+    const directoryOpen = shutter.progress > 0;
     const face = world.draw(
       {
         pose: current,
         haze,
         directory: shutter.progress,
-        width,
-        height,
-        ratio,
-        steps: stepBounds,
-        selector,
+        ...controls.measure(active?.room, !moving && !directoryOpen),
       },
-      readingFace && activePlacement
+      active?.readingFace
         ? {
-            station: activePlacement.station,
+            station: active.placement.station,
             clearance: steps.getBoundingClientRect().height,
           }
         : undefined,
     );
-    if (activePlacement && active) {
-      for (const surface of active.querySelectorAll<HTMLElement>(
-        "[data-console-face]",
-      )) {
-        presentFace(
-          surface,
-          world.authoredFace(
-            activePlacement.station,
-            surface.dataset.consoleFace!,
-          ) ||
-            face ||
-            undefined,
-        );
+    if (active) {
+      projectRoomFaces(world, active, face, directoryOpen);
+      if (!moving) {
+        controls.present(world, active, directoryOpen);
+        shutter.presented(shutter.progress);
       }
-    }
-    if (!moving && active) {
-      presentKeys();
-      shutter.presented(shutter.progress);
     }
     if (!opened) {
       opened = true;
@@ -383,126 +296,10 @@ export function mountAtlas(
     }
   }
 
-  function presentFace(
-    surface: HTMLElement,
-    face?: ReturnType<World["authoredFace"]>,
-  ) {
-    if (!face) return;
-    surface.style.width = `${face.width}px`;
-    surface.style.height = `${face.height}px`;
-    surface.style.transform = face.transform;
-    surface.inert = shutter.progress > 0;
-  }
-
-  function shotOf(room: HTMLElement, placement: Placement) {
-    if (room.dataset.pressAsset) return "chapter";
-    if (placement.station !== "foundry") return "";
-    return placement.time >= 0.99
-      ? "dispatch"
-      : placement.time >= 0.5
-        ? "assembly"
-        : "strike";
-  }
-
-  /** Puts each page control over the 3D part it is physically attached to. */
-  function presentKeys() {
-    if (!world) return;
-    const station = activePlacement?.station;
-    for (const link of directoryLinks) {
-      const box = world.locate(station ?? "foundry", link.dataset.worldKey!);
-      place(link, box, "world");
-    }
-    if (!active || !station) return;
-    root.dataset.worldMounted = "";
-    if (active.hasAttribute("data-press")) {
-      const keys = [
-        ...active.querySelectorAll<HTMLElement>("[data-press-key]"),
-      ];
-      for (const link of keys) {
-        const controls = link.dataset.pressControls;
-        const showing =
-          !controls || controls === "chapter" || controls === activeShot;
-        place(
-          link,
-          showing ? world.locate(station, link.dataset.pressKey!) : undefined,
-          "press",
-        );
-      }
-      if (activeShot !== "chapter" && keys.length) {
-        const existingDock = active.querySelector("[data-scene-action-dock]");
-        dockSceneActions(
-          active,
-          keys,
-          "fair-comet",
-          steps.getBoundingClientRect().top - root.getBoundingClientRect().top,
-        );
-        if (
-          Boolean(existingDock) !==
-          Boolean(active.querySelector("[data-scene-action-dock]"))
-        )
-          requestDraw();
-      }
-    } else if (active.id === "services") {
-      const bay = Math.max(
-        0,
-        floorStops.indexOf(activePlacement!.time as never),
-      );
-      const buttons = Array.from(
-        active.querySelectorAll<HTMLElement>("[data-floor-select]"),
-      );
-      buttons.forEach((button, index) =>
-        place(
-          button,
-          world!.locate(station, `service-bay-${bay}-${index}`),
-          "press",
-        ),
-      );
-      for (const contact of active.querySelectorAll<HTMLElement>(
-        "[data-floor-contact]",
-      ))
-        place(
-          contact,
-          Number(contact.dataset.floorFor) === bay
-            ? world.locate(station, contact.dataset.floorContact!)
-            : undefined,
-          "press",
-        );
-    }
-  }
-
-  function place(
-    link: HTMLElement,
-    box: ReturnType<World["locate"]>,
-    kind: "press" | "world",
-  ) {
-    const prefix = kind === "press" ? "press" : "world";
-    link.inert = !box || (shutter.progress > 0 && kind === "press");
-    if (!box || (shutter.progress > 0 && kind === "press")) {
-      link.removeAttribute("data-key-live");
-      link.removeAttribute("data-world-visible");
-      return;
-    }
-    link.style.setProperty(`--${prefix}-key-left`, `${box.left}px`);
-    link.style.setProperty(`--${prefix}-key-top`, `${box.top}px`);
-    link.style.setProperty(`--${prefix}-key-width`, `${box.width}px`);
-    link.style.setProperty(`--${prefix}-key-height`, `${box.height}px`);
-    link.dataset.keyLive = "";
-    if (kind === "world") link.dataset.worldVisible = "";
-  }
-
-  function clearKeys() {
-    for (const link of root.querySelectorAll<HTMLElement>(
-      "[data-press-key], [data-floor-select], [data-floor-contact], .world-directory > *",
-    )) {
-      link.inert = true;
-      link.removeAttribute("data-key-live");
-      link.removeAttribute("data-world-visible");
-    }
-  }
-
-  async function placementPose(placement: Placement, out: Pose) {
-    const station = await world!.ensure(placement.station);
-    return station.pose(placement.time, world!.aspect(), out);
+  async function placementPose(view: World, placement: Placement, out: Pose) {
+    const station = await view.ensure(placement.station);
+    station.pose(placement.time, view.aspect(), out);
+    return station;
   }
 
   // ───────────────────────── travel ─────────────────────────
@@ -513,12 +310,9 @@ export function mountAtlas(
     focus = false,
     inquiry?: string,
   ) {
-    active = room;
-    readingFace =
-      room.querySelector<HTMLElement>(":scope > [data-console-face]") ??
-      undefined;
-    activePlacement = placement;
-    activeShot = shotOf(room, placement);
+    const docked = dockRoom(room, placement);
+    active = docked;
+    const { readingFace } = docked;
     room.hidden = false;
     room.inert = false;
     room.dataset.atlas = "docked";
@@ -531,15 +325,7 @@ export function mountAtlas(
     }
     syncSteps();
     syncServices(room, placement);
-    if (room.id === "contact") {
-      const topic = room.querySelector<HTMLElement>("[data-inquiry-topic]")!;
-      const email = room.querySelector<HTMLAnchorElement>(
-        "[data-inquiry-email]",
-      )!;
-      topic.hidden = !inquiry;
-      topic.textContent = inquiry ? `I’d like to discuss ${inquiry}.` : "";
-      email.href = `mailto:${directContact.email}${inquiry ? `?subject=${encodeURIComponent(`Found42 inquiry: ${inquiry}`)}` : ""}`;
-    }
+    if (room.id === "contact") setInquiryTopic(room, inquiry);
     status.textContent = labelOf(room);
     // Commit the projection before measuring a deep link or moving focus.
     frame();
@@ -556,11 +342,12 @@ export function mountAtlas(
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
     }
+    return docked;
   }
 
   function syncServices(room: HTMLElement, placement: Placement) {
     if (room.id !== "services") return;
-    const bay = Math.max(0, floorStops.indexOf(placement.time as never));
+    const bay = serviceBay(placement.time);
     room
       .querySelectorAll<HTMLElement>("[data-floor-select]")
       .forEach((button, index) =>
@@ -574,7 +361,7 @@ export function mountAtlas(
   }
 
   function syncSteps() {
-    const index = active ? rooms.indexOf(active) : -1;
+    const index = active ? rooms.indexOf(active.room) : -1;
     const before = rooms[index - 1];
     const after = rooms[index + 1];
     back.hidden = !before;
@@ -587,15 +374,13 @@ export function mountAtlas(
 
   function leave() {
     if (!active) return;
-    const left = active;
+    const left = active.room;
     left.inert = true;
     left.hidden = true;
     delete left.dataset.atlas;
     delete left.dataset.sceneReady;
     active = undefined;
-    readingFace = undefined;
-    activePlacement = undefined;
-    clearKeys();
+    controls.clear();
     shutter.reset();
   }
 
@@ -605,7 +390,8 @@ export function mountAtlas(
     focus: boolean,
     reviewTarget?: HTMLElement,
   ) {
-    if (!world) return;
+    const view = world;
+    if (!view) return;
     const token = ++travelToken;
     const address = urlFor(destination);
     pendingAddress = address;
@@ -616,99 +402,27 @@ export function mountAtlas(
     const { room, anchor } = targetOf(destination.fragment);
     if (!room) return;
     const placement = placementOf(room, destination.fragment);
-    let target: Pose;
+    const target = makePose();
+    let station: Station;
     try {
-      target = await placementPose(placement, makePose());
+      station = await placementPose(view, placement, target);
     } catch {
       if (token === travelToken) failed();
       return;
     }
     if (token !== travelToken) return;
-    if (
-      placement.station !== "consultation" &&
-      room.querySelector(":scope > [data-console-face]")
-    )
-      world.prepareConsole(
+    if (room.querySelector(":scope > [data-console-face]"))
+      view.prepareConsole(
         placement.station,
         target,
         steps.getBoundingClientRect().height,
       );
-    const from = copyPose(makePose(), current);
-    const originTime =
-      rail?.station === placement.station ? rail.time : undefined;
-    if (motion.matches || document.hidden || !opened) {
-      land();
-      return;
-    }
-    moving = true;
-    root.dataset.atlasMoving = "";
-    const station = world.station(placement.station)!;
-    const start = performance.now();
-    if (originTime !== undefined && originTime !== placement.time) {
-      const gateTravel =
-        placement.station === "foundry"
-          ? Math.abs(
-              Math.max(0, originTime - 0.54) -
-                Math.max(0, placement.time - 0.54),
-            )
-          : 0;
-      const duration = Math.max(
-        600,
-        3300 * (Math.abs(originTime - placement.time) + gateTravel),
-      );
-      const step = (now: number) => {
-        if (token !== travelToken) return;
-        if (motion.matches || document.hidden) return land();
-        const u = Math.min(1, (now - start) / duration);
-        const t =
-          originTime + (placement.time - originTime) * (u * u * (3 - 2 * u));
-        station.pose(t, world!.aspect(), current);
-        rail = { station: placement.station, time: t };
-        world!.followRail(t);
-        haze = 0;
-        world!.draw({
-          pose: current,
-          haze,
-          directory: shutter.progress,
-          width,
-          height,
-          ratio,
-        });
-        if (u < 1) requestAnimationFrame(step);
-        else land();
-      };
-      requestAnimationFrame(step);
-    } else if (originTime !== undefined) {
-      land();
-    } else {
-      // Rooms outside the flight's start and end keep the pose they last had.
-      rail = undefined;
-      const flight = planFlight(from, target);
-      const step = (now: number) => {
-        if (token !== travelToken) return;
-        if (motion.matches || document.hidden) return land();
-        const u = Math.min(1, (now - start) / (flight.duration * 1000));
-        const out = flight.at(u, current);
-        haze = out.haze;
-        world!.draw({
-          pose: current,
-          haze,
-          directory: shutter.progress,
-          width,
-          height,
-          ratio,
-        });
-        if (u < 1) requestAnimationFrame(step);
-        else land();
-      };
-      requestAnimationFrame(step);
-    }
-    function land() {
+    const land = () => {
       if (token !== travelToken) return;
       pendingAddress = undefined;
       copyPose(current, target);
       rail = placement;
-      world!.followRail(placement.time);
+      view.followRail(placement.time);
       haze = 0;
       moving = false;
       delete root.dataset.atlasMoving;
@@ -719,7 +433,69 @@ export function mountAtlas(
         focus,
         destination.inquiry,
       );
+    };
+    const originTime =
+      rail?.station === placement.station ? rail.time : undefined;
+    if (
+      motion.matches ||
+      document.hidden ||
+      !opened ||
+      originTime === placement.time
+    ) {
+      land();
+      return;
     }
+
+    moving = true;
+    root.dataset.atlasMoving = "";
+    const start = performance.now();
+    let duration: number;
+    let advance: (progress: number) => void;
+    if (originTime === undefined) {
+      rail = undefined;
+      const flight = planFlight(current, target);
+      duration = flight.duration * 1000;
+      advance = (progress) => {
+        haze = flight.at(progress, current).haze;
+      };
+    } else {
+      const gateTravel =
+        placement.station === "foundry"
+          ? Math.abs(
+              Math.max(0, originTime - 0.54) -
+                Math.max(0, placement.time - 0.54),
+            )
+          : 0;
+      duration = Math.max(
+        600,
+        3300 * (Math.abs(originTime - placement.time) + gateTravel),
+      );
+      advance = (progress) => {
+        const eased = progress * progress * (3 - 2 * progress);
+        const time = originTime + (placement.time - originTime) * eased;
+        station.pose(time, view.aspect(), current);
+        rail = { station: placement.station, time };
+        view.followRail(time);
+        haze = 0;
+      };
+    }
+    const animate = (now: number) => {
+      if (token !== travelToken) return;
+      if (motion.matches || document.hidden) {
+        land();
+        return;
+      }
+      const progress = Math.min(1, (now - start) / duration);
+      advance(progress);
+      view.draw({
+        pose: current,
+        haze,
+        directory: shutter.progress,
+      });
+      if (progress < 1) requestAnimationFrame(animate);
+      else land();
+    };
+    requestAnimationFrame(animate);
   }
 
   function urlFor({ route: next, fragment }: Destination) {
@@ -770,9 +546,9 @@ export function mountAtlas(
         return;
       }
       const choice = event.target.closest<HTMLElement>("[data-floor-select]");
-      if (choice && active?.id === "services") {
+      if (choice && active?.room.id === "services") {
         const index = Array.from(
-          active.querySelectorAll("[data-floor-select]"),
+          active.room.querySelectorAll("[data-floor-select]"),
         ).indexOf(choice);
         go(
           new URL(`${location.pathname}#${floorAnchors[index]}`, location.href),
@@ -795,20 +571,13 @@ export function mountAtlas(
         : undefined;
       const onFoundry =
         route === "" &&
-        active?.hasAttribute("data-press") &&
-        !active.dataset.pressAsset;
+        active?.room.hasAttribute("data-press") &&
+        !active.room.dataset.pressAsset;
       const target =
         shot && onFoundry
           ? new URL(`${location.pathname}#${shot}`, location.href)
           : new URL(link.href);
-      const context = link.dataset.contact as InquiryContext | undefined;
-      const inquiry =
-        link.dataset.service ||
-        link.dataset.interest ||
-        (context && Object.hasOwn(inquiryInterests, context)
-          ? inquiryInterests[context].carry
-          : undefined);
-      if (go(target, true, true, inquiry)) {
+      if (go(target, true, true, inquiryTopicFor(link))) {
         event.preventDefault();
         if (shutter.progress) shutter.move(false);
       }
@@ -818,7 +587,7 @@ export function mountAtlas(
 
   function step(direction: number) {
     if (moving || !active) return false;
-    const target = rooms[rooms.indexOf(active) + direction];
+    const target = rooms[rooms.indexOf(active.room) + direction];
     return Boolean(
       target &&
       go(
@@ -841,6 +610,7 @@ export function mountAtlas(
 
   function canLeaveReadingRoom(direction: number) {
     if (!active) return false;
+    const { readingFace } = active;
     if (!readingFace) return true;
     return direction < 0
       ? readingFace.scrollTop <= 0
@@ -892,7 +662,7 @@ export function mountAtlas(
       touchStart = {
         id: touch.identifier,
         y: touch.clientY,
-        room: active,
+        room: active.room,
         previous: canLeaveReadingRoom(-1),
         next: canLeaveReadingRoom(1),
       };
@@ -907,7 +677,8 @@ export function mountAtlas(
     (event) => {
       const start = touchStart;
       touchStart = undefined;
-      if (!start || start.room !== active || ignoreRoomGesture(event)) return;
+      if (!start || start.room !== active?.room || ignoreRoomGesture(event))
+        return;
       const touch = Array.from(event.changedTouches).find(
         (point) => point.identifier === start.id,
       );
@@ -940,6 +711,7 @@ export function mountAtlas(
       if (!canLeaveReadingRoom(direction)) {
         // The fixed room controls do not make the scene the browser's
         // keyboard scroll target. Keep a little of the last page in view.
+        const readingFace = active?.readingFace;
         readingFace?.scrollBy({
           top: direction * readingFace.clientHeight * 0.9,
           behavior: "instant",
@@ -985,13 +757,15 @@ export function mountAtlas(
   addEventListener("hashchange", fromAddress, { signal });
 
   const resize = new ResizeObserver(() => {
-    measure();
+    const view = world;
+    if (!view) return;
+    resizeWorld(view);
     requestDraw();
-    const placement = activePlacement;
-    if (!world || !placement || moving) return;
+    const placement = active?.placement;
+    if (!placement || moving) return;
     const updated = makePose();
-    void placementPose(placement, updated).then(() => {
-      if (moving || activePlacement !== placement || signal.aborted) return;
+    void placementPose(view, placement, updated).then(() => {
+      if (moving || active?.placement !== placement || signal.aborted) return;
       copyPose(current, updated);
       requestDraw();
     });
@@ -1000,8 +774,8 @@ export function mountAtlas(
 
   // ───────────────────────── boot ─────────────────────────
   async function boot() {
-    const previousRoom = active;
-    const previousScroll = readingFace?.scrollTop;
+    const previousRoom = active?.room;
+    const previousScroll = active?.readingFace?.scrollTop;
     if (previousRoom) restoreSceneActions(previousRoom);
     const previousFocus = document.activeElement;
     const generation = ++rebuilding;
@@ -1010,9 +784,8 @@ export function mountAtlas(
     moving = false;
     delete root.dataset.atlasMoving;
     shutter.reset();
-    clearKeys();
+    controls.clear();
     collect();
-    measure();
     world?.dispose();
     world = undefined;
     try {
@@ -1027,7 +800,7 @@ export function mountAtlas(
       }
       world = incoming;
       document.body.prepend(incoming.canvas);
-      incoming.resize(width, height, ratio);
+      resizeWorld(incoming);
       incoming.canvas.addEventListener("webglcontextlost", failed, { signal });
     } catch {
       if (generation === rebuilding && !signal.aborted) failed();
@@ -1041,7 +814,7 @@ export function mountAtlas(
     const placement = placementOf(room, destination.fragment);
     const pose = makePose();
     try {
-      await placementPose(placement, pose);
+      await placementPose(world, placement, pose);
     } catch {
       if (token === travelToken) failed();
       return;
@@ -1051,7 +824,13 @@ export function mountAtlas(
     rail = placement;
     world.followRail(placement.time);
     haze = 0;
-    reveal(room, placement, anchor, false, currentInquiry());
+    const { readingFace } = reveal(
+      room,
+      placement,
+      anchor,
+      false,
+      currentInquiry(),
+    );
     if (room === previousRoom && readingFace && previousScroll !== undefined)
       readingFace.scrollTop = previousScroll;
     if (
@@ -1063,7 +842,7 @@ export function mountAtlas(
         if (
           token === travelToken &&
           !signal.aborted &&
-          active === room &&
+          active?.room === room &&
           document.activeElement === document.body
         )
           previousFocus.focus({ preventScroll: true });

@@ -116,11 +116,6 @@ const table: StationSpec[] = [
 
 export const stationSpecs = new Map(table.map((spec) => [spec.id, spec]));
 
-export function stationOrigin(id: StationId) {
-  const [x, z] = stationSpecs.get(id)!.position;
-  return { x, z };
-}
-
 /** Camera times in the foundry's one authored shot, as the page hash names them. */
 export const foundryShots = {
   strike: { time: 0, hash: "hero" },
@@ -136,6 +131,13 @@ export const floorAnchors = [
   "service-automation",
   "service-product",
 ] as const;
+
+export function serviceBay(time: number) {
+  return Math.max(
+    0,
+    floorStops.findIndex((stop) => stop === time),
+  );
+}
 
 /** Where in the world a page room stands and how the camera frames it. */
 export interface Placement {

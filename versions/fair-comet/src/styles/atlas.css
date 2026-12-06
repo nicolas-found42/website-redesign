@@ -461,11 +461,6 @@ html:has(#app[data-atlas]) {
   gap: 24px;
 }
 
-[data-console-face] .testimonial-card {
-  color: var(--ink);
-  background: var(--paper-warm);
-}
-
 [data-console-face] .testimonial-track {
   position: relative;
   gap: 0;
@@ -483,10 +478,8 @@ html:has(#app[data-atlas]) {
 [data-console-face] .testimonial-card {
   flex-basis: 100%;
   padding: clamp(14px, 3cqw, 26px);
-}
-
-[data-console-face] .testimonial-card figcaption {
-  margin-top: 1.2em;
+  color: var(--ink);
+  background: var(--paper-warm);
 }
 
 #testimonials [data-console-face] .section-head {
@@ -514,9 +507,7 @@ html:has(#app[data-atlas]) {
   [data-console-face] .scorecard-split {
     gap: 14px;
   }
-}
 
-@container (max-width: 570px) {
   [data-console-face] :is(.scorecard-split, .content-split, .biography) {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -707,7 +698,7 @@ html:has(#app[data-atlas]) {
     flex-flow: row wrap;
     align-items: center;
     gap: 8px;
-    margin-block: 5px 8px;
+    margin-block: 5px 2px;
     padding: 0;
   }
 
@@ -726,14 +717,6 @@ html:has(#app[data-atlas]) {
   #contact [data-console-face] .inquiry-next h3 {
     font-size: 1.15rem;
     margin-block-end: 4px;
-  }
-
-  #testimonials [data-console-face] .testimonial-card {
-    padding: 9px;
-  }
-
-  #testimonials [data-console-face] .testimonial-card figcaption {
-    margin-block-start: 8px;
   }
 }
 
@@ -830,8 +813,10 @@ html:has(#app[data-atlas]) {
 
 @media (max-width: 700px) {
   #testimonials [data-console-face] .section-head {
+    display: flex;
     flex-wrap: nowrap;
     align-items: center;
+    justify-content: space-between;
     gap: 5px;
     margin-block-end: 6px;
   }
@@ -851,8 +836,13 @@ html:has(#app[data-atlas]) {
     font-size: 0.78rem;
   }
 
+  #testimonials [data-console-face] .testimonial-card {
+    padding: 6px;
+  }
+
   #testimonials [data-console-face] .testimonial-card figcaption {
     gap: 7px;
+    margin-block-end: 4px;
     font-size: 0.8rem;
   }
 
@@ -913,10 +903,6 @@ html:has(#app[data-atlas]) {
     margin-block-end: 6px;
   }
 
-  #contact [data-console-face] .contact-copy .form-actions {
-    margin-block-end: 2px;
-  }
-
   #contact [data-console-face] .contact-copy {
     gap: 4px;
     padding: 0;
@@ -934,18 +920,5 @@ html:has(#app[data-atlas]) {
 
   #app[data-atlas] #testimonials [data-console-face] .console-page {
     padding: 8px;
-  }
-
-  #testimonials [data-console-face] .section-head {
-    display: flex;
-    justify-content: space-between;
-  }
-
-  #testimonials [data-console-face] .testimonial-card {
-    padding: 6px;
-  }
-
-  #testimonials [data-console-face] .testimonial-card figcaption {
-    margin-block-end: 4px;
   }
 }
