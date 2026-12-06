@@ -187,9 +187,25 @@ test("static GitHub Pages returns its own missing page [production]", async ({
       await fallback.evaluate(() => {
         document.documentElement.style.fontSize = "200%";
       });
-      expect(await fallback.evaluate(() => document.body.scrollWidth)).toBe(
-        320,
-      );
+      const clippedHeadings = await fallback
+        .locator("main :is(h1, h2, h3)")
+        .evaluateAll(async (headings) => {
+          await document.fonts.ready;
+          return headings
+            .filter((heading) => {
+              if (heading.getBoundingClientRect().width <= 1) return false;
+              const range = document.createRange();
+              range.selectNodeContents(heading);
+              return Array.from(range.getClientRects()).some(
+                (line) => line.left < -1 || line.right > innerWidth + 1,
+              );
+            })
+            .map((heading) => heading.textContent);
+        });
+      expect(clippedHeadings).toEqual([]);
+      expect(
+        await fallback.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(320);
     }
     await fallback.mouse.move(160, 320);
     await fallback.mouse.wheel(0, 800);
