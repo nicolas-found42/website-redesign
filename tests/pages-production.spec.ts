@@ -187,10 +187,14 @@ test("static GitHub Pages returns its own missing page [production]", async ({
       await fallback.evaluate(() => {
         document.documentElement.style.fontSize = "200%";
       });
+      // Firefox does not settle the FontFaceSet promise in a script-free
+      // context, even when its normal font loading has finished.
+      await expect
+        .poll(() => fallback.evaluate(() => document.fonts.status))
+        .toBe("loaded");
       const clippedHeadings = await fallback
         .locator("main :is(h1, h2, h3)")
-        .evaluateAll(async (headings) => {
-          await document.fonts.ready;
+        .evaluateAll((headings) => {
           return headings
             .filter((heading) => {
               if (heading.getBoundingClientRect().width <= 1) return false;
