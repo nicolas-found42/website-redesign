@@ -117,10 +117,12 @@
   align-items: center;
   min-height: 44px;
   color: var(--muted);
-  transition: color 200ms var(--ease-out);
+  transition: color 140ms var(--ease-out);
 }
-.motion-toggle:hover {
-  color: var(--red);
+@media (hover: hover) {
+  .motion-toggle:hover {
+    color: var(--red);
+  }
 }
 .motion-toggle-mark {
   position: relative;
@@ -158,14 +160,10 @@
   align-items: center;
   min-height: 44px;
 }
-.hero-cue .icon {
-  transition: transform 420ms var(--ease-out);
-}
-.hero-cue:hover {
-  color: var(--red);
-}
-.hero-cue:hover .icon {
-  transform: translateY(4px);
+@media (hover: hover) {
+  .hero-cue:hover {
+    color: var(--red);
+  }
 }
 
 /* ── Narrow: one column ── */

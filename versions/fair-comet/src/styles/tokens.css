@@ -23,6 +23,7 @@
   --muted-ink: #a3a29a;
   --line: #d9d6cd;
   --line-strong: #bdb9ad;
+  --field-border: #827c70;
   --line-ink: rgb(250 249 246 / 14%);
   --line-ink-strong: rgb(250 249 246 / 30%);
   --focus: #1264c0;
@@ -56,7 +57,7 @@
 
   /* ── Rhythm ── */
   --gutter: clamp(20px, 1.2rem + 2.4vw, 56px);
-  --measure: 62ch;
+  --measure: 53ch;
   --band: clamp(72px, 4rem + 6vw, 168px);
   --radius: 2px;
 
@@ -72,7 +73,6 @@
   background: var(--paper);
   font-family: var(--font-text);
   font-size: 100%;
-  font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }

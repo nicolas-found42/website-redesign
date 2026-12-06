@@ -270,6 +270,24 @@ test("#122: the first Save gives one piece of guidance, not an error wall", asyn
   expect((await saved(page)).items).toHaveLength(1);
 });
 
+test("replacement validation names the currently visible field", async ({
+  page,
+}) => {
+  await page.goto("/?review");
+  const form = await pick(page, audienceHeading);
+  await form.getByRole("radio", { name: /^Content/ }).check();
+  await form.getByRole("radio", { name: "Replace it", exact: true }).check();
+  await answer(form);
+  await form.getByRole("button", { name: "Save feedback" }).click();
+
+  await expect(
+    form.getByLabel("What exactly should replace it?"),
+  ).toBeFocused();
+  await expect(form.getByRole("alert")).toContainText(
+    "What exactly should replace it? Write what should replace it.",
+  );
+});
+
 test("#122: an untouched field waits for its turn instead of scolding early", async ({
   page,
 }) => {
@@ -299,9 +317,11 @@ test("#129: the form chrome is plain context, not internal vocabulary", async ({
   await expect(form.locator("[data-target-where]")).toHaveText(audienceContext);
   await expect(form).not.toContainText("FEEDBACK ON");
 
-  // The name note states where it is kept and that it is once per browser.
-  await expect(form).toContainText(
-    "We save your name in this browser, so you only type it once.",
+  // The name field explains what to enter and who will see it.
+  await expect(
+    form.getByRole("textbox", { name: "Your name" }),
+  ).toHaveAccessibleDescription(
+    "A first name is enough. It is posted publicly on GitHub with your feedback.",
   );
 
   // "Change everywhere" states its scope with an example.

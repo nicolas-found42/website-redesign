@@ -107,9 +107,12 @@ for (const width of [320, 1366]) {
       timeout: 18_000,
     });
     await expect(departure.locator(".wrap")).toBeHidden();
+    const sceneHeight = await page
+      .locator("#app[data-immersive]")
+      .evaluate((app) => app.clientHeight);
     await expect(departure.locator("[data-press-stage]")).toHaveCSS(
       "height",
-      width === 320 ? "568px" : "900px",
+      `${sceneHeight}px`,
     );
     await expect(
       departure.getByRole("link", { name: "Contact Found42", exact: true }),
@@ -186,7 +189,7 @@ test("the audience latch stays at its entrance on small screens [production]", a
   const executives = guide.getByRole("link", { name: "C-level executives" });
   await expect(room).toHaveAttribute("data-hall-live", "", { timeout: 18_000 });
   await expect(room).toHaveAttribute("data-world-mounted", "");
-  await expect(latch).toBeVisible({ timeout: 18_000 });
+  await expect(latch).toBeInViewport({ timeout: 18_000 });
   await latch.click();
   await expect(room).toHaveAttribute("data-world-open", "");
   await expect(executives).toHaveCSS("pointer-events", "none");
@@ -244,6 +247,15 @@ test("the testimonial carrier starts directly in its modeled room and keeps the 
     await next.click();
     await expect(room).toHaveAttribute("data-testimonial-index", "2");
     await expect(room).toHaveAttribute("data-testimonial-seated", "yes");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const seated = await next.evaluate((button) => {
+      button.click();
+      return button
+        .closest("#testimonials")
+        ?.getAttribute("data-testimonial-seated");
+    });
+    expect(seated).toBe("yes");
+    await expect(room).toHaveAttribute("data-testimonial-index", "3");
   } finally {
     allowModel();
   }
@@ -270,6 +282,57 @@ test("the company directory covers the modeled conveyor [production]", async ({
   await expect(strip).toHaveCSS("pointer-events", "none");
   await register.getByRole("button", { name: "Close directory" }).click();
   await expect(strip).toHaveCSS("pointer-events", "auto");
+  await latch.press("Enter");
+  await expect(
+    register.getByRole("button", { name: "Close directory" }),
+  ).toBeFocused();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(register).toHaveAttribute("data-company-still", "");
+  await expect(register.locator("[data-world-visible]")).toHaveCount(0);
+  const disclosure = register.locator(".company-directory summary");
+  await expect(disclosure).toBeFocused();
+  await disclosure.press("Enter");
+  await expect(
+    register.getByRole("link", { name: "Services", exact: true }),
+  ).toBeVisible();
+});
+
+test("short Current rooms keep a scrollable native directory [production]", async ({
+  page,
+  browserName,
+}) => {
+  // eslint-disable-next-line playwright/no-skipped-test -- The native directory replaces an active modeled cabinet.
+  test.skip(browserName !== "chromium", "Requires the live WebGL rooms.");
+  await page.setViewportSize({ width: 320, height: 320 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(current + "?review#testimonials");
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+    document.documentElement.style.fontSize = "200%";
+  });
+  const app = page.locator("#app");
+  const directory = app.locator(".scene-directory");
+  const summary = directory.locator("summary");
+  const services = directory.getByRole("link", {
+    name: "Services",
+    exact: true,
+  });
+  for (const selector of ["#testimonials", "#audiences", "#companies"]) {
+    await selectRoom(page, selector);
+    await expect(app).toHaveAttribute("data-native-room-directory", "");
+    await expect(summary).toBeVisible();
+    await expect(
+      page.locator(selector).getByRole("button", { name: "Site directory" }),
+    ).toHaveCount(0);
+    await summary.press("Enter");
+    await services.click({ trial: true });
+    await services.press("Escape");
+    await expect(summary).toBeFocused();
+    await expect(directory).not.toHaveAttribute("open", "");
+  }
+  await summary.press("Enter");
+  await services.click();
+  await expect(page).toHaveURL(/\/current\/services\//);
 });
 
 for (const width of [320, 1366]) {

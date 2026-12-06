@@ -46,16 +46,19 @@ test("each card opens its full site, review link and filtered issues [production
   request,
 }) => {
   await page.goto(hub);
-  for (const { slug } of versions) {
+  for (const { slug, title } of versions) {
     const card = page.locator(`li.card[data-version="${slug}"]`);
     await expect(
-      card.getByRole("link", { name: "Open site", exact: true }),
+      card.getByRole("link", { name: `Open site: ${title}`, exact: true }),
     ).toHaveAttribute("href", `${slug}/`);
     await expect(
-      card.getByRole("link", { name: "Review and give feedback" }),
+      card.getByRole("link", {
+        name: `Review and give feedback: ${title}`,
+        exact: true,
+      }),
     ).toHaveAttribute("href", `${slug}/?review`);
     const issues = await card
-      .getByRole("link", { name: "Feedback on GitHub" })
+      .getByRole("link", { name: `Feedback on GitHub: ${title}`, exact: true })
       .getAttribute("href");
     expect(decodeURIComponent(issues!)).toContain(`label:"version:${slug}"`);
     const site = await request.get(`${hub}${slug}/`);
@@ -89,7 +92,7 @@ test("the hub works without scripts and a phone can use it [production]", async 
   await page.goto(hub);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Open site", exact: true }).first(),
+    page.getByRole("link", { name: /^Open site: / }).first(),
   ).toBeVisible();
   const overflow = await page.evaluate(
     () =>
@@ -110,17 +113,36 @@ test("a missing path lands on the hub's own not-found page [production]", async 
   ).toBeVisible();
 });
 
+test("the guide reflows with enlarged right-to-left text at 320px [production]", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto(hub);
+  const widths = await page.evaluate(() => {
+    const root = document.documentElement;
+    root.dir = "rtl";
+    root.style.fontSize = "200%";
+    return [root.scrollWidth, root.clientWidth];
+  });
+  expect(widths).toEqual([320, 320]);
+});
+
 test("a first-time visitor is told what Open, Review and the labels mean [production]", async ({
   page,
 }) => {
   await page.goto(hub);
   const guide = page.locator("details.guide");
   await expect(guide).toHaveAttribute("open", "");
+  await expect(
+    guide.getByRole("heading", { name: "What the labels mean", level: 2 }),
+  ).toBeVisible();
   await expect(guide).toContainText("A dark bar at the top names the version");
-  await expect(guide).toContainText("posted publicly on GitHub");
-  await expect(guide).toContainText(
-    "It stays empty until someone sends feedback",
+  await expect(guide.locator(".public")).toHaveText(
+    "When you send feedback, anyone can see it, the name you enter, and any screenshots. Leave out private information.",
   );
+  await expect(
+    guide.getByRole("listitem").filter({ hasText: "Feedback on GitHub" }),
+  ).toContainText("It stays empty until someone sends feedback");
   for (const label of [
     "Baseline",
     "Draft",

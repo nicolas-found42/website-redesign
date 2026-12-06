@@ -1,3 +1,7 @@
+import {
+  dockSceneActions,
+  restoreSceneActions,
+} from "@shared/scene-action-dock";
 import { connectFoundryRoutes } from "./foundry-route";
 import { directoryMotion } from "./directory-motion";
 import type { PageMotion } from "../motion-preference";
@@ -113,6 +117,7 @@ export function mountPress(
   const observer = new ResizeObserver(() => size());
 
   function disposeView() {
+    restoreSceneActions(region!);
     request?.abort();
     request = undefined;
     observer.disconnect();
@@ -141,7 +146,7 @@ export function mountPress(
     handoff = undefined;
   }
 
-  function restoreOpening() {
+  function restoreOpening(failed = false) {
     const next = handoff?.url;
     const arrived = editorialArrival;
     const nativeArrival = routeArrival;
@@ -151,6 +156,7 @@ export function mountPress(
     const prior = links.find((link) => link === focused);
     const onStage = prior || focused === status;
     disposeView();
+    if (failed) region!.dataset.pressFailed = "";
     if (asset === "briefing") region!.dataset.pressUnavailable = "";
     if (arrived) editorial?.land();
     if (nativeArrival) foundry?.land(nativeArrival.url, nativeArrival.push);
@@ -249,7 +255,7 @@ export function mountPress(
                 !positions[link.dataset.pressKey!],
             )
           ) {
-            restoreOpening();
+            restoreOpening(true);
             return;
           }
           if (selected === "assembly") region!.dataset.workflows = "";
@@ -271,6 +277,8 @@ export function mountPress(
               delete region!.dataset.pressSizing;
               region!.dataset.pressLive = "";
             });
+          if (selected !== "chapter")
+            dockSceneActions(region!, links, "current", height);
           if (editorialArrival) {
             editorialArrival = false;
             editorial?.land();
@@ -314,7 +322,7 @@ export function mountPress(
         }
       })
       .catch(() => {
-        if (view === screen) restoreOpening();
+        if (view === screen) restoreOpening(true);
       })
       .finally(() => {
         drawing = false;
@@ -343,10 +351,19 @@ export function mountPress(
     const waiting = waitForInquiry(region!, signal);
     if (waiting) await waiting;
     if (version !== rebuildVersion || signal.aborted) return;
-    const previousFocus = links.find((link) => link === document.activeElement);
+    const focused = document.activeElement;
+    const dockFocused =
+      focused?.matches("[data-scene-action-toggle]") &&
+      region!.contains(focused);
+    const previousFocus =
+      links.find((link) => link === focused) ??
+      (dockFocused && selected !== "chapter"
+        ? byKey.get(shots[selected].focus)
+        : undefined);
     disposeView();
     if (!near || lost) return;
     delete region!.dataset.pressUnavailable;
+    delete region!.dataset.pressFailed;
     const loading = new AbortController();
     request = loading;
     try {
@@ -358,7 +375,7 @@ export function mountPress(
         loading.signal,
         () => {
           lost = true;
-          restoreOpening();
+          restoreOpening(true);
         },
         copy,
       );
@@ -376,6 +393,7 @@ export function mountPress(
       settle(roomTime());
     } catch {
       if (request === loading) {
+        region!.dataset.pressFailed = "";
         if (asset === "briefing") region!.dataset.pressUnavailable = "";
         disposeView();
       }

@@ -4,9 +4,11 @@ import {
   Euler,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Quaternion,
   Vector3,
+  type Material,
   type Object3D,
   type PerspectiveCamera,
   type Scene,
@@ -80,19 +82,15 @@ export async function openWorldDirectory(
     emissive: 0xd1a976,
     emissiveIntensity: 0.24,
   });
-  const red = new MeshStandardMaterial({
-    color: 0xad352d,
-    metalness: 0.05,
-    roughness: 0.4,
-    emissive: 0x76231b,
-    emissiveIntensity: 0.22,
+  const red = new MeshBasicMaterial({
+    color: 0x812e29,
+    toneMapped: false,
   });
   const ink = new MeshStandardMaterial({ color: 0x251a1b, roughness: 0.75 });
-  const lettering = new MeshStandardMaterial({
+  // Enamel latches use a light ink that stays legible under scene lighting.
+  const lettering = new MeshBasicMaterial({
     color: 0xffebca,
-    roughness: 0.55,
-    emissive: 0xfde6bf,
-    emissiveIntensity: 0.28,
+    toneMapped: false,
   });
 
   const shapes = new Set<BufferGeometry>();
@@ -105,7 +103,7 @@ export async function openWorldDirectory(
     name: string,
     size: [number, number, number],
     radius: number,
-    finish: MeshStandardMaterial,
+    finish: Material,
     x = 0,
     y = 0,
     z = 0,
@@ -130,8 +128,8 @@ export async function openWorldDirectory(
     parent: Group,
     id: string,
     words: string,
-    finish = ivory,
-    textFinish = ink,
+    finish: Material = ivory,
+    textFinish: Material = ink,
   ) {
     const hinge = new Group();
     hinge.name = words;

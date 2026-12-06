@@ -2,6 +2,7 @@ import {
   Group,
   InstancedMesh,
   Matrix4,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   type ExtrudeGeometry,
 } from "three";
@@ -21,7 +22,7 @@ type GlyphPose = {
   width: number;
 };
 
-export async function openProofType() {
+export async function openProofType(fixedAccentColor?: number) {
   const [display, running] = await Promise.all([
     loadLettering(),
     new FontLoader()
@@ -45,7 +46,10 @@ export async function openProofType() {
     color: 0x222123,
     roughness: 0.75,
   });
-  const red = new MeshStandardMaterial({ color: 0x742831, roughness: 0.73 });
+  const red =
+    fixedAccentColor === undefined
+      ? new MeshStandardMaterial({ color: 0x742831, roughness: 0.73 })
+      : new MeshBasicMaterial({ color: fixedAccentColor, toneMapped: false });
   const matrix = new Matrix4();
   const range = document.createRange();
   const metrics = document.createElement("canvas").getContext("2d");

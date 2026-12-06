@@ -29,7 +29,7 @@ const shell = {
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",
-  "stroke-width": 1.6,
+  "stroke-width": 1.5,
   "stroke-linecap": "round",
   "stroke-linejoin": "round",
   "aria-hidden": "true",
@@ -49,7 +49,11 @@ export function icon(name: keyof typeof icons) {
   const paths = icons[name]
     .map(([tag, attributes]) => `<${tag}${markup(attributes)}/>`)
     .join("");
-  return `<svg${markup(shell)}>${paths}</svg>`;
+  const directional = name === "left" || name === "right";
+  const attributes = directional
+    ? { ...shell, class: "icon icon--directional" }
+    : shell;
+  return `<svg${markup(attributes)}>${paths}</svg>`;
 }
 
 /** Link arrow, rendered once for every module that closes a call to action. */

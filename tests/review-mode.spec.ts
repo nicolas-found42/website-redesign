@@ -115,7 +115,7 @@ test("rewording a heading records its exact words, new words and place", async (
   const proposed = form.getByLabel("Change it to");
   await expect(
     form.getByText(
-      "The saved wording will be exactly what’s in this field. Click in and the current text is selected, ready to replace — or edit it as it is.",
+      "When you focus this field, the current text is selected so you can replace it.",
     ),
   ).toBeVisible();
   await proposed.press("ControlOrMeta+A");
@@ -346,9 +346,12 @@ test("saved feedback can be found, edited and deleted", async ({ page }) => {
   await page.getByRole("button", { name: /My feedback/ }).click();
   const remove = panel(page).getByRole("button", { name: "Delete" });
   await remove.click();
-  await expect(remove).toHaveText("Delete it?");
+  await expect(remove).toHaveText("Delete draft?");
   await remove.click();
   await expect(panel(page)).toContainText("Nothing yet.");
+  await expect(
+    panel(page).getByRole("heading", { name: "My feedback" }),
+  ).toBeFocused();
   expect((await saved(page)).items).toEqual([]);
 });
 
@@ -472,6 +475,17 @@ test("Show on page reopens the inactive room that owns a saved target", async ({
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(audienceHeading)).toBeInViewport();
   await expect(pin).toBeVisible();
+
+  await page.locator(audienceHeading).evaluate((heading) => {
+    heading.id = "renamed-review-target";
+  });
+  await page.getByRole("button", { name: /My feedback/ }).click();
+  const list = panel(page);
+  await list.getByRole("button", { name: "Show on page" }).click();
+  await expect(list.getByRole("status")).toContainText(
+    "This part of the page has changed. Edit the draft",
+  );
+  await expect(list.getByRole("button", { name: "Edit" })).toBeVisible();
 });
 
 test("review pins and list use the new route after the shared editorial camera moves", async ({
@@ -801,15 +815,31 @@ test("concurrent tab sends preserve the confirmed receipt after reload", async (
   await sendButton(page).click();
   await started;
   await sendButton(other).click();
+  await page.evaluate(() => {
+    const key = "found42-review:feedback:current";
+    const state = JSON.parse(localStorage.getItem(key)!);
+    const later = {
+      ...state.items[0],
+      id: crypto.randomUUID(),
+      why: "Saved after the second send was queued.",
+    };
+    localStorage.setItem(
+      key,
+      JSON.stringify({ ...state, items: [...state.items, later] }),
+    );
+  });
   release();
   await expect(
     panel(page).getByRole("link", { name: "Issue #2000 on GitHub" }),
   ).toBeVisible();
   await expect(panel(other).getByRole("status")).toContainText(
-    "0 drafts remain",
+    "1 draft remains",
   );
   expect(requests).toBe(1);
   expect((await saved(page)).receipts[0].status).toBe("confirmed");
+  expect((await saved(page)).items[0].why).toBe(
+    "Saved after the second send was queued.",
+  );
   await other.reload();
   await other.getByRole("button", { name: "Last receipt" }).click();
   await expect(
@@ -965,16 +995,23 @@ test("mobile page space follows the review bar including warning and receipt sta
   });
   await page.goto("/?review");
   const bar = page.getByRole("region", { name: "Review mode" });
-  await expect(bar).toContainText("isn’t keeping feedback");
-  await expect
-    .poll(async () => {
-      const bounds = (await bar.boundingBox())!;
-      const reservation = await page.evaluate(() =>
-        parseFloat(getComputedStyle(document.body).paddingBottom),
-      );
-      return reservation >= bounds.height + 24;
-    })
-    .toBe(true);
+  const room = page.locator("#app");
+  const clearance = async () => {
+    const [barBox, roomBox] = await Promise.all([
+      bar.boundingBox(),
+      room.boundingBox(),
+    ]);
+    return barBox && roomBox ? barBox.y - roomBox.y - roomBox.height : 0;
+  };
+  await expect(
+    bar.getByText(
+      "This browser can’t keep feedback when you leave this page.",
+      {
+        exact: false,
+      },
+    ),
+  ).toBeVisible();
+  await expect.poll(clearance).toBeGreaterThanOrEqual(8);
   await saveWording(page, "Phone feedback.");
   await page.route("https://review-submission.test/submit", async (route) => {
     await route.fulfill({
@@ -989,17 +1026,8 @@ test("mobile page space follows the review bar including warning and receipt sta
     .getByRole("button", { name: "Close", exact: true })
     .first()
     .click();
-  await expect
-    .poll(async () => {
-      const bounds = (await bar.boundingBox())!;
-      return (
-        (await page.evaluate(() =>
-          parseFloat(getComputedStyle(document.body).paddingBottom),
-        )) >=
-        bounds.height + 24
-      );
-    })
-    .toBe(true);
+  await expect(bar.getByRole("button", { name: "Last receipt" })).toBeVisible();
+  await expect.poll(clearance).toBeGreaterThanOrEqual(8);
 });
 
 test("invalid overlong IDs retain the service validation message using input index", async ({
@@ -1043,6 +1071,7 @@ test("a reviewer previews, replaces and removes a genuine screenshot on desktop 
     await page.setViewportSize(viewport);
     await page.goto("/?review");
     const heading = page.locator("#audiences-title");
+    await showReviewTarget(page, heading);
     const png = await page.screenshot({ type: "png" });
     const form = await pick(page, heading);
     await form.getByLabel("Attach screenshot file").setInputFiles({
@@ -1077,6 +1106,7 @@ test("a reviewer previews, replaces and removes a genuine screenshot on desktop 
 async function saveScreenshotFeedback(page: Page) {
   await page.goto("/?review");
   const heading = page.locator("#audiences-title");
+  await showReviewTarget(page, heading);
   const png = await page.screenshot({ type: "png" });
   const form = await pick(page, heading);
   await form
@@ -1089,6 +1119,49 @@ async function saveScreenshotFeedback(page: Page) {
   await answer(form);
   await form.getByRole("button", { name: "Save feedback" }).click();
 }
+
+test("an unconfigured host offers export without discarding a saved screenshot", async ({
+  page,
+}) => {
+  // The dev server normally has the test service configured. Override only
+  // that setting at the module boundary to exercise the unconfigured state.
+  await page.route(
+    /\/shared\/review\/submission\.ts(?:\?|$)/,
+    async (route) => {
+      const response = await route.fetch();
+      const script = await response.text();
+      const setting =
+        "export const submissionUrl = import.meta.env.VITE_REVIEW_SUBMISSION_URL;";
+      expect(script).toContain(setting);
+      await route.fulfill({
+        response,
+        body: script.replace(
+          setting,
+          "export const submissionUrl = undefined;",
+        ),
+      });
+    },
+  );
+  await page.route("https://review-submission.test/**", () => {
+    throw new Error("An unconfigured host must not attempt delivery.");
+  });
+  await saveScreenshotFeedback(page);
+  await sendButton(page).click();
+  const receipt = panel(page);
+  await expect(receipt).toContainText("Sending isn’t set up on this site yet.");
+  await expect(
+    receipt.getByRole("button", { name: "Download a copy" }),
+  ).toBeEnabled();
+  await expect(
+    receipt.getByRole("button", { name: "Copy my feedback as text" }),
+  ).toBeEnabled();
+  await expect(
+    receipt.getByRole("button", { name: "Send text without screenshot" }),
+  ).toHaveCount(0);
+  expect((await saved(page)).items[0].screenshot.dataUrl).toContain(
+    "data:image/png;base64,",
+  );
+});
 
 test("confirmed screenshot uploads survive reload and issue delivery retries", async ({
   page,
@@ -1156,11 +1229,11 @@ for (const failure of [
     );
     await page.route("https://review-submission.test/submit", async (route) => {
       sends++;
-      expect(
-        route.request().postDataJSON().items[0].screenshot,
-      ).toBeUndefined();
+      const submission = route.request().postDataJSON();
+      expect(submission.items).toHaveLength(1);
+      expect(submission.items[0].screenshot).toBeUndefined();
       await route.fulfill({
-        json: await confirmedResponse(route.request().postDataJSON()),
+        json: await confirmedResponse(submission),
       });
     });
     await saveScreenshotFeedback(page);
@@ -1172,14 +1245,61 @@ for (const failure of [
     expect((await saved(page)).items[0].screenshot.dataUrl).toContain(
       "data:image/png;base64,",
     );
+    if (failure === "quota") {
+      await panel(page).getByRole("button", { name: "Close" }).last().click();
+      await saveWording(page, "Keep this separate draft for later.");
+      await page.getByRole("button", { name: "Last receipt" }).click();
+      const locked = await page.evaluate(async () => {
+        if (!navigator.locks) return false;
+        await new Promise<void>((acquired) => {
+          void navigator.locks.request(
+            "found42-review:submission",
+            async () => {
+              acquired();
+              await new Promise<void>((release) => {
+                window.addEventListener(
+                  "release-test-submission-lock",
+                  () => release(),
+                  { once: true },
+                );
+              });
+            },
+          );
+        });
+        return true;
+      });
+      if (locked) {
+        await panel(page)
+          .getByRole("button", { name: "Send text without screenshot" })
+          .click();
+        await page.evaluate(() => {
+          const key = "found42-review:feedback:current";
+          const data = JSON.parse(localStorage.getItem(key)!);
+          data.items[0].why = "A newer revision was saved in another tab.";
+          localStorage.setItem(key, JSON.stringify(data));
+          window.dispatchEvent(new Event("release-test-submission-lock"));
+        });
+        await expect(panel(page).locator("[data-send-message]")).toContainText(
+          "This draft changed or was removed",
+        );
+        expect(sends).toBe(0);
+        expect((await saved(page)).items[0].screenshot.dataUrl).toContain(
+          "data:image/png;base64,",
+        );
+      }
+    }
     await panel(page)
       .getByRole("button", { name: "Send text without screenshot" })
       .focus();
     await page.keyboard.press("Enter");
     await expect(panel(page).getByRole("status")).toContainText(
-      "0 drafts remain",
+      failure === "quota" ? "1 draft remains" : "0 drafts remain",
     );
     expect(sends).toBe(1);
+    if (failure === "quota")
+      expect((await saved(page)).items[0].change.proposed).toBe(
+        "Keep this separate draft for later.",
+      );
   });
 }
 

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { readFile } from "node:fs/promises";
 import {
   audienceContext,
   audienceHeading,
@@ -59,6 +60,56 @@ const axe = (page: Page) =>
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
 
+test("the review bar keeps enlarged text clear of a resized scene", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 320 });
+  await page.goto("/?review#testimonials");
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+    document.documentElement.style.fontSize = "200%";
+  });
+  const review = bar(page);
+  const more = review.getByRole("button", { name: "More review actions" });
+  for (const [width, height] of [
+    [320, 320],
+    [320, 820],
+    [640, 720],
+    [750, 520],
+    [1200, 430],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(more).toBeVisible();
+    await expect
+      .poll(() =>
+        review.evaluate((toolbar) => {
+          const bounds = toolbar.getBoundingClientRect();
+          const scene = document.querySelector("#app[data-immersive]");
+          if (!scene) return false;
+          const sceneBounds = scene.getBoundingClientRect();
+          return (
+            sceneBounds.height >= 100 && bounds.top - sceneBounds.bottom >= 8
+          );
+        }),
+      )
+      .toBe(true);
+  }
+  await more.focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "";
+  });
+  await expect(more).toBeHidden();
+  await expect(notice(page)).toBeVisible();
+  await expect(
+    review.getByRole("button", { name: /My feedback/ }),
+  ).toBeFocused();
+
+  await review.getByRole("button", { name: "Exit", exact: true }).focus();
+  await page.setViewportSize({ width: 320, height: 320 });
+  await expect(more).toBeFocused();
+});
+
 test("#123 the bar warning stays verbatim and now explains what public means", async ({
   page,
 }) => {
@@ -83,11 +134,12 @@ test("#123 the bar warning stays verbatim and now explains what public means", a
     true,
   );
   const text = (await explainer.innerText()).replace(/\s+/g, " ");
-  expect(text).toContain("public list where the team works");
+  expect(text).toContain("Anyone can read your feedback");
+  expect(text).toContain("details about the page and what you selected");
+  expect(text).toContain("Screenshots can become public as soon as you send");
   expect(text).toContain("A first name is enough");
-  // What is *not* shared (acceptance criterion 3).
-  expect(text).toContain("no email address, no account and no tracking");
-  // Two sentences of plain English, not a paragraph of legalese.
+  expect(text).toContain("without entering an email address or signing in");
+  expect(text).toContain("Leave private information out");
   await expect(explainer.locator("p")).toHaveCount(2);
 
   expect((await axe(page)).violations).toEqual([]);
@@ -201,7 +253,7 @@ test("#127 the receipt offers copy-as-text beside any file export", async ({
     receipt.getByRole("button", { name: "Copy my feedback as text" }),
   ).toBeVisible();
   await expect(
-    receipt.getByRole("button", { name: "Try again" }),
+    receipt.getByRole("button", { name: "Send 1 feedback item" }),
   ).toBeEnabled();
   await expect(
     receipt.getByRole("button", { name: "Download a copy" }),
@@ -224,7 +276,7 @@ test("#127 the receipt offers copy-as-text beside any file export", async ({
   await copyPanel
     .getByRole("button", { name: "Copy my feedback as text" })
     .click();
-  await expect(page.locator("#found42-review .toast")).toContainText(
+  await expect(copyPanel.getByRole("status")).toContainText(
     /Feedback copied as text|selected below/,
   );
   // Acceptance criterion 3: the copy carries the full readable item. This is
@@ -241,7 +293,7 @@ test("#127 the receipt offers copy-as-text beside any file export", async ({
   expect(copied).toContain("## 1. Wording · Must change");
 });
 
-test("#127 copy and retry are disabled when the receipt has no drafts left", async ({
+test("#127 copy, download, and send follow the receipt’s available drafts", async ({
   page,
 }) => {
   await page.goto("/?review");
@@ -252,16 +304,14 @@ test("#127 copy and retry are disabled when the receipt has no drafts left", asy
     .first()
     .click();
 
-  // Emptying the saved drafts must disable the copy and retry actions rather
-  // than leave them looking live.
-  await page.evaluate(() => {
-    const saved = JSON.parse(
-      localStorage.getItem("found42-review:feedback:current") ?? "{}",
-    );
+  const previousDrafts = await page.evaluate(() => {
+    const key = "found42-review:feedback:current";
+    const saved = localStorage.getItem(key)!;
     localStorage.setItem(
-      "found42-review:feedback:current",
-      JSON.stringify({ ...saved, items: [] }),
+      key,
+      JSON.stringify({ ...JSON.parse(saved), items: [] }),
     );
+    return saved;
   });
   await page.getByRole("button", { name: "Last receipt" }).click();
   const receipt = panel(page);
@@ -269,8 +319,75 @@ test("#127 copy and retry are disabled when the receipt has no drafts left", asy
     receipt.getByRole("button", { name: "Copy my feedback as text" }),
   ).toBeDisabled();
   await expect(
-    receipt.getByRole("button", { name: "Try again" }),
+    receipt.getByRole("button", { name: "Send 0 feedback items" }),
   ).toBeDisabled();
+  const download = receipt.getByRole("button", { name: "Download a copy" });
+  await expect(download).toBeDisabled();
+
+  await page.evaluate((previousDrafts) => {
+    const key = "found42-review:feedback:current";
+    localStorage.setItem(key, previousDrafts);
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+  }, previousDrafts);
+  await expect(download).toBeEnabled();
+});
+
+test("receipt exports use the latest draft after the preview and clipboard fallback have been opened", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      value: () =>
+        Promise.reject(new DOMException("Denied", "NotAllowedError")),
+    });
+  });
+  await page.route("https://review-submission.test/submit", (route) =>
+    route.fulfill({ status: 503, json: {} }),
+  );
+  await page.goto("/?review");
+  await saveDraft(page, "Original draft wording.");
+  await page.getByRole("button", { name: /My feedback/ }).click();
+  await panel(page).getByRole("button", { name: "Download a copy…" }).click();
+  await expect(panel(page).getByLabel("What the file contains")).toHaveValue(
+    /Original draft wording/,
+  );
+  await panel(page)
+    .getByRole("button", { name: "Close", exact: true })
+    .first()
+    .click();
+
+  await page.getByRole("button", { name: "Send 1 feedback item" }).click();
+  const receipt = panel(page);
+  await expect(receipt).toContainText("temporarily unavailable");
+  await receipt
+    .getByRole("button", { name: "Copy my feedback as text" })
+    .click();
+  await expect(receipt.getByRole("status")).toContainText("Ctrl+C to copy it");
+  await expect(receipt.getByLabel("Your feedback as text")).toHaveValue(
+    /Original draft wording/,
+  );
+  await receipt
+    .getByRole("button", { name: "Close", exact: true })
+    .first()
+    .click();
+
+  await page.getByRole("button", { name: /My feedback/ }).click();
+  await panel(page).getByRole("button", { name: "Edit" }).click();
+  await panel(page).getByLabel("Change it to").fill("Updated draft wording.");
+  await panel(page).getByRole("button", { name: "Save feedback" }).click();
+
+  await page.getByRole("button", { name: "Last receipt" }).click();
+  await receipt
+    .getByRole("button", { name: "Copy my feedback as text" })
+    .click();
+  const copied = receipt.getByLabel("Your feedback as text");
+  await expect(copied).toHaveValue(/Updated draft wording/);
+  await expect(copied).not.toHaveValue(/Original draft wording/);
+  const download = page.waitForEvent("download");
+  await receipt.getByRole("button", { name: "Download a copy" }).click();
+  const file = await readFile(await (await download).path(), "utf8");
+  expect(file).toContain("Updated draft wording.");
+  expect(file).not.toContain("Original draft wording.");
 });
 
 test("#127 with no sending configured the bar says so before anything is written", async ({

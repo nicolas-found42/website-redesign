@@ -46,7 +46,9 @@ test("a failed model keeps room recovery operable without a flat page [productio
     page.getByRole("status").filter({ hasText: /couldn’t open/ }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Reload room" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "All versions" })).toBeVisible();
+  await expect(
+    page.locator(".scene-recovery").getByRole("link", { name: "All versions" }),
+  ).toBeVisible();
   await expect(
     page.locator(".site-header, .services-stage, [data-exhibit]"),
   ).toHaveCount(0);
@@ -603,7 +605,7 @@ test("the real scorecard carries its result into the proof and keeps its actions
     );
   }
   await expect(
-    host.getByRole("heading", { name: "李🙂, here's where you stand" }),
+    host.getByRole("heading", { name: "李🙂, here’s where you stand" }),
   ).toBeVisible();
   const answers = host.getByText("See all your answers", { exact: true });
   await answers.click();

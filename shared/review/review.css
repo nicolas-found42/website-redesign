@@ -14,6 +14,7 @@
   --muted: #55554f;
   --line: #d9d6cd;
   --line-strong: #bdb9ad;
+  --field-border: #827c70;
   --red: #b70611;
   --red-on-ink: #ff5347;
   --focus: #1264c0;
@@ -33,7 +34,7 @@
 
 .review {
   font-family: var(--font);
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.45;
   color: var(--ink);
 }
@@ -84,21 +85,24 @@ button:disabled {
   color: #fff;
 }
 
-.primary:hover:not(:disabled) {
-  background: #2f2e2c;
+@media (hover: hover) {
+  .primary:hover:not(:disabled) {
+    background: #2f2e2c;
+  }
 }
 
 /* ── The bar ── */
 .bar {
   position: fixed;
   z-index: var(--layer);
-  bottom: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100vw - 32px);
   padding: 8px;
-  border-radius: 14px;
+  border: 1px solid transparent;
+  border-radius: 17px;
   background: var(--ink-deep);
   color: var(--paper);
   box-shadow:
@@ -121,6 +125,95 @@ button:disabled {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.bar-commands,
+.bar-notice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.bar-extra:not([popover]) {
+  display: contents;
+}
+
+.bar-extra:not([popover]) :is(.bar-notice-row, .bar-warning) {
+  flex-basis: 100%;
+  order: 1;
+}
+
+.bar-extra:not([popover]) .notice-detail-body,
+.bar-extra[popover] {
+  position: fixed;
+  inset: auto 0 var(--found42-review-inset, 112px);
+  width: max-content;
+  max-width: min(30rem, 100vw - 32px);
+  max-height: max(
+    2rem,
+    calc(100dvh - var(--found42-review-inset, 112px) - 16px)
+  );
+  margin: 0 auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--ink-deep);
+  color: var(--paper);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 28%);
+}
+
+.bar-extra:not([popover]) .notice-detail-body {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  max-width: min(30rem, 100%);
+}
+
+.bar-extra[popover] .bar-commands {
+  margin-top: 10px;
+}
+
+.bar:has([popover]) {
+  padding: 4px;
+  border-radius: 13px;
+}
+
+.bar:has([popover]) .bar-title {
+  display: none;
+}
+
+.bar:has([popover]) :is(.bar-idle, .bar-picking) > button {
+  min-height: 44px;
+  justify-content: center;
+  padding-inline: 6px;
+  font-size: 0.875rem;
+}
+
+.bar:has([popover]) .bar-picking p {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 4px;
+  font-size: 0.875rem;
+}
+
+.bar:has([popover]) .bar-picking .wide-pick-hint,
+.bar:not(:has([popover])) .compact-pick-hint {
+  display: none;
+}
+
+.bar[data-tight] .bar-idle {
+  flex-wrap: nowrap;
+}
+
+.bar[data-tight] .bar-picking {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.bar[data-tight] .bar-picking p {
+  display: none;
 }
 
 .bar p {
@@ -149,8 +242,10 @@ button:disabled {
   color: var(--paper);
 }
 
-.bar button:hover {
-  background: rgb(250 249 246 / 10%);
+@media (hover: hover) {
+  .bar button:hover {
+    background: rgb(250 249 246 / 10%);
+  }
 }
 
 .bar .primary {
@@ -159,8 +254,10 @@ button:disabled {
   color: var(--ink-deep);
 }
 
-.bar .primary:hover {
-  background: #ff7a70;
+@media (hover: hover) {
+  .bar .primary:hover {
+    background: #ff7a70;
+  }
 }
 
 .bar .quiet {
@@ -169,12 +266,13 @@ button:disabled {
 }
 
 .count {
+  font-variant-numeric: tabular-nums;
   min-width: 22px;
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--paper);
   color: var(--ink-deep);
-  font-size: 13px;
+  font-size: 0.8125rem;
   text-align: center;
 }
 
@@ -187,7 +285,7 @@ button:disabled {
   max-width: 44ch;
   padding: 8px 8px 2px;
   color: #ffd9d4;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 @media (max-width: 560px) {
@@ -198,12 +296,6 @@ button:disabled {
     width: auto;
   }
 
-  /* Two rows: the one action that starts everything, then the rest. */
-  .bar-idle {
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-  }
-
   .bar-title {
     display: none;
   }
@@ -212,8 +304,15 @@ button:disabled {
     justify-content: center;
   }
 
-  .bar-idle .primary {
-    grid-column: 1 / -1;
+  .bar:not(:has([popover])) .bar-idle .primary {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  .bar:has([popover]) {
+    inset-inline: 8px;
+    max-width: none;
   }
 }
 
@@ -243,7 +342,7 @@ button:disabled {
   border-radius: 6px;
   background: var(--red);
   color: #fff;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 650;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -266,6 +365,7 @@ button:disabled {
 }
 
 .pin {
+  font-variant-numeric: tabular-nums;
   position: fixed;
   pointer-events: auto;
   min-width: 26px;
@@ -276,12 +376,14 @@ button:disabled {
   border-radius: 999px;
   background: var(--ink-deep);
   color: var(--paper);
-  font-size: 13px;
+  font-size: 0.8125rem;
   box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
 }
 
-.pin:hover {
-  background: var(--red);
+@media (hover: hover) {
+  .pin:hover {
+    background: var(--red);
+  }
 }
 
 /* ── Panels ── */
@@ -298,7 +400,7 @@ button:disabled {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font);
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.45;
   box-shadow: -16px 0 40px rgb(0 0 0 / 14%);
   overflow: hidden;
@@ -336,16 +438,64 @@ button:disabled {
   flex: 1;
 }
 
+.panel-close {
+  display: contents;
+}
+
+.panel-close .close {
+  z-index: 1;
+  right: auto;
+  inset-inline-end: 8px;
+}
+
+.panel[data-flow-scroll][open] {
+  display: block;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block-start: 52px;
+}
+
+.panel[data-flow-scroll] :is(form, .panel-body) {
+  display: block;
+  overflow: visible;
+}
+
+.panel[data-flow-scroll] .panel-body.has-more {
+  mask-image: none;
+}
+
+.panel[data-flow-scroll] .panel-close {
+  position: sticky;
+  z-index: 3;
+  inset-block-start: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px;
+  background: var(--paper-warm);
+}
+
+.panel[data-flow-scroll] .panel-close .close {
+  position: static;
+}
+
+.panel[data-flow-scroll] .current.is-pinned {
+  position: static;
+  max-height: none;
+  overflow: visible;
+}
+
 .panel-head {
   position: relative;
-  padding: 20px 64px 16px 20px;
+  flex-shrink: 0;
+  padding: 20px 20px 16px;
+  padding-inline-end: 64px;
   border-bottom: 1px solid var(--line);
   background: var(--paper-warm);
 }
 
 .panel-head h2 {
   margin: 2px 0 4px;
-  font-size: 19px;
+  font-size: 1.1875rem;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
@@ -356,7 +506,7 @@ button:disabled {
 
 .eyebrow {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -364,7 +514,7 @@ button:disabled {
 
 .where {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .target-tools {
@@ -381,11 +531,13 @@ button:disabled {
 
 .chip {
   padding: 6px 11px;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
-.chip:hover:not(:disabled) {
-  border-color: var(--ink);
+@media (hover: hover) {
+  .chip:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
 }
 
 .danger {
@@ -403,12 +555,14 @@ button:disabled {
   padding: 0;
   border-color: transparent;
   background: transparent;
-  font-size: 22px;
+  font-size: 1.375rem;
   line-height: 1;
 }
 
-.close:hover {
-  background: rgb(32 32 31 / 8%);
+@media (hover: hover) {
+  .close:hover {
+    background: rgb(32 32 31 / 8%);
+  }
 }
 
 .panel-body {
@@ -449,7 +603,7 @@ legend,
 .hint {
   margin: -2px 0 8px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 input:not([type="radio"], [type="checkbox"]),
@@ -458,10 +612,10 @@ textarea {
   display: block;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   background: #fff;
-  font-size: 16px;
+  font-size: 1rem;
 }
 
 textarea {
@@ -477,7 +631,7 @@ textarea {
 .field-error {
   margin: 6px 0 0;
   color: var(--red);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 650;
 }
 
@@ -526,9 +680,11 @@ textarea {
   cursor: pointer;
 }
 
-.choice:hover:not(:has(input:checked)):not(:has(input:disabled)) {
-  border-color: var(--ink);
-  background: #fbfbfa;
+@media (hover: hover) {
+  .choice:hover:not(:has(input:checked)):not(:has(input:disabled)) {
+    border-color: var(--ink);
+    background: #fbfbfa;
+  }
 }
 
 /* A 24x24 radio visual (#124) whose painted dot follows the selection (never
@@ -555,9 +711,8 @@ textarea {
   border-radius: 50%;
   background: var(--sel);
   color: var(--paper);
-  font-size: 13px;
-  line-height: 20px;
-  text-align: center;
+  font-size: 0.8125rem;
+  line-height: 1;
   display: none;
 }
 
@@ -569,7 +724,8 @@ textarea {
 }
 
 .choice:has(input:checked)::after {
-  display: block;
+  display: grid;
+  place-items: center;
 }
 
 /* A disabled option stays non-interactive; grey it, never call it an error. */
@@ -591,7 +747,7 @@ textarea {
 .choice-hint {
   margin-top: 2px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 
@@ -603,6 +759,7 @@ textarea {
   overflow-wrap: anywhere;
   max-height: 160px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* The words the reviewer is rewording, then where they sit (#126): the pinned
@@ -617,7 +774,7 @@ textarea {
 .current-where {
   margin: 6px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -662,7 +819,7 @@ textarea {
 /* ── Lists and sending ── */
 .panel-body h3 {
   margin: 4px 0 10px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -696,20 +853,21 @@ textarea {
 }
 
 .num {
+  font-variant-numeric: tabular-nums;
   min-width: 24px;
   height: 24px;
   padding: 0 6px;
   border-radius: 999px;
   background: var(--ink-deep);
   color: var(--paper);
-  font-size: 13px;
+  font-size: 0.8125rem;
   display: inline-grid;
   place-items: center;
 }
 
 .item-where {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 
@@ -731,7 +889,6 @@ textarea {
 
 .preview {
   font-family: ui-monospace, "SF Mono", menlo, monospace;
-  font-size: 13px;
   line-height: 1.5;
   background: var(--paper-warm);
 }
@@ -784,11 +941,6 @@ textarea {
     max-height: min(88dvh, var(--review-viewport-height, 100dvh));
   }
 
-  :host([data-immersive-review]) .panel form .panel-head {
-    min-height: 0;
-    overflow-y: auto;
-  }
-
   .kinds .choices {
     grid-template-columns: 1fr;
   }
@@ -807,7 +959,7 @@ textarea {
 .bar-notice {
   max-width: 60ch;
   padding: 6px 8px 2px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #d4d3cc;
 }
 
@@ -815,7 +967,8 @@ textarea {
   display: block;
   max-width: 100%;
   height: auto;
-  border: 1px solid #888;
+  outline: 1px solid oklch(0 0 0 / 0.1);
+  outline-offset: -1px;
 }
 
 :host([data-capturing]) .review,

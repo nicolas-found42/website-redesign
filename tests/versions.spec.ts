@@ -256,7 +256,8 @@ test("the hub strip is injected once, escaped, and names the version", () => {
     '<!doctype html><html><body class="x"><div id="app"></div></body></html>';
   const once = injectStrip(page, version);
   expect(once).toContain('<body class="x"><nav id="found42-hub-strip"');
-  expect(once).toContain('href="/website-redesign/">← All versions</a>');
+  expect(once).toContain('href="/website-redesign/"');
+  expect(once).toContain('Hub<span class="hub-strip-sr">for all versions');
   expect(once).toContain("<code>bold-owl</code>");
   expect(once).toContain("Shortlisted");
   expect(once).toContain("&lt;b&gt;Bold&lt;/b&gt; &quot;type&quot;");

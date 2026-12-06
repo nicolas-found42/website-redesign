@@ -109,12 +109,16 @@
   transform-origin: left;
   inset: 0;
 }
-.choice:hover {
-  color: var(--ink);
-  border-color: var(--line-strong);
+@media (hover: hover) {
+  .choice:hover {
+    color: var(--ink);
+    border-color: var(--line-strong);
+  }
 }
-.choice:hover::before {
-  transform: scaleX(1);
+@media (hover: hover) {
+  .choice:hover::before {
+    transform: scaleX(1);
+  }
 }
 .choice[aria-pressed="true"] {
   color: var(--ink);

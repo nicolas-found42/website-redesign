@@ -1,8 +1,8 @@
 /**
  * Review mode is for the team, never a visitor. It starts only from a review
- * link (`?review`) and lasts for the tab's session, so it survives the plain
- * links between pages; `?review=off` or the toolbar's Exit ends it. Without
- * session storage it lasts only for the page the link opened.
+ * link (`?review`) and lasts for this version in the tab's session, so it
+ * survives links within the version. `?review=off` or the toolbar's Exit ends
+ * it. Without session storage it lasts only for the page the link opened.
  *
  * This module is also where a reviewer who arrives without the link can be
  * offered a way back: `mountReviewEntry` adds one quiet line when this browser
@@ -11,7 +11,7 @@
  */
 import { versionSlug } from "./paths";
 
-const flag = "found42-review:active";
+const flag = `found42-review:active:${versionSlug}`;
 
 export function reviewRequested(url = new URL(location.href)) {
   const param = url.searchParams.get("review");
@@ -70,15 +70,17 @@ export function reviewEntryHref(href: string): string {
 }
 
 const entryId = "found42-review-entry";
+const reviewInset = "--found42-review-inset";
 
 /**
  * The entry point, inline in the site rather than in a shadow root: it is not
  * review chrome, and a shadow root would sit over the page until an observer
  * in review.ts removed it.
  */
-const entryStyles = `#${entryId}{position:fixed;inset:auto 0 0 0;z-index:2147482000;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;padding:12px 16px;background:#20201f;color:#faf9f6;font-family:"Manrope Variable",Manrope,system-ui,sans-serif;font-size:15px;line-height:1.4;text-align:center}
+const entryStyles = `body:has(>#${entryId}){padding-bottom:var(${reviewInset},0px)}
+#${entryId}{position:fixed;inset:auto 0 0 0;z-index:2147482000;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;padding:12px 16px max(12px,env(safe-area-inset-bottom));background:#20201f;color:#faf9f6;font-family:"Manrope Variable",Manrope,system-ui,sans-serif;font-size:0.9375rem;line-height:1.4;text-align:center}
 #${entryId} .found42-entry-action{display:inline-flex;align-items:center;min-height:32px;padding:7px 14px;border:1px solid #faf9f6;border-radius:8px;background:transparent;color:#faf9f6;font:inherit;font-weight:650;text-decoration:none;cursor:pointer}
-#${entryId} .found42-entry-action:hover{background:#faf9f6;color:#20201f}
+@media (hover: hover){#${entryId} .found42-entry-action:hover{background:#faf9f6;color:#20201f}}
 #${entryId} .found42-entry-action:focus-visible{outline:3px solid #8ab8ff;outline-offset:2px}`;
 
 /**
@@ -111,7 +113,20 @@ export function mountReviewEntry(url = new URL(location.href)) {
   document.head.append(style);
   document.body.append(entry);
 
+  // Both modeled views reserve this space below their interactive canvas.
+  const layout = document.documentElement.style;
+  const reserve = () =>
+    layout.setProperty(
+      reviewInset,
+      `${Math.ceil(entry.getBoundingClientRect().height)}px`,
+    );
+  const size = new ResizeObserver(reserve);
+  size.observe(entry);
+  reserve();
+
   const dispose = () => {
+    size.disconnect();
+    layout.removeProperty(reviewInset);
     entry.remove();
     style.remove();
   };

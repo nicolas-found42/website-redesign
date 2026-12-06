@@ -12,6 +12,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import type { MotionPreference } from "../motion-preference";
 import { roomDirectory } from "./room-directory";
 import { openCastFixture } from "./cast-fixture";
 import { releaseModel } from "./model-view";
@@ -21,6 +22,7 @@ import { retainScenePainter } from "./scene-frame";
 export async function mountTestimonialRoom(
   room: HTMLElement,
   signal: AbortSignal,
+  motion: MotionPreference,
 ) {
   const { letters: type, model } = await openCastFixture(
     "testimonial-carousel",
@@ -133,8 +135,12 @@ export async function mountTestimonialRoom(
     if (closed) return;
     const roomRect = room.getBoundingClientRect();
     if (!roomRect.height || !roomRect.width) return;
-    const working = startMove && now < startMove + travel;
-    const phase = startMove ? Math.min(1, (now - startMove) / travel) : 1;
+    const phase =
+      startMove && !motion.matches
+        ? Math.min(1, (now - startMove) / travel)
+        : 1;
+    const working = phase < 1;
+    if (!working) startMove = 0;
     const eased = phase ** 2 * (3 - 2 * phase);
     angle = startAngle + (desired - startAngle) * eased;
     if (modelClip) mixer.setTime(modelClip.duration * (0.18 + phase * 0.56));
@@ -259,8 +265,10 @@ export async function mountTestimonialRoom(
     selected = next;
     startAngle = angle;
     desired += (delta === 1 ? 1 : -1) * interval;
-    startMove = performance.now();
-    room.dataset.testimonialSeated = "no";
+    if (!motion.matches) {
+      startMove = performance.now();
+      room.dataset.testimonialSeated = "no";
+    }
     invalidate();
   }
   function close() {
@@ -291,7 +299,7 @@ export async function mountTestimonialRoom(
   observer.observe(room);
   room.addEventListener("testimonialchange", select);
   window.addEventListener("scroll", scroll, { capture: true, passive: true });
-  void roomDirectory(room, scene, camera, request, signal)
+  void roomDirectory(room, scene, camera, request, signal, motion)
     .then((fixture) => {
       if (closed) fixture.dispose();
       else {

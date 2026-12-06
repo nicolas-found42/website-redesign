@@ -69,13 +69,18 @@
   margin-bottom: 28px;
 }
 .closing-band > p {
-  max-width: 62ch;
+  max-width: var(--measure);
   margin-block: 0 20px;
+}
+.resource-access > p,
+.assessment > noscript > p {
+  max-inline-size: var(--measure);
 }
 .resource-access .action {
   justify-self: start;
 }
 .scope-list {
+  max-inline-size: var(--measure);
   padding-left: 22px;
   line-height: 1.7;
 }
@@ -122,6 +127,9 @@
   gap: clamp(32px, 7vw, 110px);
   align-items: start;
 }
+.biography :is(p, .scope-list) {
+  max-inline-size: var(--measure);
+}
 .biography p {
   margin-block: 24px;
 }
@@ -145,8 +153,12 @@
   border-top: 1px solid var(--line-strong);
 }
 .essay-list h2 {
-  font: 500 var(--size-h3)/1.15 var(--font-display);
+  font: 500 var(--size-h3)/1.2 var(--font-display);
   letter-spacing: var(--track-h3);
+}
+.archive-intro p,
+.essay-list > .note--plain {
+  max-inline-size: var(--measure);
 }
 .essay-list article p {
   margin-top: 20px;
@@ -179,8 +191,10 @@
   padding-top: 24px;
   border-top: 1px solid var(--line);
 }
+.resource-materials > p {
+  max-inline-size: var(--measure);
+}
 .resource-materials > .note--plain {
-  max-width: 72ch;
   margin-top: 32px;
 }
 .essay-body summary {
@@ -189,7 +203,7 @@
   cursor: pointer;
 }
 .essay-body section {
-  max-width: 68ch;
+  max-width: var(--measure);
   padding-block: 12px 24px;
 }
 .essay-body p {
@@ -216,6 +230,9 @@
   border-bottom: 1px solid var(--line);
   gap: 6px 12px;
 }
+.assessment-rail > span {
+  font-variant-numeric: tabular-nums;
+}
 .assessment-body {
   padding: clamp(20px, 3vw, 40px);
 }
@@ -239,7 +256,12 @@
   border: 1px solid var(--line-strong);
   min-height: 56px;
 }
-.answer:hover,
+@media (hover: hover) {
+  .answer:hover {
+    background: var(--paper-warm);
+    border-color: var(--red);
+  }
+}
 .answer:focus-visible {
   background: var(--paper-warm);
   border-color: var(--red);
@@ -258,12 +280,13 @@ label {
   gap: 10px;
 }
 input,
-textarea {
+textarea,
+.scorecard-open select {
   font: inherit;
   font-size: 1rem;
   color: var(--ink);
   background: var(--paper);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--field-border);
   border-radius: 0;
   padding: 14px;
   min-height: 48px;
@@ -283,6 +306,7 @@ summary:focus-visible {
   width: min(660px, calc(100% - 32px));
   max-height: calc(100svh - 32px);
   overflow: auto;
+  overscroll-behavior: contain;
 }
 .site-dialog::backdrop {
   background: rgb(19 19 18 / 75%);
@@ -498,6 +522,7 @@ button:disabled {
 }
 .scorecard-open {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 .scorecard-open h3 {
@@ -659,6 +684,11 @@ button:disabled {
   font-size: clamp(3rem, 8vw, 6rem);
   line-height: 1;
 }
+.readiness-summary,
+.readiness-area-heading > span,
+.readiness-answers .note--plain {
+  font-variant-numeric: tabular-nums;
+}
 .readiness-summary h4 {
   margin-block: 0 8px;
 }
@@ -769,4 +799,10 @@ button:disabled {
   #navigation .nav-contact {
     margin-top: 8px;
   }
+}
+
+/* The transcripts remain reading copy when the scene cannot start. */
+.page-opening > .scene-transcript,
+#services .scene-transcript article > p {
+  max-inline-size: var(--measure);
 }

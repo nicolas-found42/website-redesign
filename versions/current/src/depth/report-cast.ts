@@ -13,6 +13,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import type { MotionPreference } from "../motion-preference";
 import type { openProofType } from "./proof-type";
 
 type FoundryType = Awaited<ReturnType<typeof openProofType>>;
@@ -21,6 +22,7 @@ export function prepareReportCast(
   report: HTMLElement,
   renderer: WebGLRenderer,
   type: FoundryType,
+  motion: MotionPreference,
 ) {
   const canvas = renderer.domElement;
   canvas.classList.add("report-cast");
@@ -167,7 +169,7 @@ export function prepareReportCast(
     corners.forEach(([x, y], index) =>
       bolts.setMatrixAt(index, seat.makeTranslation(x, y, -1.9)),
     );
-    const firstView = !seated.has(panel);
+    let seating = !seated.has(panel);
     seated.add(panel);
     const start = performance.now();
     group.add(casting.group, bolts);
@@ -175,13 +177,15 @@ export function prepareReportCast(
     return {
       group,
       pose(now: number) {
-        const progress = firstView
-          ? Math.max(0, Math.min(1, (now - start) / 460))
-          : 1;
+        const progress =
+          seating && !motion.matches
+            ? Math.max(0, Math.min(1, (now - start) / 460))
+            : 1;
+        seating = progress < 1;
         const depth = 1 - (1 - progress) ** 3;
         casting.group.scale.z = 0.38 + 0.62 * depth;
         bolts.position.z = 2.5 * (1 - depth);
-        return progress < 1;
+        return seating;
       },
       dispose() {
         bolts.dispose();

@@ -149,6 +149,7 @@ for (const destination of destinations) {
 }
 
 test("static GitHub Pages returns its own missing page [production]", async ({
+  browser,
   page,
   request,
 }) => {
@@ -170,6 +171,61 @@ test("static GitHub Pages returns its own missing page [production]", async ({
     "This destination is not part of the Found42 preview.",
   );
   expect(missingHtml).toContain('data-current-entry="missing"');
+
+  const noScript = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 320, height: 640 },
+  });
+  try {
+    const fairComet = "http://127.0.0.1:4179/website-redesign/fair-comet/";
+    const fallback = await noScript.newPage();
+    for (const route of ["", "services/", "resources/"]) {
+      await fallback.goto(fairComet + route);
+      expect(
+        await fallback.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(320);
+      await fallback.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+      // Firefox does not settle the FontFaceSet promise in a script-free
+      // context, even when its normal font loading has finished.
+      await expect
+        .poll(() => fallback.evaluate(() => document.fonts.status))
+        .toBe("loaded");
+      const clippedHeadings = await fallback
+        .locator("main :is(h1, h2, h3)")
+        .evaluateAll((headings) => {
+          return headings
+            .filter((heading) => {
+              if (heading.getBoundingClientRect().width <= 1) return false;
+              const range = document.createRange();
+              range.selectNodeContents(heading);
+              return Array.from(range.getClientRects()).some(
+                (line) => line.left < -1 || line.right > innerWidth + 1,
+              );
+            })
+            .map((heading) => heading.textContent);
+        });
+      expect(clippedHeadings).toEqual([]);
+      expect(
+        await fallback.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(320);
+    }
+    await fallback.mouse.move(160, 320);
+    await fallback.mouse.wheel(0, 800);
+    await expect
+      .poll(() => fallback.evaluate(() => scrollY))
+      .toBeGreaterThan(0);
+    await fallback.goto(fairComet + "404.html");
+    await expect(
+      fallback.getByRole("heading", { name: "Page not found" }),
+    ).toBeVisible();
+    await expect(
+      fallback.getByRole("link", { name: "Back to the redesign hub" }),
+    ).toHaveAttribute("href", "/website-redesign/");
+  } finally {
+    await noScript.close();
+  }
 });
 
 test("browser Back and Forward restore the live destination scene [production]", async ({
@@ -291,16 +347,38 @@ for (const [width, pose, destination, asset] of [
       expect(
         await still.evaluate((img: HTMLImageElement) => img.currentSrc),
       ).toContain(asset);
-      expect(await still.boundingBox()).toEqual({
-        x: 0,
-        y: 0,
-        width,
-        height: 800,
-      });
+      const strip = page.getByRole("navigation", { name: "Redesign hub" });
+      await expect(strip).toBeVisible();
+      await expect(
+        strip.getByRole("link", { name: "All versions" }),
+      ).toHaveAttribute("href", "/website-redesign/");
+      // The early still fills the scene viewport below the hub strip. The
+      // module adds the room chooser later, once it owns the scene.
+      await expect
+        .poll(() =>
+          still.evaluate((img) => {
+            const frame = img.getBoundingClientRect();
+            const hub = document
+              .getElementById("found42-hub-strip")!
+              .getBoundingClientRect();
+            return {
+              strip: [hub.left, hub.top, hub.right],
+              frame: [
+                frame.left,
+                frame.top - Math.ceil(hub.bottom),
+                frame.right,
+                frame.bottom,
+              ],
+            };
+          }),
+        )
+        .toEqual({ strip: [0, 0, width], frame: [0, 0, width, 800] });
       await expect(
         page.locator("#current-entry [data-entry-actions]"),
       ).toBeHidden();
-      await expect(page.locator("#found42-hub-strip")).toBeHidden();
+      await expect(
+        page.getByRole("navigation", { name: "Room navigation" }),
+      ).toHaveCount(0);
       await expect(page.locator("#app")).toBeEmpty();
     } finally {
       release();

@@ -134,10 +134,12 @@
   gap: 12px;
   padding: clamp(22px, 2.2vw, 34px);
   background: var(--paper-warm);
-  transition: background 320ms var(--ease-out);
+  transition: background-color 140ms var(--ease-out);
 }
-.resource:hover {
-  background: var(--paper-sunk);
+@media (hover: hover) {
+  .resource:hover {
+    background: var(--paper-sunk);
+  }
 }
 .resource-top {
   display: flex;
@@ -150,14 +152,10 @@
 }
 .resource-icon {
   color: var(--red);
-  transition: transform 420ms var(--ease-out);
 }
 .resource-icon .icon {
   width: 24px;
   height: 24px;
-}
-.resource:hover .resource-icon {
-  transform: translateY(-3px);
 }
 .resource h3 {
   max-width: 18ch;

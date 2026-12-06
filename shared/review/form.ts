@@ -68,7 +68,7 @@ const field = (
   ${hint ? `<p class="hint" id="h-${name}">${hint}</p>` : ""}
   ${
     input
-      ? `<input id="f-${name}" name="${name}" aria-describedby="${hint ? `h-${name} ` : ""}e-${name}">`
+      ? `<input id="f-${name}" name="${name}"${name === "reviewer" ? ' autocomplete="name"' : ""} aria-describedby="${hint ? `h-${name} ` : ""}e-${name}">`
       : `<textarea id="f-${name}" name="${name}" rows="${rows}" aria-describedby="${hint ? `h-${name} ` : ""}e-${name}"></textarea>`
   }
   <p class="field-error" id="e-${name}"></p>
@@ -98,9 +98,11 @@ const choices = (
  */
 export function formMarkup({
   askName,
+  persistent,
   sections,
 }: {
   askName: boolean;
+  persistent: boolean;
   sections: { name: string; selector: string }[];
 }) {
   const sectionOptions = sections
@@ -110,6 +112,7 @@ export function formMarkup({
     )
     .join("");
   return `<form class="feedback-form" novalidate>
+  <div class="panel-close"><button type="button" class="close" data-act="close" aria-label="Close without saving">×</button></div>
   <div class="panel-head">
     <p class="eyebrow">Your feedback on version ${esc(versionSlug)}</p>
     <h2 id="form-title" data-target-name></h2>
@@ -119,11 +122,11 @@ export function formMarkup({
       <button type="button" class="chip" data-act="narrower">Smaller area</button>
       <button type="button" class="chip" data-act="repick">Pick again</button>
     </div>
-    <button type="button" class="close" data-act="close" aria-label="Close without saving">×</button>
   </div>
   <div class="panel-body">
     <p class="hint" id="form-errors" role="alert" data-form-errors></p>
-    ${askName ? field("reviewer", "Your name", { input: true, hint: "We save your name in this browser, so you only type it once. A first name is fine — it sits beside your comment so the team knows who to ask. It is posted publicly on GitHub with your feedback." }) : ""}
+    ${persistent ? "" : '<p class="hint">This browser can’t keep saved feedback after you leave this page. To keep a copy, save your feedback, then open My feedback and choose Download a copy.</p>'}
+    ${askName ? field("reviewer", "Your name", { input: true, hint: "A first name is enough. It is posted publicly on GitHub with your feedback." }) : ""}
     ${choices("kind", "What kind of change? (optional)", kinds, "kinds")}
     <div class="kind-fields" data-for="comment">
       ${field("comment", "Your comment", { hint: "Just tell us what you would like changed. You can leave the kind to us." })}
@@ -134,7 +137,7 @@ export function formMarkup({
       <p class="label">Current text</p>
       <blockquote class="current"><p class="current-text" data-current></p><p class="current-where" data-current-where></p></blockquote>
       ${field("proposed", "Change it to", {
-        hint: "The saved wording will be exactly what’s in this field. Click in and the current text is selected, ready to replace — or edit it as it is.",
+        hint: "When you focus this field, the current text is selected so you can replace it. You can also edit it directly. The draft saves the wording exactly as written here.",
         rows: 4,
       })}
     </div>
@@ -546,7 +549,9 @@ const fieldLabel = (form: HTMLFormElement, name: string) =>
     form
       .querySelector<HTMLElement>(`#e-${name}`)
       ?.closest<HTMLElement>("[data-field-label]")
-  )?.dataset.fieldLabel ?? "One answer";
+  )
+    ?.querySelector("label, legend")
+    ?.textContent?.trim() ?? "One answer";
 
 /**
  * Writes the summary announcement (#122): one alert naming how many answers
@@ -561,11 +566,12 @@ function showSummary(form: HTMLFormElement, errors: [string, string][]) {
     return;
   }
   const [first, ...rest] = errors;
+  const firstLabel = fieldLabel(form, first[0]);
   const behind = rest.map(([name]) => fieldLabel(form, name)).join(", ");
   summary.textContent = [
     `${errors.length} ${errors.length === 1 ? "field still needs" : "fields still need"} attention.`,
-    `${fieldLabel(form, first[0])}: ${first[1]}`,
-    behind ? `Then: ${behind}.` : "",
+    `${firstLabel}${/[.?!]$/.test(firstLabel) ? "" : "."} ${first[1]}`,
+    behind ? `Then check ${behind}${/[.?!]$/.test(behind) ? "" : "."}` : "",
   ]
     .filter(Boolean)
     .join(" ");

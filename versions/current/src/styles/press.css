@@ -161,8 +161,10 @@
   display: none;
 }
 
-[data-press-live] [data-press-key]:hover {
-  background: #fff1cf26;
+@media (hover: hover) {
+  [data-press-live] [data-press-key]:hover {
+    background: #fff1cf26;
+  }
 }
 
 [data-press-live] [data-press-key]:focus-visible {
@@ -332,13 +334,15 @@
   border-color: transparent;
 }
 
-#app
-  .scorecard-result
-  [data-report-cast]
-  .form-actions
-  :is(.action, .link):hover {
-  color: transparent;
-  background: transparent;
+@media (hover: hover) {
+  #app
+    .scorecard-result
+    [data-report-cast]
+    .form-actions
+    :is(.action, .link):hover {
+    color: transparent;
+    background: transparent;
+  }
 }
 
 #app [data-scorecard-proof] .scorecard-open .action::before,
@@ -373,6 +377,17 @@
   background: none;
   border: 0;
 }
+/* Projected keys can sit over both dark castings and pale reading plates. */
+[data-world-mounted] .world-directory > [data-world-visible]:focus-visible {
+  outline: 3px solid #b3e8ff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px #17242c;
+}
+@media (forced-colors: active) {
+  [data-world-mounted] .world-directory > [data-world-visible]:focus-visible {
+    outline-color: Highlight;
+  }
+}
 [data-world-moving] .world-directory > [data-world-key],
 [data-world-open] [data-press-key] {
   pointer-events: none;
@@ -382,7 +397,7 @@ html:has(body:not([data-native-chrome-press]) #app [data-world-mounted]) {
 }
 
 body:not([data-native-chrome-press]):has(#app [data-world-mounted])
-  :is(#found42-hub-strip, #app > .site-header, .preview-note) {
+  :is(#app > .site-header, .preview-note) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -531,8 +546,15 @@ html:has([data-reading-hall][data-hall-live]) {
   width: 100%;
   pointer-events: none;
 }
-.site-dialog[data-inquiry-desk] :is(h2, p, li, a, button),
-.site-dialog[data-inquiry-desk] :is(a, button):hover {
+@media (hover: hover) {
+  .site-dialog[data-inquiry-desk] :is(a, button):hover {
+    color: transparent;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+.site-dialog[data-inquiry-desk] :is(h2, p, li, a, button) {
   color: transparent;
   background: transparent;
   border-color: transparent;
@@ -683,7 +705,7 @@ html:has([data-reading-hall][data-hall-live]) {
   padding: clamp(24px, 3vw, 40px);
 }
 
-#app #companies:has(.company-room-canvas) {
+#app #companies:has(.company-room-canvas:not([hidden])) {
   display: block;
   position: relative;
   isolation: isolate;
@@ -710,17 +732,32 @@ html:has([data-reading-hall][data-hall-live]) {
   pointer-events: none;
 }
 
-#app #companies:has(.company-room-canvas) .company-strip {
+.company-room-canvas[hidden] {
+  display: none;
+}
+
+#app #companies:has(.company-room-canvas:not([hidden])) .company-strip {
   height: 250px;
   touch-action: pan-y;
   cursor: grab;
 }
 
-#app #companies:has(.company-room-canvas) .companies-title {
+#app #companies:has(.company-room-canvas:not([hidden])) .companies-title {
   width: fit-content;
   max-width: calc(100% - 54px);
   margin-inline: auto;
-  margin-bottom: 24px;
+}
+
+#app #companies:has(.company-room-canvas:not([hidden])) .company-view {
+  position: relative;
+  z-index: 4;
+  margin: 24px auto;
+}
+
+#app
+  #companies[data-company-room]:is([data-world-open], [data-world-moving])
+  .company-view {
+  visibility: hidden;
 }
 
 #app #companies[data-company-room] {

@@ -54,9 +54,30 @@ for (const { slug } of versions) {
       await context.close();
     });
 
-    test("internal links resolve [production]", async ({ page, request }) => {
+    test("live pages leave room for the hub strip and internal links resolve [production]", async ({
+      page,
+      request,
+    }) => {
       await page.goto(base);
       if (slug === "current") await waitForRoom(page);
+      const strip = page.getByRole("navigation", { name: "Redesign hub" });
+      await expect(strip).toBeVisible();
+      await expect(strip).toContainText(slug);
+      await expect(
+        strip.getByRole("link", { name: "All versions" }),
+      ).toHaveAttribute("href", "/website-redesign/");
+      await expect
+        .poll(() =>
+          strip.evaluate((bar) => {
+            const immersive = document.querySelector("#app[data-immersive]");
+            return (
+              !immersive ||
+              immersive.getBoundingClientRect().top >=
+                bar.getBoundingClientRect().bottom
+            );
+          }),
+        )
+        .toBe(true);
       const links = await page
         .locator("a[href]")
         .evaluateAll((anchors) =>

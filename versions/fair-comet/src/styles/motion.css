@@ -124,10 +124,14 @@ html[data-motion="on"] [data-draw].is-in {
   }
 
   /* Hover movement is decoration; the colour change carries the state. */
-  .action:hover .icon,
-  .link:hover .icon,
-  .link:focus-visible .icon,
-  .hero-cue:hover .icon {
+  @media (hover: hover) {
+    .action:hover .icon,
+    .link:hover .icon,
+    .hero-cue:hover .icon {
+      transform: none;
+    }
+  }
+  .link:focus-visible .icon {
     transform: none;
   }
   .link .signal-dot {

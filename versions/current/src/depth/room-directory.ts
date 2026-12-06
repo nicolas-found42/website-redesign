@@ -1,5 +1,7 @@
 import { Box3, PerspectiveCamera, Scene, Vector3 } from "three";
+import type { MotionPreference } from "../motion-preference";
 import { directoryMotion } from "./directory-motion";
+import { cabinetMinimumHeight, sceneViewport } from "./scene-viewport";
 import { openWorldDirectory } from "./world-directory";
 
 export async function roomDirectory(
@@ -8,13 +10,18 @@ export async function roomDirectory(
   camera: PerspectiveCamera,
   redraw: () => void,
   signal: AbortSignal,
+  preference: MotionPreference,
 ) {
   const directory = await openWorldDirectory(scene, camera, signal);
   const nav = room.querySelector("[data-world-directory]");
   const controls = Array.from(
     nav?.querySelectorAll<HTMLElement>("[data-world-key]") ?? [],
   );
-  const motion = directoryMotion(room, redraw, () => false);
+  const motion = directoryMotion(
+    room,
+    redraw,
+    () => preference.matches || document.hidden,
+  );
   const object = new Box3();
   const projection = new Box3();
   const corner = new Vector3();
@@ -23,18 +30,28 @@ export async function roomDirectory(
     if (!(event.target instanceof HTMLButtonElement)) return;
     motion.move(event.target.dataset.worldKey === "directory", event);
   }
+  function reset() {
+    motion.reset();
+    for (const action of controls) delete action.dataset.worldVisible;
+    delete room.dataset.worldMounted;
+  }
   nav?.addEventListener("click", press);
   return {
     draw(width: number, height: number) {
       const rect = room.getBoundingClientRect();
-      const expose = Math.min(innerHeight - Math.max(0, rect.top), rect.bottom);
-      if (motion.progress && expose <= 180) motion.reset();
-      visible = Boolean(
-        motion.progress || (rect.top > -124 && rect.top < innerHeight * 0.23),
-      );
+      const viewport = sceneViewport()?.getBoundingClientRect();
+      const viewportTop = viewport?.top ?? 0;
+      const viewportHeight = viewport?.height ?? innerHeight;
+      const top = rect.top - viewportTop;
+      const expose =
+        Math.min(viewportHeight, rect.bottom - viewportTop) - Math.max(0, top);
+      if (motion.progress && expose <= cabinetMinimumHeight) motion.reset();
+      visible =
+        viewportHeight > cabinetMinimumHeight &&
+        Boolean(motion.progress || (top > -124 && top < viewportHeight * 0.23));
       directory.draw({ width, height: visible ? height : 0 }, motion.progress, {
-        y: motion.progress ? Math.max(0, -rect.top) : 0,
-        height: Math.min(innerHeight, height),
+        y: motion.progress ? Math.max(0, -top) : 0,
+        height: motion.progress ? expose : Math.min(viewportHeight, height),
       });
     },
     present(width: number, height: number) {
@@ -70,11 +87,10 @@ export async function roomDirectory(
       }
       motion.presented(motion.progress);
     },
+    reset,
     dispose() {
-      motion.reset();
+      reset();
       nav?.removeEventListener("click", press);
-      for (const action of controls) delete action.dataset.worldVisible;
-      delete room.dataset.worldMounted;
       directory.dispose();
     },
   };

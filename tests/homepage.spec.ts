@@ -153,6 +153,39 @@ test("the live Companies room announces the fifteen local marks once in the appr
     .toBe(true);
 });
 
+test("the Companies strip can be stopped from the keyboard", async ({
+  page,
+}) => {
+  test.setTimeout(75_000);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/#companies");
+  const companies = await waitForRoom(page, "#companies");
+  const strip = companies.locator(".company-track");
+  const toggle = companies.getByRole("checkbox", {
+    name: "Stop scrolling and show all organizations",
+  });
+  await expect(strip).toHaveCSS("animation-name", "organization-strip");
+  await toggle.press("Space");
+  await expect(toggle).toBeChecked();
+  await expect(strip).toHaveCSS("animation-name", "none");
+  await expect(companies.locator(".company-room-canvas")).toBeHidden();
+  await expect(companies.getByRole("list")).toHaveCSS("display", "grid");
+  await expect(companies.getByRole("listitem")).toHaveCount(
+    companyNames.length,
+  );
+  const lastMark = companies.getByRole("img", { name: "Prelude Solutions" });
+  await lastMark.scrollIntoViewIfNeeded();
+  await expect(lastMark).toBeInViewport();
+  await toggle.press("Space");
+  await expect(strip).toHaveCSS("animation-name", "organization-strip");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(strip).toHaveCSS("animation-name", "none");
+  await expect(companies).toHaveAttribute("data-scene-ready", "");
+  await lastMark.scrollIntoViewIfNeeded();
+  await expect(lastMark).toBeInViewport();
+});
+
 for (const width of [384, 1440]) {
   test(`the modeled Companies conveyor responds to horizontal drag at ${width}px [production]`, async ({
     page,

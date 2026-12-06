@@ -47,12 +47,20 @@ export function mountInteractions(root: HTMLElement) {
   let step = 0;
   let answers: number[] = [];
   let host = root.querySelector<HTMLElement>("#assessment");
+  const workflowReset = `<dialog class="site-dialog" aria-labelledby="workflow-reset-title" aria-describedby="workflow-reset-detail" data-workflow-reset>
+    <h2 id="workflow-reset-title">Clear your workflow answers?</h2>
+    <p id="workflow-reset-detail">Starting again clears your four answers and closes this result.</p>
+    <form method="dialog"><div class="form-actions">
+      <button type="submit" class="link" value="cancel" autofocus>Cancel</button>
+      <button type="submit" class="action" value="reset">Clear answers and start again</button>
+    </div></form>
+  </dialog>`;
   function renderAssessment(focus = false) {
     if (!host) return;
     const done = step === questions.length;
     const result = readinessResult(answers);
     const q = questions[step];
-    host.innerHTML = `<div class="assessment-rail note">Readiness check <span>${done ? "Result" : `${step + 1} / 4`}</span></div><div class="assessment-body">${done ? `<p class="note">Your result</p><h3 tabindex="-1">${result.title}</h3><p>${result.body}</p><div class="form-actions"><button class="action" data-dialog="contact">Plan the next step&nbsp;→</button><button class="link" data-retake>Retake</button></div>` : `<h3 tabindex="-1">${q.text}</h3><div class="answer-options">${q.options.map((t, i) => `<button class="answer" data-answer="${i + 1}">${t}<span aria-hidden="true">→</span></button>`).join("")}</div>${step > 0 ? '<button class="link" data-back>← Back</button>' : ""}`}</div>`;
+    host.innerHTML = `<div class="assessment-rail note">Workflow preview <span>${done ? "Result" : `${step + 1} / 4`}</span></div><div class="assessment-body">${done ? `<p class="note">Your result</p><h3 tabindex="-1">${result.title}</h3><p>${result.body}</p><div class="form-actions"><button class="action" data-dialog="contact">Plan the next step&nbsp;→</button><button class="link" data-retake>Start again</button></div>` : `<h3 tabindex="-1">${q.text}</h3><div class="answer-options">${q.options.map((t, i) => `<button class="answer" data-answer="${i + 1}">${t}<span aria-hidden="true">→</span></button>`).join("")}</div>${step > 0 ? '<button class="link" data-back>← Back</button>' : ""}`}</div>${done ? workflowReset : ""}`;
     if (focus) host.querySelector("h3")?.focus({ preventScroll: true });
   }
   renderAssessment();
@@ -209,9 +217,21 @@ export function mountInteractions(root: HTMLElement) {
         step--;
         renderAssessment(true);
       } else if (target.hasAttribute("data-retake")) {
-        step = 0;
-        answers = [];
-        renderAssessment(true);
+        const confirmation = host!.querySelector<HTMLDialogElement>(
+          "[data-workflow-reset]",
+        )!;
+        confirmation.returnValue = "";
+        confirmation.showModal();
+        confirmation.addEventListener(
+          "close",
+          () => {
+            if (confirmation.returnValue !== "reset") return;
+            step = 0;
+            answers = [];
+            renderAssessment(true);
+          },
+          { once: true, signal },
+        );
       } else if (target.dataset.dialog) {
         // A real contact link remains usable in the prerendered page when
         // scripts are unavailable. Ordinary clicks get the contextual handoff.

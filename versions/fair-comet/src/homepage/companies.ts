@@ -91,8 +91,7 @@ function companyMarks(duplicate = false) {
          official entities as written above. The looping copy repeats the marks
          for the eye alone, so its label is removed from the accessibility tree
          and the visible list still announces each name once. */
-      const hidden = duplicate ? ' aria-hidden="true"' : "";
-      const name = `<span class="company-logo-name"${hidden}>${company.name}</span>`;
+      const name = `<span class="company-logo-name" aria-hidden="true">${company.name}</span>`;
       return `<li class="company-logo company-logo--${company.file.replace(/\.\w+$/, "")}">${mark}${name}</li>`;
     })
     .join("");
@@ -101,9 +100,12 @@ function companyMarks(duplicate = false) {
 export function companiesSection() {
   return `<section id="companies" class="companies wrap" aria-labelledby="companies-title">
    ${directoryKeys()}
-   <h2 id="companies-title" class="companies-title">Teams we have worked with</h2>
+   <div>
+    <h2 id="companies-title" class="companies-title">Teams we have worked with</h2>
+    <label class="company-view"><input type="checkbox" data-company-static> Stop scrolling and show all organizations</label>
+   </div>
    <div class="company-strip"><div class="company-track">
-    <ul class="company-logos">${companyMarks()}</ul>
+    <ul class="company-logos" role="list">${companyMarks()}</ul>
     <ul class="company-logos" aria-hidden="true">${companyMarks(true)}</ul>
    </div></div>
   </section>`;

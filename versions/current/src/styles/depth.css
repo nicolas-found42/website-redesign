@@ -105,8 +105,10 @@
   background: #3c3029;
   border-bottom-color: var(--red-on-ink);
 }
-.exhibit-choices button:hover {
-  background: #3c3029;
+@media (hover: hover) {
+  .exhibit-choices button:hover {
+    background: #3c3029;
+  }
 }
 .exhibit-choices button:focus-visible {
   position: relative;
@@ -118,7 +120,11 @@
   text-underline-offset: 4px;
   text-decoration-thickness: 1px;
 }
-.exhibit-tools button:hover,
+@media (hover: hover) {
+  .exhibit-tools button:hover {
+    color: var(--red-deep);
+  }
+}
 .exhibit-tools button[aria-pressed="true"] {
   color: var(--red-deep);
 }

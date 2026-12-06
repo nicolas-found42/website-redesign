@@ -91,7 +91,11 @@
 .contact-action::before {
   background: var(--ink-deep);
 }
-.contact-action:hover,
+@media (hover: hover) {
+  .contact-action:hover {
+    color: #fff;
+  }
+}
 .contact-action:focus-visible {
   color: #fff;
 }

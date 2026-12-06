@@ -1,4 +1,5 @@
 import {
+  canonical,
   fingerprint,
   submissionItem,
   maxBatch,
@@ -98,9 +99,12 @@ async function uploadEvidence(
   item: FeedbackItem,
 ): Promise<string | undefined> {
   const image = item.screenshot;
-  if (!image || store.uploadedScreenshots().includes(image.sha256)) return;
-  if (!submissionUrl)
-    return "Screenshot delivery is not configured. Your draft is saved; send text without the image or try later.";
+  if (
+    !submissionUrl ||
+    !image ||
+    store.uploadedScreenshots().includes(image.sha256)
+  )
+    return;
   try {
     if (!image.dataUrl?.startsWith("data:image/png;base64,"))
       return "Saved screenshot pixels are missing. Replace the image or send text without it.";
@@ -149,16 +153,30 @@ export async function submitDrafts(
   store: Store,
   site: string,
   progress: (done: number, total: number) => void,
+  textOnly?: FeedbackItem,
 ) {
-  return withSubmissionLock(() => sendSnapshot(store, site, progress));
+  const chosen = structuredClone(textOnly ? [textOnly] : store.items());
+  return withSubmissionLock(async () => {
+    // Send only the revisions chosen before waiting for an earlier send.
+    const current = new Map(store.items().map((item) => [item.id, item]));
+    let snapshot = chosen.filter(
+      (item) => canonical(current.get(item.id)) === canonical(item),
+    );
+    if (submissionUrl && textOnly && snapshot.length) {
+      const selected = store.removeScreenshotFrom(snapshot[0]);
+      snapshot = selected ? [selected] : [];
+    }
+    if (snapshot.length) await sendSnapshot(store, site, progress, snapshot);
+    return chosen.length - snapshot.length;
+  });
 }
 
 async function sendSnapshot(
   store: Store,
   site: string,
   progress: (done: number, total: number) => void,
+  snapshot: FeedbackItem[],
 ) {
-  const snapshot = structuredClone(store.items());
   const receipts: DeliveryReceipt[] = [];
   const remember = (item: FeedbackItem, outcome: Outcome) =>
     receipts.push({
@@ -240,7 +258,7 @@ async function sendSnapshot(
     } catch {
       if (!submissionUrl)
         failure =
-          "Sending isn’t set up on this site yet, so nothing was posted. Your words are saved in this browser — choose Copy my feedback as text and email it to the team, or try again later.";
+          "Sending isn’t set up on this site yet. To keep a copy of your draft and any screenshot, choose Download a copy or Copy my feedback as text.";
       else if (!navigator.onLine)
         failure =
           "You’re offline. Your draft is saved. Reconnect and send again.";
