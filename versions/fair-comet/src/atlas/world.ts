@@ -10,6 +10,7 @@ import {
   Fog,
   Group,
   HemisphereLight,
+  InstancedMesh,
   LinearSRGBColorSpace,
   LoopOnce,
   MathUtils,
@@ -17,6 +18,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  Matrix4,
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
@@ -35,6 +37,7 @@ import {
   type AnimationClip,
   type Object3D,
 } from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { sitePath } from "../paths";
@@ -47,12 +50,16 @@ import {
   openDispatchThreshold,
 } from "../depth/dispatch-threshold";
 import {
-  cellSize,
+  workshop,
+  floorY,
   stationOrigin,
   stationSpecs,
   type StationId,
   type StationSpec,
 } from "./layout";
+import { projectFace, readingConsoles } from "./reading-console";
+import { fitMachineFace, hasMachineFace } from "./machine-faces";
+import { stepKeys, type SelectorBounds, type StepBounds } from "./step-keys";
 
 const railMaterial = new MeshStandardMaterial({
   color: 0x9a7650,
@@ -60,7 +67,7 @@ const railMaterial = new MeshStandardMaterial({
   metalness: 0.2,
 });
 
-/** A fine tile of lines that gives the empty floor a scale to fly over. */
+/** Tile joints carry through the walkways between the stations. */
 function floorTexture() {
   const size = 128;
   const canvas = document.createElement("canvas");
@@ -73,28 +80,175 @@ function floorTexture() {
   context.fillRect(0, 0, 3, size);
   const texture = new CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.repeat.set(2400 / 6, 2400 / 6);
+  texture.repeat.set(
+    (workshop.right - workshop.left) / 5,
+    (workshop.front - workshop.back) / 5,
+  );
   texture.anisotropy = 4;
   texture.colorSpace = SRGBColorSpace;
   return texture;
 }
 
-/** Brass transit rails run between the station cells, so every journey follows a track. */
-function transitRails() {
-  const rails = new Group();
-  const columns = 4;
-  const rows = 4;
-  const span = { x: (columns - 1) * cellSize.x, z: (rows - 1) * cellSize.z };
-  const lane = (x: number, z: number, width: number, depth: number) => {
-    const mesh = new Mesh(new BoxGeometry(width, 0.12, depth), railMaterial);
-    mesh.position.set(x, 0.02, z);
-    rails.add(mesh);
+function buildWorkshop() {
+  const room = new Group();
+  room.name = "Found42 shared workshop";
+  const { left, right, back, front, ceiling } = workshop;
+  const width = right - left;
+  const depth = front - back;
+  const midpointX = (left + right) / 2;
+  const midpointZ = (back + front) / 2;
+  const geometry = new BoxGeometry();
+  const iron = new MeshStandardMaterial({ color: 0x343a40, roughness: 0.75 });
+  const girder = new MeshStandardMaterial({ color: 0x273d49, roughness: 0.62 });
+  const wall = new MeshStandardMaterial({ color: 0x273839, roughness: 0.9 });
+  const glass = new MeshStandardMaterial({
+    color: 0x50737d,
+    roughness: 0.48,
+    emissive: 0x578395,
+    emissiveIntensity: 0.35,
+  });
+  const practical = new MeshBasicMaterial({
+    color: 0xffd6a0,
+    toneMapped: false,
+  });
+  const batches = new Map<Material, Matrix4[]>();
+  const shelves = new Set<InstancedMesh>();
+  const cast = (
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    finish: Material,
+  ) => {
+    let batch = batches.get(finish);
+    if (!batch) {
+      batch = [];
+      batches.set(finish, batch);
+    }
+    batch.push(new Matrix4().makeScale(w, h, d).setPosition(x, y, z));
   };
-  for (let row = 0; row < rows; row++)
-    lane(span.x / 2, row * cellSize.z, span.x, 0.5);
-  for (let column = 0; column < columns; column++)
-    lane(column * cellSize.x, span.z / 2, 0.5, span.z);
-  return rails;
+
+  cast(midpointX, ceiling + 0.4, midpointZ, width + 1, 0.8, depth + 1, iron);
+  for (const z of [back, front])
+    cast(midpointX, ceiling / 2, z, width, ceiling, 0.65, wall);
+  for (const x of [left, right])
+    cast(x, ceiling / 2, midpointZ, 0.65, ceiling, depth, wall);
+
+  // Long walls with high, cool clerestory panels and a common brass datum.
+  for (const z of [back + 0.4, front - 0.4]) {
+    cast(midpointX, 4.4, z, width, 0.16, 0.21, railMaterial);
+    for (let x = left + 7; x < right; x += 13.5) {
+      cast(x, 8.9, z, 8.1, 4.7, 0.22, glass);
+      cast(x, 8.9, z + (z > 0 ? -0.19 : 0.19), 0.13, 5.1, 0.35, girder);
+      cast(x - 4.4, 8.6, z, 0.55, 17.2, 0.68, girder);
+    }
+  }
+  for (const x of [left + 0.4, right - 0.4]) {
+    cast(x, 4.4, midpointZ, 0.21, 0.16, depth, railMaterial);
+    for (let z = back + 7; z < front; z += 14)
+      cast(x, 8.8, z, 0.22, 4.4, 8.8, glass);
+  }
+  for (let x = left + 11; x < right; x += 23) {
+    cast(x, ceiling - 0.55, midpointZ, 0.66, 0.9, depth, girder);
+    for (const z of [-5, 16, 43, 68]) {
+      cast(x, ceiling - 1.28, z, 2.1, 0.55, 0.75, iron);
+      cast(x, ceiling - 1.58, z, 1.74, 0.08, 0.52, practical);
+    }
+  }
+
+  // Bridges and grounded supply carts continue the press's visual vocabulary.
+  for (const z of [12, 40, 67]) {
+    cast(midpointX, floorY + 0.005, z, width, 0.012, 1.12, iron);
+    for (const side of [-0.34, 0.34])
+      cast(
+        midpointX,
+        floorY + 0.014,
+        z + side,
+        width,
+        0.016,
+        0.1,
+        railMaterial,
+      );
+    for (let x = left + 2; x < right - 1; x += 1.65)
+      cast(x, floorY + 0.014, z, 0.27, 0.016, 1.21, girder);
+  }
+  for (const [x, z] of [
+    [17, 12],
+    [49, 14],
+    [71, 40],
+    [41, 40],
+    [55, 69],
+    [81, 69],
+  ]) {
+    cast(x, floorY + 0.27, z, 2.55, 0.22, 1.24, iron);
+    cast(x, floorY + 0.69, z, 2.03, 0.65, 0.95, girder);
+    for (const side of [-0.86, 0.86]) {
+      cast(x + side, floorY + 0.15, z, 0.32, 0.3, 1.02, iron);
+      cast(
+        x + side * 0.7,
+        floorY + 0.71,
+        z + 0.495,
+        0.055,
+        0.55,
+        0.03,
+        railMaterial,
+      );
+    }
+  }
+  for (const [x, z] of [
+    [19, 16],
+    [51, 16],
+    [83, 16],
+    [17, 43],
+    [54, 43],
+    [79, 43],
+    [18, 69],
+    [70, 69],
+  ]) {
+    cast(x, floorY + 0.94, z, 6.15, 0.16, 1.64, girder);
+    for (const side of [-2.76, 2.76]) {
+      cast(x + side, floorY + 0.44, z, 0.24, 0.88, 1.49, iron);
+      cast(x + side, floorY + 0.04, z, 0.44, 0.08, 1.68, iron);
+    }
+    for (let index = 0; index < 3; index++) {
+      cast(
+        x - 1.85 + index * 1.82,
+        floorY + 1.18,
+        z,
+        1.3,
+        0.32,
+        1.04,
+        index % 2 === 0 ? girder : iron,
+      );
+      cast(
+        x - 1.85 + index * 1.82,
+        floorY + 1.29,
+        z + 0.55,
+        0.56,
+        0.09,
+        0.085,
+        railMaterial,
+      );
+    }
+  }
+
+  for (const [material, transforms] of batches) {
+    const bank = new InstancedMesh(geometry, material, transforms.length);
+    transforms.forEach((matrix, index) => bank.setMatrixAt(index, matrix));
+    bank.receiveShadow = true;
+    room.add(bank);
+    shelves.add(bank);
+  }
+  return {
+    room,
+    dispose() {
+      shelves.forEach((bank) => bank.dispose());
+      for (const part of [geometry, iron, girder, wall, glass, practical])
+        part.dispose();
+    },
+  };
 }
 
 export interface Pose {
@@ -134,6 +288,8 @@ export interface Station {
   pose(time: number, aspect: number, out: Pose): Pose;
   /** The 3D part a page control is physically attached to. */
   key(name: string): Object3D | undefined;
+  faces: ReadonlyMap<string, Box3>;
+  setLetteringVisible(visible: boolean): void;
   /** Casts room lettering into the model; replaces whatever was cast before. */
   cast(copy: Readonly<Record<string, string>> | undefined): Promise<void>;
   /** The model's own state for a time in its shot, without moving the camera. */
@@ -143,6 +299,38 @@ export interface Station {
 
 const plainBackground = new Color(0x2d2429);
 const bakedBackground = new Color(0x26323a);
+const archiveLook = new Quaternion().setFromAxisAngle(
+  new Vector3(0, 1, 0),
+  0.12,
+);
+const archiveTilt = new Quaternion().setFromAxisAngle(
+  new Vector3(1, 0, 0),
+  -0.1,
+);
+const rackLook = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.14);
+const phoneMachineLook = new Quaternion().setFromAxisAngle(
+  new Vector3(0, 1, 0),
+  0.185,
+);
+const phoneScorecardLook = new Quaternion().setFromAxisAngle(
+  new Vector3(0, 1, 0),
+  0.138,
+);
+const readingDown = new Quaternion().setFromAxisAngle(
+  new Vector3(1, 0, 0),
+  -0.08,
+);
+const worldUp = new Vector3(0, 1, 0);
+const roomSurrounds: Partial<Record<StationId, RegExp>> = {
+  foundry:
+    /^(Lower_factory_foundation|Deep_workshop_shell|Left_corridor_buttress|Right_corridor_buttress|Rear_vertical_steel_girder|Rear_wall_concealed_practical|Supply_rail_beyond_rear_wall|Window_fin_shadow_occluder)/,
+  briefing:
+    /^(Limestone_under_the_opening_press|Workshop_wall_behind_both_proof_presses)/,
+  consultation:
+    /^(Floor_through_the_outreach_room|Wall_behind_the_recorder|Tall_service_beam|Edge_of_the_working_room)/,
+  "service-floor": /^(Continuous_factory_floor|Board-marked_factory_rear)/,
+  departure: /^(Continuous_stone_floor|Far_workshop_wall)/,
+};
 
 function softboxEnvironment(renderer: WebGLRenderer) {
   const stage = new Scene();
@@ -226,9 +414,18 @@ async function openStation(
   const geometry = new Set<{ dispose(): void }>();
   const materials = new Set<{ dispose(): void }>();
   const keys = new Map<string, Object3D>();
+  const lettering: Object3D[] = [];
   model.traverse((part) => {
+    if (roomSurrounds[spec.id]?.test(part.name)) part.visible = false;
+    if (typeof part.userData.lettering === "string") lettering.push(part);
     const action: unknown = part.userData.actionId;
-    if (typeof action === "string") keys.set(action, part);
+    if (typeof action === "string") {
+      if (
+        ["footer-privacy", "footer-terms", "inquiry-contact"].includes(action)
+      )
+        part.visible = false;
+      else keys.set(action, part);
+    }
     if (!(part instanceof Mesh)) return;
     const shape: unknown = part.geometry;
     if (shape instanceof BufferGeometry) geometry.add(shape);
@@ -246,6 +443,62 @@ async function openStation(
   group.name = `Station ${spec.id}`;
   group.position.set(origin.x, 0, origin.z);
   group.add(model);
+  // Standalone mechanisms were authored around their origins. Move the
+  // camera with each mechanism, keeping its authored framing.
+  if (!spec.layouts) {
+    const bottom = new Box3().setFromObject(model, true).min.y;
+    if (Number.isFinite(bottom)) model.position.y += floorY - bottom;
+  }
+  group.updateMatrixWorld(true);
+  const faces = new Map<string, Box3>();
+  const mounted = hasMachineFace(spec.id)
+    ? fitMachineFace(group, spec.id, portrait, await loadLettering())
+    : undefined;
+  if (mounted) {
+    faces.set("reading", mounted.face);
+    lettering.push(mounted.label);
+  }
+  if (spec.id === "consultation") {
+    const upright = new RoundedBoxGeometry(0.22, 1, 0.32, 2, 0.055);
+    const foot = new RoundedBoxGeometry(0.49, 0.12, 0.78, 2, 0.043);
+    const enamel = new MeshStandardMaterial({
+      color: 0x263939,
+      roughness: 0.62,
+    });
+    geometry.add(upright);
+    geometry.add(foot);
+    materials.add(enamel);
+    for (const [name, object] of [
+      ["contact", "Bespoke_work_register_cotton_face"],
+      ["receipt", "Inquiry_receipt_sorter_cotton_face"],
+    ]) {
+      const surface = model.getObjectByName(object);
+      if (!surface)
+        throw new Error(`The consultation cabinet has no ${name} face.`);
+      const face = new Box3().setFromObject(surface, true);
+      faces.set(name, face);
+      const rise = face.min.y - floorY;
+      for (const fraction of [0.21, 0.79]) {
+        const x = MathUtils.lerp(face.min.x, face.max.x, fraction);
+        const post = new Mesh(upright, enamel);
+        post.name = "Consultation cabinet support";
+        post.scale.y = rise;
+        post.position.copy(
+          model.worldToLocal(
+            new Vector3(x, floorY + rise / 2, face.min.z - 0.37),
+          ),
+        );
+        const shoe = new Mesh(foot, enamel);
+        shoe.name = "Consultation floor shoe";
+        shoe.position.copy(
+          model.worldToLocal(new Vector3(x, floorY + 0.06, face.min.z - 0.37)),
+        );
+        post.castShadow = true;
+        shoe.receiveShadow = true;
+        model.add(post, shoe);
+      }
+    }
+  }
 
   // Baked stations carry a light map, and only parts that animate cast shadows.
   let lightMap: Texture | undefined;
@@ -253,6 +506,47 @@ async function openStation(
     spec.id === "foundry" || spec.id === "consultation"
       ? styleModeledText(model)
       : [];
+  if (spec.id === "foundry") {
+    const buttons = new Box3();
+    for (const id of ["contact", "resources", "workshops", "automations"]) {
+      const button = keys.get(id);
+      if (button) buttons.expandByObject(button);
+    }
+    if (!buttons.isEmpty()) {
+      const size = buttons.getSize(new Vector3());
+      const center = model.worldToLocal(buttons.getCenter(new Vector3()));
+      const foot = new RoundedBoxGeometry(
+        size.x + 0.22,
+        0.23,
+        size.z + 0.2,
+        2,
+        0.07,
+      );
+      const finish = new MeshStandardMaterial({
+        color: 0x263c47,
+        roughness: 0.55,
+        metalness: 0.25,
+        emissive: 0x1b2d34,
+        emissiveIntensity: 0.35,
+      });
+      const tray = new Mesh(foot, finish);
+      tray.name = "Machined selector fascia";
+      tray.position.set(center.x, 0.309, center.z);
+      tray.castShadow = true;
+      tray.receiveShadow = true;
+      model.add(tray);
+      geometry.add(foot);
+      ownMaterials.push(finish);
+    }
+    for (const part of model.children) {
+      if (
+        /^Text_(Train_teams|Build_useful_skills|Automate_the_work)/.test(
+          part.name,
+        )
+      )
+        part.position.y += 0.105;
+    }
+  }
   if (spec.baked && shot) {
     const image = await loadLightMap(
       spec.id as "foundry" | "service-floor",
@@ -331,9 +625,14 @@ async function openStation(
 
   let cast: (() => void) | undefined;
   let castRevision = 0;
-  const bounds = new Box3().setFromObject(group);
+  const bounds = new Box3();
+  const pieceBounds = new Box3();
+  group.traverseVisible((part) => {
+    if (part instanceof Mesh) bounds.union(pieceBounds.setFromObject(part));
+  });
   const sphere = bounds.getBoundingSphere(new Sphere());
   const local = new Vector3();
+  const facing = new Matrix4();
   let settled = Number.NaN;
 
   // Keep the outer press keys inside the visible portrait frame.
@@ -365,6 +664,10 @@ async function openStation(
     group,
     centre: sphere.center,
     radius: sphere.radius,
+    faces,
+    setLetteringVisible(visible) {
+      for (const marker of lettering) marker.visible = visible;
+    },
     settle: place,
     pose(time, aspect, out) {
       place(time);
@@ -373,7 +676,39 @@ async function openStation(
       authored.getWorldPosition(out.position);
       authored.getWorldQuaternion(out.quaternion);
       out.fov = authored.fov;
+      if (spec.id === "scorecard") {
+        out.position.x -= portrait ? 1.45 : 2.85;
+        out.position.z -= portrait ? 4.7 : 5.15;
+        out.quaternion.premultiply(portrait ? phoneScorecardLook : archiveLook);
+        out.quaternion.multiply(archiveTilt);
+        out.fov += 3;
+      } else if (spec.id === "dispatch") {
+        local.set(0, 0, portrait ? 1.5 : 2.4).applyQuaternion(out.quaternion);
+        out.position.add(local);
+        out.quaternion.premultiply(portrait ? phoneMachineLook : rackLook);
+        out.fov += 6;
+      } else if (spec.id === "archive" || spec.id === "testimonials") {
+        out.quaternion.multiply(readingDown);
+        out.fov += 4;
+      }
       out.zoom = baseZoom(aspect);
+      if (
+        portrait &&
+        (spec.id === "testimonials" || spec.id === "company") &&
+        mounted
+      ) {
+        mounted.face.getCenter(local);
+        facing.lookAt(out.position, local, worldUp);
+        out.quaternion.setFromRotationMatrix(facing);
+        const faceWidth = mounted.face.max.x - mounted.face.min.x;
+        const available =
+          2 *
+          out.position.distanceTo(local) *
+          Math.tan(MathUtils.degToRad(out.fov / 2)) *
+          aspect *
+          0.85;
+        out.zoom = Math.min(out.zoom, available / faceWidth);
+      }
       if (follow && gateAttached) {
         local.copy(group.position);
         out.position.sub(local);
@@ -405,6 +740,7 @@ async function openStation(
     },
     dispose() {
       cast?.();
+      mounted?.dispose();
       mixer.stopAllAction();
       mixer.uncacheRoot(model);
       gate?.dispose();
@@ -426,6 +762,8 @@ export interface FrameState {
   width: number;
   height: number;
   ratio: number;
+  steps?: readonly (StepBounds | undefined)[];
+  selector?: SelectorBounds;
 }
 
 export async function createWorld(
@@ -466,24 +804,33 @@ export async function createWorld(
   scene.background = plainBackground.clone();
   scene.fog = new Fog(plainBackground.getHex(), 20, 33);
   const camera = new PerspectiveCamera(30, 1, 0.1, 400);
+  const setupCamera = new PerspectiveCamera(30, 1, 0.1, 400);
   scene.add(camera);
+  const roomKeys = stepKeys(camera);
 
   // Ground under every station, so the space between rooms is a floor, not a void.
   const floor = floorTexture();
-  const groundGeometry = new PlaneGeometry(2400, 2400);
+  const groundGeometry = new PlaneGeometry(
+    workshop.right - workshop.left + 1,
+    workshop.front - workshop.back + 1,
+  );
   const groundMaterial = new MeshStandardMaterial({
-    color: 0x6a6168,
+    color: 0x58555a,
     map: floor,
     roughness: 0.95,
     metalness: 0,
   });
   const ground = new Mesh(groundGeometry, groundMaterial);
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(300, -0.06, 150);
-  ground.receiveShadow = false;
+  ground.position.set(
+    (workshop.right + workshop.left) / 2,
+    floorY,
+    (workshop.front + workshop.back) / 2,
+  );
+  ground.receiveShadow = true;
   scene.add(ground);
-  const transit = transitRails();
-  scene.add(transit);
+  const hall = buildWorkshop();
+  scene.add(hall.room);
 
   const environment = softboxEnvironment(renderer);
   scene.environment = environment.texture;
@@ -525,6 +872,8 @@ export async function createWorld(
   );
 
   const stations = new Map<StationId, Station>();
+  const terminals = readingConsoles();
+  const consoles = new Map<StationId, ReturnType<typeof terminals.create>>();
   const loading = new Map<StationId, Promise<Station>>();
   const copies = new Map<
     StationId,
@@ -625,6 +974,30 @@ export async function createWorld(
   }
   let lampAlong = 0;
 
+  function poseCamera(view: PerspectiveCamera, pose: Pose, aspect: number) {
+    view.position.copy(pose.position);
+    view.quaternion.copy(pose.quaternion);
+    view.fov = pose.fov;
+    view.zoom = pose.zoom;
+    view.aspect = aspect;
+    view.updateProjectionMatrix();
+    view.updateMatrixWorld(true);
+  }
+
+  function consoleAt(
+    id: StationId,
+    view: PerspectiveCamera,
+    clearance: number,
+  ) {
+    let terminal = consoles.get(id);
+    if (!terminal) {
+      terminal = terminals.create(id);
+      consoles.set(id, terminal);
+      scene.add(terminal.group);
+    }
+    return terminal.layout(view, frameSize.width, frameSize.height, clearance);
+  }
+
   return {
     scene,
     camera,
@@ -650,21 +1023,62 @@ export async function createWorld(
       camera.aspect = width / height;
     },
     aspect: () => camera.aspect,
-    draw(state: FrameState) {
+    prepareConsole(station: StationId, pose: Pose, clearance: number) {
+      if (stations.get(station)?.faces.size) return;
+      poseCamera(setupCamera, pose, camera.aspect);
+      consoleAt(station, setupCamera, clearance);
+    },
+    authoredFace(station: StationId, name: string) {
+      const box = stations.get(station)?.faces.get(name);
+      if (!box) return;
+      box.getCenter(corner);
+      corner.z = box.max.z;
+      const depth = -probe.copy(corner).applyMatrix4(camera.matrixWorldInverse)
+        .z;
+      const scale =
+        (frameSize.height * camera.projectionMatrix.elements[5]) / (2 * depth);
+      const w = (box.max.x - box.min.x) * 0.94;
+      const h = (box.max.y - box.min.y) * 0.92;
+      return projectFace(
+        camera,
+        new Matrix4().makeTranslation(corner),
+        frameSize.width,
+        frameSize.height,
+        w,
+        h,
+        Math.round(w * scale),
+        Math.round(h * scale),
+      );
+    },
+    draw(
+      state: FrameState,
+      display?: { station: StationId; clearance: number },
+    ) {
       const { pose } = state;
-      camera.position.copy(pose.position);
-      camera.quaternion.copy(pose.quaternion);
-      camera.fov = pose.fov;
-      camera.zoom = pose.zoom;
-      camera.updateProjectionMatrix();
-      camera.updateMatrixWorld(true);
+      poseCamera(camera, pose, camera.aspect);
+      roomKeys.place(
+        state.steps ?? [],
+        state.width,
+        state.height,
+        state.selector,
+      );
+      const face =
+        display &&
+        !stations.get(display.station)?.faces.size &&
+        consoleAt(display.station, camera, display.clearance);
 
       let nearest: Station | undefined;
       let nearestDistance = Infinity;
       for (const station of stations.values()) {
         const distance =
           station.centre.distanceTo(pose.position) - station.radius;
-        station.group.visible = distance < 24 + 150 * state.haze;
+        station.group.visible = distance < 48 + 100 * state.haze;
+        if (station.faces.size)
+          station.setLetteringVisible(
+            display?.station !== station.spec.id || state.directory > 0,
+          );
+        const terminal = consoles.get(station.spec.id);
+        if (terminal) terminal.group.visible = station.group.visible;
         if (station.spec.baked && distance < nearestDistance) {
           nearestDistance = distance;
           nearest = station;
@@ -679,8 +1093,8 @@ export async function createWorld(
       (scene.background as Color).copy(background);
       const fog = scene.fog as Fog;
       fog.color.copy(background);
-      fog.near = MathUtils.lerp(20, 23, weight) + 40 * state.haze;
-      fog.far = MathUtils.lerp(33, 38, weight) + 150 * state.haze;
+      fog.near = MathUtils.lerp(41, 46, weight) + 25 * state.haze;
+      fog.far = MathUtils.lerp(74, 86, weight) + 55 * state.haze;
 
       directory?.draw(
         {
@@ -691,6 +1105,7 @@ export async function createWorld(
       );
       renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
+      return face;
     },
     /** Marks the foundry's rail position so the lamp follows its case. */
     followRail(time: number) {
@@ -747,8 +1162,9 @@ export async function createWorld(
       groundGeometry.dispose();
       groundMaterial.dispose();
       floor.dispose();
-      for (const lane of transit.children)
-        if (lane instanceof Mesh) (lane.geometry as BufferGeometry).dispose();
+      hall.dispose();
+      terminals.dispose();
+      roomKeys.dispose();
       railMaterial.dispose();
       key.shadow.dispose();
       lamp.shadow.dispose();

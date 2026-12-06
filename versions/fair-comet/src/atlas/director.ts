@@ -3,6 +3,11 @@ import {
   restoreSceneActions,
 } from "@shared/scene-action-dock";
 import type { MotionPreference } from "../motion-preference";
+import {
+  directContact,
+  inquiryInterests,
+  type InquiryContext,
+} from "../content";
 import { pageMeta } from "../pages";
 import { routeFromPath, sitePath } from "../paths";
 import { directoryMotion } from "../depth/directory-motion";
@@ -51,6 +56,7 @@ const roomLabels: Record<string, string> = {
 interface Destination {
   route: string;
   fragment: string;
+  inquiry?: string;
 }
 
 const known = new Set(Object.keys(pageMeta));
@@ -78,7 +84,7 @@ export function mountAtlas(
   status.setAttribute("role", "status");
   const steps = document.createElement("nav");
   steps.className = "atlas-steps";
-  steps.setAttribute("aria-label", "Move through the rooms");
+  steps.setAttribute("aria-label", "Move through the workshop");
   steps.innerHTML = `<button type="button" data-step="-1"></button><button type="button" data-step="1"></button>`;
   const back = steps.querySelector<HTMLButtonElement>('[data-step="-1"]')!;
   const next = steps.querySelector<HTMLButtonElement>('[data-step="1"]')!;
@@ -86,14 +92,23 @@ export function mountAtlas(
   holder.innerHTML = directoryNavigation();
   const directoryNav = holder.firstElementChild as HTMLElement;
   root.append(status, steps, directoryNav);
-  const stepsLayout = new ResizeObserver(() =>
+  const stepsLayout = new ResizeObserver(() => {
     root.style.setProperty(
       "--atlas-steps-height",
       `${Math.ceil(steps.getBoundingClientRect().height)}px`,
-    ),
-  );
+    );
+    requestDraw();
+  });
   stepsLayout.observe(steps);
+  const dockLayout = new MutationObserver(requestDraw);
+  dockLayout.observe(root, {
+    subtree: true,
+    attributeFilter: ["data-scene-action-expanded"],
+  });
   signal.addEventListener("abort", () => stepsLayout.disconnect(), {
+    once: true,
+  });
+  signal.addEventListener("abort", () => dockLayout.disconnect(), {
     once: true,
   });
   const directoryLinks = Array.from(
@@ -104,6 +119,7 @@ export function mountAtlas(
   let route = routeFromPath(location.pathname);
   let rooms: HTMLElement[] = [];
   let active: HTMLElement | undefined;
+  let readingFace: HTMLElement | undefined;
   let activePlacement: Placement | undefined;
   let activeShot = "";
   const current = makePose();
@@ -175,8 +191,25 @@ export function mountAtlas(
       room.hidden = true;
       room.inert = true;
       delete room.dataset.atlas;
+      if (
+        !room.hasAttribute("data-press") &&
+        room.id !== "services" &&
+        !room.querySelector(":scope > [data-console-face]")
+      ) {
+        const face = document.createElement("div");
+        face.dataset.consoleFace = "reading";
+        face.tabIndex = 0;
+        face.setAttribute("role", "region");
+        face.setAttribute("aria-label", `${labelOf(room)} console`);
+        const page = document.createElement("div");
+        page.className = "console-page";
+        page.append(...room.childNodes);
+        face.append(page);
+        room.append(face);
+      }
     }
     active = undefined;
+    readingFace = undefined;
     activePlacement = undefined;
   }
 
@@ -273,14 +306,71 @@ export function mountAtlas(
 
   function frame() {
     if (signal.aborted || !world || !width || (!opened && !active)) return;
-    world.draw({
-      pose: current,
-      haze,
-      directory: shutter.progress,
-      width,
-      height,
-      ratio,
-    });
+    const viewport = root.getBoundingClientRect();
+    const relative = (element: HTMLElement) => {
+      const rect = element.getBoundingClientRect();
+      return {
+        left: rect.left - viewport.left,
+        top: rect.top - viewport.top,
+        width: rect.width,
+        height: rect.height,
+      };
+    };
+    const canNavigate = !moving && !shutter.progress;
+    const stepBounds = [back, next].map((button) =>
+      button.hidden || !canNavigate ? undefined : relative(button),
+    );
+    const dock = canNavigate
+      ? active?.querySelector<HTMLElement>("[data-scene-action-dock]")
+      : undefined;
+    const expanded = dock?.hasAttribute("data-scene-action-expanded");
+    const selector = dock
+      ? {
+          panel: expanded ? relative(dock) : undefined,
+          controls: [
+            ...dock.querySelectorAll<HTMLElement>(
+              expanded
+                ? ":scope > :is([data-press-key], [data-scene-action-toggle])"
+                : "[data-scene-action-toggle]",
+            ),
+          ]
+            .filter((control) => control.checkVisibility())
+            .map(relative),
+        }
+      : undefined;
+    const face = world.draw(
+      {
+        pose: current,
+        haze,
+        directory: shutter.progress,
+        width,
+        height,
+        ratio,
+        steps: stepBounds,
+        selector,
+      },
+      readingFace && activePlacement
+        ? {
+            station: activePlacement.station,
+            clearance: steps.getBoundingClientRect().height,
+          }
+        : undefined,
+    );
+    if (activePlacement && active) {
+      for (const surface of active.querySelectorAll<HTMLElement>(
+        "[data-console-face]",
+      )) {
+        presentFace(
+          surface,
+          world.authoredFace(
+            activePlacement.station,
+            surface.dataset.consoleFace!,
+          ) ||
+            face ||
+            undefined,
+        );
+      }
+    }
     if (!moving && active) {
       presentKeys();
       shutter.presented(shutter.progress);
@@ -291,6 +381,17 @@ export function mountAtlas(
       world.canvas.dataset.sceneReady = "";
       preview.reveal();
     }
+  }
+
+  function presentFace(
+    surface: HTMLElement,
+    face?: ReturnType<World["authoredFace"]>,
+  ) {
+    if (!face) return;
+    surface.style.width = `${face.width}px`;
+    surface.style.height = `${face.height}px`;
+    surface.style.transform = face.transform;
+    surface.inert = shutter.progress > 0;
   }
 
   function shotOf(room: HTMLElement, placement: Placement) {
@@ -327,13 +428,20 @@ export function mountAtlas(
           "press",
         );
       }
-      if (activeShot !== "chapter" && keys.length)
+      if (activeShot !== "chapter" && keys.length) {
+        const existingDock = active.querySelector("[data-scene-action-dock]");
         dockSceneActions(
           active,
           keys,
           "fair-comet",
           steps.getBoundingClientRect().top - root.getBoundingClientRect().top,
         );
+        if (
+          Boolean(existingDock) !==
+          Boolean(active.querySelector("[data-scene-action-dock]"))
+        )
+          requestDraw();
+      }
     } else if (active.id === "services") {
       const bay = Math.max(
         0,
@@ -403,8 +511,12 @@ export function mountAtlas(
     placement: Placement,
     anchor?: HTMLElement,
     focus = false,
+    inquiry?: string,
   ) {
     active = room;
+    readingFace =
+      room.querySelector<HTMLElement>(":scope > [data-console-face]") ??
+      undefined;
     activePlacement = placement;
     activeShot = shotOf(room, placement);
     room.hidden = false;
@@ -413,22 +525,29 @@ export function mountAtlas(
     // Review mode only pins feedback to rooms that are showing.
     room.dataset.sceneReady = "";
     root.dataset.atlasRoom = room.id;
-    root.scrollTop = 0;
-    if (anchor?.getClientRects().length)
-      root.scrollTo({
-        top:
-          root.scrollTop +
-          anchor.getBoundingClientRect().top -
-          root.getBoundingClientRect().top -
-          24,
-      });
-    if (anchor?.matches(".essay-list > article")) {
+    if (room.id === "essays" && anchor?.matches("article")) {
       const essay = anchor.querySelector("details");
       if (essay) essay.open = true;
     }
     syncSteps();
     syncServices(room, placement);
+    if (room.id === "contact") {
+      const topic = room.querySelector<HTMLElement>("[data-inquiry-topic]")!;
+      const email = room.querySelector<HTMLAnchorElement>(
+        "[data-inquiry-email]",
+      )!;
+      topic.hidden = !inquiry;
+      topic.textContent = inquiry ? `I’d like to discuss ${inquiry}.` : "";
+      email.href = `mailto:${directContact.email}${inquiry ? `?subject=${encodeURIComponent(`Found42 inquiry: ${inquiry}`)}` : ""}`;
+    }
     status.textContent = labelOf(room);
+    // Commit the projection before measuring a deep link or moving focus.
+    frame();
+    if (readingFace) {
+      readingFace.scrollTop = 0;
+      if (anchor && readingFace.contains(anchor))
+        anchor.scrollIntoView({ block: "start", behavior: "instant" });
+    }
     if (focus) {
       const heading =
         anchor?.querySelector<HTMLElement>("h1, h2, h3") ??
@@ -437,7 +556,6 @@ export function mountAtlas(
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
     }
-    requestDraw();
   }
 
   function syncServices(room: HTMLElement, placement: Placement) {
@@ -475,6 +593,7 @@ export function mountAtlas(
     delete left.dataset.atlas;
     delete left.dataset.sceneReady;
     active = undefined;
+    readingFace = undefined;
     activePlacement = undefined;
     clearKeys();
     shutter.reset();
@@ -490,7 +609,7 @@ export function mountAtlas(
     const token = ++travelToken;
     const address = urlFor(destination);
     pendingAddress = address;
-    if (push) history.pushState({}, "", address);
+    if (push) history.pushState({ inquiry: destination.inquiry }, "", address);
     status.textContent = "Travelling";
     leave();
     if (destination.route !== route) swapRoute(destination.route);
@@ -505,6 +624,15 @@ export function mountAtlas(
       return;
     }
     if (token !== travelToken) return;
+    if (
+      placement.station !== "consultation" &&
+      room.querySelector(":scope > [data-console-face]")
+    )
+      world.prepareConsole(
+        placement.station,
+        target,
+        steps.getBoundingClientRect().height,
+      );
     const from = copyPose(makePose(), current);
     const originTime =
       rail?.station === placement.station ? rail.time : undefined;
@@ -584,7 +712,13 @@ export function mountAtlas(
       haze = 0;
       moving = false;
       delete root.dataset.atlasMoving;
-      reveal(room, placement, reviewTarget ?? anchor, focus);
+      reveal(
+        room,
+        placement,
+        reviewTarget ?? anchor,
+        focus,
+        destination.inquiry,
+      );
     }
   }
 
@@ -598,14 +732,19 @@ export function mountAtlas(
     window.dispatchEvent(new Event("found42entryunavailable"));
   }
 
-  function go(url: URL, push: boolean, focus = true) {
+  function go(url: URL, push: boolean, focus = true, inquiry?: string) {
     // A link with query parameters can open or exit review mode. Its document
     // must load normally. An address already open still has a room to show.
     if (push && url.search) return false;
     const destination = destinationOf(url);
     if (!destination) return false;
+    if (destination.fragment === "contact") destination.inquiry = inquiry;
     if (pendingAddress === urlFor(destination)) return true;
-    void travel(destination, push && url.href !== location.href, focus);
+    void travel(
+      destination,
+      push && (url.href !== location.href || Boolean(inquiry)),
+      focus,
+    );
     return true;
   }
 
@@ -646,8 +785,7 @@ export function mountAtlas(
       if (
         !link ||
         link.hasAttribute("download") ||
-        (link.target && link.target !== "_self") ||
-        link.hasAttribute("data-dialog")
+        (link.target && link.target !== "_self")
       )
         return;
       // Keys on the foundry's own press slide the camera along its one shot
@@ -663,7 +801,14 @@ export function mountAtlas(
         shot && onFoundry
           ? new URL(`${location.pathname}#${shot}`, location.href)
           : new URL(link.href);
-      if (go(target, true)) {
+      const context = link.dataset.contact as InquiryContext | undefined;
+      const inquiry =
+        link.dataset.service ||
+        link.dataset.interest ||
+        (context && Object.hasOwn(inquiryInterests, context)
+          ? inquiryInterests[context].carry
+          : undefined);
+      if (go(target, true, true, inquiry)) {
         event.preventDefault();
         if (shutter.progress) shutter.move(false);
       }
@@ -696,11 +841,11 @@ export function mountAtlas(
 
   function canLeaveReadingRoom(direction: number) {
     if (!active) return false;
-    if (active.hasAttribute("data-press") || active.id === "services")
-      return true;
+    if (!readingFace) return true;
     return direction < 0
-      ? root.scrollTop <= 0
-      : root.scrollTop + root.clientHeight >= root.scrollHeight - 2;
+      ? readingFace.scrollTop <= 0
+      : readingFace.scrollTop + readingFace.clientHeight >=
+          readingFace.scrollHeight - 2;
   }
 
   function ignoreRoomGesture(event: Event) {
@@ -795,8 +940,8 @@ export function mountAtlas(
       if (!canLeaveReadingRoom(direction)) {
         // The fixed room controls do not make the scene the browser's
         // keyboard scroll target. Keep a little of the last page in view.
-        root.scrollBy({
-          top: direction * root.clientHeight * 0.9,
+        readingFace?.scrollBy({
+          top: direction * readingFace.clientHeight * 0.9,
           behavior: "instant",
         });
         event.preventDefault();
@@ -806,7 +951,18 @@ export function mountAtlas(
   );
 
   function fromAddress() {
-    go(new URL(location.href), false, false);
+    go(new URL(location.href), false, false, currentInquiry());
+  }
+
+  function currentInquiry() {
+    const state: unknown = history.state;
+    if (
+      state &&
+      typeof state === "object" &&
+      "inquiry" in state &&
+      typeof state.inquiry === "string"
+    )
+      return state.inquiry;
   }
   root.addEventListener(
     "found42reviewreveal",
@@ -845,6 +1001,7 @@ export function mountAtlas(
   // ───────────────────────── boot ─────────────────────────
   async function boot() {
     const previousRoom = active;
+    const previousScroll = readingFace?.scrollTop;
     if (previousRoom) restoreSceneActions(previousRoom);
     const previousFocus = document.activeElement;
     const generation = ++rebuilding;
@@ -894,7 +1051,9 @@ export function mountAtlas(
     rail = placement;
     world.followRail(placement.time);
     haze = 0;
-    reveal(room, placement, anchor, false);
+    reveal(room, placement, anchor, false, currentInquiry());
+    if (room === previousRoom && readingFace && previousScroll !== undefined)
+      readingFace.scrollTop = previousScroll;
     if (
       room === previousRoom &&
       previousFocus instanceof HTMLElement &&

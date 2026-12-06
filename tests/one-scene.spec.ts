@@ -80,7 +80,7 @@ function eulerWalk(count: number) {
 
 const rooms: Array<[string, string, RegExp]> = [
   ["", "Opening press", /Train teams/],
-  ["#companies", "Teams we have worked with", /Teams we have worked with/],
+  ["#companies", "Teams we have worked with", /Company register/],
   ["services/#service-automation", "Service floor", /Three ways we help/],
   ["industries/b2b-saas/", "Software companies", /Make expertise repeatable/],
   ["about/", "Who we are", /Built for operators/],
@@ -279,15 +279,35 @@ test.describe("one scene [production]", () => {
     expect(await sameDocument(page)).toBe(true);
   });
 
-  test("keeps inquiry swipes and keyboard page scrolling in their active surface", async ({
+  test("keeps inquiry and keyboard page scrolling inside their projected surfaces", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 640 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page);
     await page.locator('#hero [data-press-key="contact"]').click();
-    const inquiry = page.getByRole("dialog", { name: "Talk to our team" });
+    const inquiry = page.getByRole("region", {
+      name: "Consultation room console",
+    });
     await expect(inquiry).toBeVisible();
+    await expect(
+      inquiry.getByRole("link", { name: /Email Richard/i }),
+    ).toHaveAttribute("href", "mailto:richard@found42.com");
+    for (const action of await inquiry.getByRole("link").all()) {
+      await expect(action).toBeInViewport({ ratio: 0.9 });
+      expect(
+        await action.evaluate((link) => {
+          const { x, y, width, height } = link.getBoundingClientRect();
+          return link.contains(
+            document.elementFromPoint(x + width / 2, y + height / 2),
+          );
+        }),
+      ).toBe(true);
+    }
+    const materials = inquiry.getByText("What to bring", { exact: true });
+    await expect(materials).toBeInViewport();
+    await materials.click();
+    await inquiry.evaluate((surface) => (surface.scrollTop = 0));
     await inquiry.evaluate((dialog) => {
       const target = dialog.querySelector("p") ?? dialog;
       const start = new Touch({ identifier: 1, target, clientY: 420 });
@@ -303,21 +323,161 @@ test.describe("one scene [production]", () => {
         new TouchEvent("touchend", { bubbles: true, changedTouches: [end] }),
       );
     });
-    await expect(page).toHaveURL(base);
+    await expect(page).toHaveURL(`${base}#contact`);
     await expect(inquiry).toBeVisible();
+    expect(await sameDocument(page)).toBe(true);
 
     await open(page, "about/#about-archive");
     const atlas = page.locator("#app");
+    const console = page.getByRole("region", { name: "About archive console" });
     await page.locator('.atlas-steps [data-step="1"]').focus();
     await page.keyboard.press("PageDown");
     await expect
-      .poll(() => atlas.evaluate((root) => root.scrollTop))
+      .poll(() => console.evaluate((surface) => surface.scrollTop))
       .toBeGreaterThan(0);
     await expect(page).toHaveURL(`${base}about/#about-archive`);
-    await atlas.evaluate((root) => (root.scrollTop = root.scrollHeight));
+    await console.evaluate(
+      (surface) => (surface.scrollTop = surface.scrollHeight),
+    );
     await page.keyboard.press("PageDown");
     await expect(page).toHaveURL(`${base}about/#contact`);
     await expect(atlas).toHaveAttribute("data-atlas-room", "contact");
+  });
+
+  test("the toolkit is a live console and its inquiry keeps the topic in the scene", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "#founder-resources");
+    await page.getByRole("link", { name: "Explore the toolkit" }).click();
+    await expect(page).toHaveURL(`${base}resources/#toolkit`);
+    const rack = page.getByRole("region", { name: "Resource rack console" });
+    await expect(rack).toHaveCSS("transform", /^matrix3d/);
+    const toolkit = rack.locator("#toolkit");
+    await expect(toolkit.getByText("Rehearse the negotiation.")).toBeVisible();
+    await toolkit.getByRole("link", { name: /Talk to us/ }).click();
+    const inquiry = page.getByRole("region", {
+      name: "Consultation room console",
+    });
+    await expect(inquiry.getByText(/discuss C-Level AI Toolkit/)).toBeVisible();
+    await expect(
+      inquiry.getByRole("link", { name: /Email Richard/i }),
+    ).toHaveAttribute(
+      "href",
+      "mailto:richard@found42.com?subject=Found42%20inquiry%3A%20C-Level%20AI%20Toolkit",
+    );
+    await page.goBack();
+    await expect(
+      toolkit.getByRole("heading", { name: "C-Level AI Toolkit" }),
+    ).toBeInViewport();
+    await page.goForward();
+    await expect(inquiry.getByText(/discuss C-Level AI Toolkit/)).toBeVisible();
+    expect(await sameDocument(page)).toBe(true);
+  });
+
+  test("a phone can answer, personalize and export the scorecard inside its console", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "resources/#scorecard");
+    const console = page.getByRole("region", {
+      name: "AI Readiness Scorecard console",
+    });
+    await expect(console).toHaveCSS("transform", /^matrix3d/);
+    const firstAnswer = page.getByRole("button", {
+      name: "Claude",
+      exact: true,
+    });
+    await expect(firstAnswer).toBeInViewport({ ratio: 0.9 });
+    await firstAnswer.click();
+    const scorecard = console.getByRole("group", {
+      name: "AI Readiness Scorecard",
+    });
+    await expect(scorecard).toHaveAttribute("data-scorecard-step", "1");
+    for (let answer = 1; answer < 18; answer++)
+      await scorecard.locator("[data-readiness-answer]").first().click();
+    await scorecard.getByLabel("First name (optional)").fill("Sam");
+    await scorecard.getByRole("button", { name: /See my report/ }).click();
+    await expect(
+      scorecard.getByRole("heading", { name: /Sam, here’s where you stand/ }),
+    ).toBeFocused();
+    const pdf = page.waitForEvent("download");
+    await scorecard.getByRole("button", { name: /Download my PDF/ }).click();
+    expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
+    await expect(page.locator("canvas")).toHaveCount(1);
+    await expect(page).toHaveURL(`${base}resources/#scorecard`);
+    expect(await sameDocument(page)).toBe(true);
+  });
+
+  test("every testimonial offers a reachable full quote at 320px", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "#testimonials");
+    const carousel = page.getByRole("region", { name: "Testimonials console" });
+    const next = carousel.getByRole("button", { name: "Next testimonial" });
+    const quotes = carousel.locator("[data-testimonial-quote]");
+    await expect(quotes).toHaveCount(5);
+    for (let index = 0; index < 5; index++) {
+      await expect(carousel.locator("[data-testimonial-count]")).toHaveText(
+        `${index + 1} / 5`,
+      );
+      const disclosure = quotes.nth(index).locator("summary");
+      await expect
+        .poll(() =>
+          disclosure.evaluate((summary) => {
+            const { x, y, width, height } = summary.getBoundingClientRect();
+            return summary.contains(
+              document.elementFromPoint(x + width / 2, y + height / 2),
+            );
+          }),
+        )
+        .toBe(true);
+      if (index < 4) await next.click();
+    }
+    await quotes.last().locator("summary").click();
+    const console = await carousel.boundingBox();
+    if (!console) throw new Error("The testimonial console is hidden");
+    const x = Math.round(console.x + console.width / 2);
+    const y = Math.round(console.y + console.height - 32);
+    expect(
+      await page.evaluate(
+        ({ x, y }) =>
+          Boolean(
+            document
+              .elementFromPoint(x, y)
+              ?.closest("[data-testimonial-quote][open]"),
+          ),
+        { x, y },
+      ),
+    ).toBe(true);
+    const scrollBefore = await carousel.evaluate(
+      (surface) => surface.scrollTop,
+    );
+    const touch = await page.context().newCDPSession(page);
+    await touch.send("Emulation.setTouchEmulationEnabled", {
+      enabled: true,
+      maxTouchPoints: 1,
+    });
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+    });
+    for (let distance = 10; distance <= 100; distance += 10)
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x, y: y - distance }],
+      });
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect
+      .poll(() => carousel.evaluate((surface) => surface.scrollTop))
+      .toBeGreaterThan(scrollBefore + 20);
+    await touch.detach();
   });
 
   test("a review reminder leaves the next room control reachable on a phone", async ({
@@ -392,6 +552,18 @@ test.describe("one scene [production]", () => {
       expect(await sameDocument(page), `${path} reloaded the document`).toBe(
         true,
       );
+      const outsidePages = await page
+        .locator("#app a[href]")
+        .evaluateAll((links) =>
+          links
+            .map((link) => (link as HTMLAnchorElement).href)
+            .filter(
+              (href) =>
+                /^https?:/.test(href) &&
+                new URL(href).origin !== location.origin,
+            ),
+        );
+      expect(outsidePages, `${path} links out to a web page`).toEqual([]);
     }
     await expect(page.locator("canvas")).toHaveCount(1);
   });

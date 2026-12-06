@@ -1,7 +1,6 @@
 import {
   biography,
   catalogBiography,
-  destinationRegister,
   directContact,
   principles,
   robbHenshawAttribution,
@@ -10,19 +9,11 @@ import {
 // The facts every version shares live in `shared/content`; this module keeps
 // the names the current site already imports.
 export { essays } from "@shared/content/resource-materials";
-export {
-  biography,
-  catalogBiography,
-  destinationRegister,
-  directContact,
-  principles,
-};
+export { biography, catalogBiography, directContact, principles };
 
 /**
  * The public free-resource inventory. Availability and destination are owned
- * together so a homepage preview and the complete resource page cannot drift
- * into promising something different. Existing starter files are delivered directly; the advisor resource links
- * to its published lesson and original skill package.
+ * together so the opening and the resource rack describe the same offering.
  */
 const resourceInventory = [
   {
@@ -39,23 +30,22 @@ const resourceInventory = [
     id: "toolkit",
     title: "C-Level AI Toolkit",
     description:
-      "Explore workshop video, slides, fictional practice cases and custom GPT links built for executive AI practice.",
-    outcome: "Public workshop materials and practice exercises",
-    gate: "Public page · Some custom GPT links require a ChatGPT account.",
+      "Practice three C-Level AI workshop methods with a fictional executive brief.",
+    outcome: "Communication, advisory and negotiation exercises",
+    gate: "Preview exercises · Use fictional details.",
     action: "Explore the toolkit",
     status: "available",
-    href: destinationRegister.toolkit,
   },
   {
     id: "playbook",
     title: "AI Failure Modes Playbook",
     description:
       "Spot weak outputs, missing context, and false confidence before they reach the business.",
-    outcome: "A request for the published playbook",
-    gate: "Free resource · The published request form asks for your work email and LinkedIn profile.",
-    action: "Request the published AI Failure Modes Playbook",
-    status: "available",
-    href: destinationRegister.failureModePlaybook,
+    outcome: "Review a failure before it reaches the business",
+    gate: "Playbook preview",
+    action: "Read the workflow review excerpt",
+    status: "preview",
+    href: "blog/#essay-2",
   },
   {
     id: "library",
@@ -72,12 +62,12 @@ const resourceInventory = [
     id: "course",
     title: "Strategic Advisor",
     description:
-      "Build a strategic advisor in Claude with Richard’s published lesson and the original skill package.",
-    outcome: "A published lesson and downloadable advisor skill",
-    gate: "Published lesson · Free skill download · A Claude account with custom skills enabled is required.",
-    action: "Read the verified lesson",
+      "Build a strategic advisor in Claude with the original skill package and setup guide.",
+    outcome: "A downloadable advisor skill and setup guide",
+    gate: "Free skill download · A Claude account with custom skills enabled is required.",
+    action: "Read the setup guide",
     status: "available",
-    href: destinationRegister.strategicAdvisorLesson,
+    href: "resources/#advisor-setup",
   },
 ] as const;
 
@@ -89,9 +79,9 @@ export type PublicResource = (typeof resourceInventory)[number];
  * never implies a booked meeting; that needs a verified booking flow first.
  */
 export const inquirySteps = [
-  "You send an inquiry through Found42’s contact form.",
-  "Found42 replies to arrange a first conversation.",
-  "That conversation maps one workflow, its decision, source material, failure modes and review points, before any build is recommended.",
+  "Describe one workflow.",
+  "We reply to set up a call.",
+  "We map the workflow.",
 ] as const;
 /**
  * Said once wherever an opening's lead names Claude. The visitors the site is

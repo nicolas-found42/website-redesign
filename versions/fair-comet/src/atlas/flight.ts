@@ -1,9 +1,9 @@
-import { MathUtils, Quaternion, Vector3 } from "three";
+import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
+import { workshop } from "./layout";
 import { copyPose, makePose, type Pose } from "./world";
 
 const smoother = (u: number) => u * u * u * (u * (u * 6 - 15) + 10);
 const lift = new Vector3(0, 1, 0);
-const pitchAxis = new Vector3(1, 0, 0);
 
 export interface Flight {
   /** Seconds the journey takes. */
@@ -21,23 +21,28 @@ export function planFlight(from: Pose, to: Pose): Flight {
   const start = copyPose(makePose(), from);
   const end = copyPose(makePose(), to);
   const distance = start.position.distanceTo(end.position);
-  const height = MathUtils.clamp(distance * 0.2, 4, 30);
-  const reach = distance * 0.28;
+  const height = MathUtils.clamp(distance * 0.19, 6.8, 11);
+  const reach = MathUtils.clamp(distance * 0.14, 2.5, 4.8);
   const heading = new Vector3(0, 0, -1).applyQuaternion(start.quaternion);
   const arrival = new Vector3(0, 0, -1).applyQuaternion(end.quaternion);
   const p1 = start.position
     .clone()
-    .addScaledVector(heading, reach)
+    .addScaledVector(heading, -reach)
     .addScaledVector(lift, height);
   const p2 = end.position
     .clone()
     .addScaledVector(arrival, -reach)
     .addScaledVector(lift, height);
-  const pitch = new Quaternion();
-  const scratch = new Vector3();
-  const travel = MathUtils.clamp(distance / 90, 0, 1);
+  p1.y = Math.min(p1.y, workshop.ceiling - 2);
+  p2.y = Math.min(p2.y, workshop.ceiling - 2);
+  const leveled = new Quaternion();
+  const routeView = new Quaternion();
+  const routeMatrix = new Matrix4();
+  const aboveArrival = end.position.clone().addScaledVector(arrival, 4);
+  const forward = new Vector3();
+  const travel = MathUtils.clamp(distance / 65, 0, 1);
   return {
-    duration: MathUtils.clamp(1.45 + distance / 75, 1.6, 3.4),
+    duration: MathUtils.clamp(1.22 + distance / 95, 1.45, 2.65),
     at(u, out) {
       const e = smoother(MathUtils.clamp(u, 0, 1));
       const f = 1 - e;
@@ -48,13 +53,16 @@ export function planFlight(from: Pose, to: Pose): Flight {
         .addScaledVector(p2, 3 * f * e * e)
         .addScaledVector(end.position, e * e * e);
       out.quaternion.slerpQuaternions(start.quaternion, end.quaternion, e);
-      // Look down at the floor while crossing, level again on arrival.
       const bump = Math.sin(Math.PI * e);
-      pitch.setFromAxisAngle(pitchAxis, -0.42 * bump * travel);
-      out.quaternion.multiply(pitch);
+      routeMatrix.lookAt(out.position, aboveArrival, lift);
+      routeView.setFromRotationMatrix(routeMatrix);
+      out.quaternion.slerp(routeView, 0.78 * bump ** 0.72 * travel);
+      forward.set(0, 0, -1).applyQuaternion(out.quaternion).add(out.position);
+      routeMatrix.lookAt(out.position, forward, lift);
+      leveled.setFromRotationMatrix(routeMatrix);
+      out.quaternion.slerp(leveled, 0.85 * bump);
       out.fov = MathUtils.lerp(start.fov, end.fov, e) + 8 * bump * travel;
       out.zoom = MathUtils.lerp(start.zoom, end.zoom, e);
-      void scratch;
       return { pose: out, haze: bump * travel };
     },
   };

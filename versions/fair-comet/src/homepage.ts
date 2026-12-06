@@ -6,7 +6,7 @@ import { hero } from "./homepage/hero";
 import { resourcesSection } from "./homepage/resources";
 import { servicesSection } from "./homepage/services";
 import { audiencesSection } from "./homepage/audiences";
-import { companiesSection } from "./homepage/companies";
+import { companiesSection, mountCompanyRegister } from "./homepage/companies";
 import { founderSection } from "./homepage/founder";
 import {
   mountTestimonials,
@@ -65,6 +65,7 @@ export function mountPage(
 
   const disposers = [
     mountInteractions(root),
+    mountCompanyRegister(root),
     mountAtlas(root, motionPreference, {
       render: (route) => (route ? renderPage(route) : renderHomepage()),
     }),

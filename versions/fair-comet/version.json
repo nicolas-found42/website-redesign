@@ -1,7 +1,8 @@
 {
   "title": "One scene",
-  "summary": "The whole site as one 3D scene: every page is a room in the same world, opening on the press, and moving between any two pages is the camera flying there.",
+  "summary": "A single 3D workshop where the press, scorecard, resource rack and other stations share one room. The camera travels between them.",
   "status": "draft",
   "created": "2026-12-05",
-  "author": "Found42"
+  "author": "Found42",
+  "changesFacts": "One scene includes a workshop practice exhibit, playbook preview and original skill downloads. External workshop media, live request forms, lessons and legal destinations are not linked from the scene. Consultation uses the published email and phone."
 }

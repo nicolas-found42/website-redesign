@@ -1,7 +1,6 @@
 /**
  * The one world. A single canvas sits behind the page; every room's words and
- * controls are real document content that docks over the room the camera has
- * arrived at.
+ * controls are native content projected onto the room’s modeled surfaces.
  */
 html:has(#app[data-atlas]),
 body:has(#app[data-atlas]) {
@@ -36,17 +35,9 @@ html:has(#app[data-atlas]) {
   position: fixed;
   inset: var(--found42-hub-height, 0px) 0 var(--found42-review-inset, 0px);
   z-index: 2;
-  overflow-x: clip;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-padding-block-end: var(--atlas-steps-clearance);
-  scrollbar-width: none;
+  overflow: clip;
   background: none;
   color: #f3e4c9;
-}
-
-#app[data-atlas]::-webkit-scrollbar {
-  display: none;
 }
 
 #app[data-atlas] > .skip-link:not(:focus) {
@@ -119,34 +110,6 @@ html:has(#app[data-atlas]) {
   [data-press]
   :is(.hero-inner, .hero-copy, .hero-actions, .press-chapters) {
   display: contents;
-}
-
-/* Keep a readable native handoff available if the modeled key cannot project. */
-#app[data-atlas] #contact .contact-grid {
-  background: var(--ink-deep);
-}
-
-@media (forced-colors: none) {
-  #app[data-atlas][data-scene-live]
-    #contact:has([data-press-key="inquiry-contact"][data-key-live])
-    .contact-grid,
-  #app[data-atlas][data-world-open] #contact .contact-grid,
-  #app[data-atlas][data-world-moving] #contact .contact-grid {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    padding: 0;
-    clip-path: inset(50%);
-  }
-
-  #app[data-atlas][data-scene-live]
-    #contact:has([data-press-key="inquiry-contact"][data-key-live])
-    .contact-action,
-  #app[data-atlas][data-world-open] #contact .contact-action,
-  #app[data-atlas][data-world-moving] #contact .contact-action {
-    display: none;
-  }
 }
 
 /* ── Controls placed over the parts they belong to ── */
@@ -243,38 +206,16 @@ html:has(#app[data-atlas]) {
   pointer-events: none;
 }
 
-@media (forced-colors: active) {
-  #app[data-atlas] #contact {
-    height: auto;
-    min-height: var(--atlas-scene-height);
-    padding-top: 8rem;
-    background: Canvas;
-  }
-
-  #app[data-atlas] #contact [data-press-key="inquiry-contact"] {
-    display: none;
-  }
-
-  #app[data-atlas] #contact .contact-grid {
-    background: Canvas;
-  }
-
-  #app[data-atlas]:has(#contact[data-atlas="docked"])
-    .world-directory
-    > [data-key-live] {
-    display: grid;
-    place-items: center;
-    white-space: normal;
-    text-indent: 0;
-    text-align: center;
-    border: 1px solid;
-    background: Canvas;
-    color: LinkText;
-  }
+/* The face's pixel frame is the local surface of the modeled console. */
+#app[data-atlas] [data-scene-room]:has(> [data-console-face]) {
+  position: relative;
+  height: var(--atlas-scene-height);
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
 }
 
-/* ── Reading rooms: paper docked over the machine the camera is facing ── */
-#app[data-atlas] [data-scene-room]:not([data-press]) {
+[data-console-face] {
   --ink: #241b1b;
   --muted: #5b4d46;
   --paper: #f3e5ca;
@@ -286,163 +227,311 @@ html:has(#app[data-atlas]) {
   --red: #9a2f27;
   --red-deep: #7c211b;
   --focus: #0d4a8a;
-  position: relative;
-  min-height: var(--atlas-scene-height);
-  padding: clamp(150px, 42dvh, 440px) clamp(14px, 4vw, 72px)
-    max(clamp(96px, 16dvh, 160px), calc(var(--atlas-steps-clearance) + 14px));
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 1;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 16px;
+  scrollbar-color: var(--line-strong) var(--paper-warm);
+  scrollbar-width: thin;
+  container-type: inline-size;
   color: var(--ink);
+  background: var(--paper);
+  transform-origin: 0 0;
 }
 
-#app[data-atlas]
-  [data-scene-room]:not([data-press])
-  :is(.band, .wrap, section, article, div):where([data-ground], .on-ink) {
+[data-console-face]:not([style]),
+#app:is([data-world-open], [data-world-moving]) [data-console-face] {
+  visibility: hidden;
+}
+
+[data-console-face] :is(.band, .wrap, .on-ink, [data-ground]) {
   --ink: #241b1b;
   --muted: #5b4d46;
   --paper: #f3e5ca;
-  --paper-warm: #efdfc1;
-  --paper-sunk: #e4d2b0;
-  --line: #cdb48b;
-  --line-strong: #a98f66;
   --red: #9a2f27;
-  --red-deep: #7c211b;
   --focus: #0d4a8a;
+  max-width: none;
   color: var(--ink);
   background: none;
 }
 
-#app[data-atlas] [data-scene-room]:not([data-press]) :is(.wrap, .band) {
-  max-width: none;
-  padding-inline: 0;
+[data-console-face] :is(.wrap, .band) {
   margin-inline: 0;
-  background: none;
+  padding-inline: 0;
 }
 
-#app[data-atlas] [data-scene-room]:not([data-press]) > * {
-  max-width: 1120px;
-  margin-inline: auto;
+[data-console-face] .console-page {
+  padding: clamp(16px, 4cqw, 46px);
 }
 
-#app[data-atlas] [data-scene-room]:not([data-press]) [data-reading-leaf],
-#app[data-atlas]
-  [data-scene-room]:not([data-press])
-  :is(.engagement-grid, .industry-grid, .principles, .track-list, .starter-grid)
-  > article,
-#app[data-atlas] #audiences > article,
-#app[data-atlas] #founder-resources .resource-card {
-  position: relative;
-  margin-block: 0 clamp(16px, 2.4vw, 30px);
-  padding: clamp(22px, 3.4vw, 44px);
-  color: #241b1b;
-  background: linear-gradient(#f6e9d0, #efdfc1);
-  border: 1px solid #a98f66;
-  border-bottom-width: 5px;
-  border-radius: 8px;
-  box-shadow:
-    0 2px 0 #fff4 inset,
-    0 14px 28px #0007;
-}
-
-/* Nested leaves read as one sheet, not paper on paper. */
-#app[data-atlas] [data-reading-leaf] [data-reading-leaf] {
-  padding: 0;
-  margin: 0;
+[data-console-face] [data-reading-leaf] {
+  min-width: 0;
+  min-height: 0;
+  color: var(--ink);
   background: none;
   border: 0;
+  border-radius: 0;
   box-shadow: none;
 }
 
-#app[data-atlas]
-  [data-scene-room]:not([data-press])
-  :is(
-    .engagement-grid,
-    .industry-grid,
-    .principles,
-    .starter-grid,
-    .biography
-  ) {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: clamp(14px, 2vw, 26px);
+[data-console-face] :is(.display, h2.display) {
+  font-size: clamp(1.65rem, 4.7cqw, 3.1rem);
 }
 
-#app[data-atlas]
-  [data-scene-room]:not([data-press])
-  :is(.engagement-grid, .industry-grid, .principles, .starter-grid)
-  > article {
-  margin: 0;
-}
-
-#app[data-atlas]
-  [data-scene-room]:not([data-press])
-  :is(h1, h2, h3, h4, p, li, dt, dd, summary, .note, .lead) {
-  color: var(--ink);
-}
-
-#app[data-atlas] [data-scene-room]:not([data-press]) .note,
-#app[data-atlas] [data-scene-room]:not([data-press]) .note--plain {
-  color: var(--muted);
-}
-
-#app[data-atlas] [data-scene-room]:not([data-press]) :is(.display, h2.display) {
-  font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3.4rem);
-}
-
-#app[data-atlas] [data-scene-room]:not([data-press]) a.link {
+[data-console-face] a.link {
   color: var(--red);
 }
 
-#app[data-atlas] [data-scene-room]:not([data-press]) .action {
-  background: #9a2f27;
+[data-console-face] .action {
   color: #fff4e0;
+  background: var(--red);
 }
 
-#app[data-atlas] [data-scene-room]:not([data-press]) figure.portrait img {
-  border-radius: 6px;
+[data-console-face] .scorecard-split {
+  align-items: start;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.25fr);
+  gap: clamp(20px, 4cqw, 42px);
 }
 
-/* Rooms that are one machine and one strip of content, not a long page. */
-#app[data-atlas] :is(#companies, #testimonials):not([hidden]) {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: var(--atlas-scene-height);
-  padding-top: 44dvh;
+[data-console-face] .scorecard-intro {
+  padding: 0;
 }
 
-#app[data-atlas] #companies .companies-title {
-  padding: 8px 14px;
-  background: var(--ink);
-  color: var(--paper);
+[data-console-face] .scorecard-intro :is(.section-label, .display) {
+  margin-block-end: 0.38em;
 }
 
-#app[data-atlas] .company-strip {
-  overflow: hidden;
-  padding: 18px 0;
-  background: #f3e5cad9;
-  border-radius: 8px;
-  border: 1px solid #a98f66;
+[data-console-face] .scorecard-intro > p {
+  margin-block-end: 0.65em;
 }
 
-#app[data-atlas] #testimonials .section-head {
-  padding: clamp(20px, 3vw, 36px);
-  background: var(--paper);
+[data-console-face] :is(.assessment-body, .assessment-rail) {
+  padding: clamp(14px, 2cqw, 22px);
 }
 
-#app[data-atlas] #testimonials .testimonial-card,
-#app[data-atlas] #testimonials blockquote {
-  color: #241b1b;
+[data-console-face] .answer {
+  min-height: 44px;
+  padding-block: 10px;
 }
 
-#app[data-atlas] #testimonials :is(.testimonial-track, .testimonial-nav) {
+[data-console-face] .answer-options {
+  gap: 8px;
+}
+
+[data-console-face] .assessment-body h3 {
+  margin-block: 0 16px;
+  font-size: clamp(1.2rem, 3cqw, 1.65rem);
+}
+
+[data-console-face] .scorecard-group {
+  margin-block: 0 12px;
+}
+
+[data-console-face] .contact-copy :is(p, li),
+[data-console-face] .contact-open .section-label {
+  color: var(--ink);
+}
+
+[data-console-face] .contact-copy {
+  margin-block-start: 18px;
+}
+
+[data-console-face] .contact-copy :is(.form-actions, .inquiry-next) {
+  margin-block-start: 18px;
+}
+
+#contact [data-console-face] {
+  padding: clamp(12px, 4cqw, 22px);
+  background: #ead9bb;
+}
+
+#contact [data-console-face] .display {
+  font-size: clamp(1.3rem, 7cqw, 2.6rem);
+}
+
+#contact [data-console-face] :is(.contact-open .display, .section-label) {
+  margin-block: 0 7px;
+}
+
+#contact [data-console-face] .contact-copy {
+  margin-block-start: 0;
+}
+
+#contact [data-console-face] .form-actions {
+  margin-block: 8px 12px;
+}
+
+#contact [data-console-face] .action {
+  min-height: 44px;
+  padding: 8px 12px;
+}
+
+#contact [data-console-face] .inquiry-next h3 {
+  color: var(--red);
+}
+
+#contact [data-console-face] :is(.inquiry-steps, .inquiry-steps li) {
+  color: var(--ink);
+}
+
+#contact [data-console-face] :is(.contact-open, .inquiry-next) {
+  margin: 0;
+}
+
+#contact [data-console-face] .inquiry-steps {
+  display: block;
+  padding-inline-start: 1.2em;
+  list-style: decimal;
+}
+
+#contact [data-console-face] .inquiry-steps li {
+  display: list-item;
+  margin-block-start: 0.6em;
+}
+
+#contact [data-console-face] .inquiry-steps li::before {
+  content: none;
+}
+
+#contact [data-console-face] .contact-body {
+  font-size: clamp(0.95rem, 4cqw, 1.2rem);
+  line-height: 1.45;
+}
+
+[data-console-face="contact"] .contact-copy .form-actions {
+  gap: 0.5rem;
+}
+
+[data-console-face="contact"] :is(.action, .link) {
+  overflow-wrap: anywhere;
+}
+
+[data-console-face] :is([data-inquiry-topic], .toolkit-exercises) {
+  margin-block-start: 18px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--line);
+}
+
+[data-console-face] .toolkit-exercises li + li {
+  margin-block-start: 8px;
+}
+
+[data-console-face] .toolkit-exercises summary {
+  min-height: 28px;
+  color: var(--red);
+  cursor: pointer;
+  font-weight: 650;
+}
+
+[data-console-face] .toolkit-exercises details p {
+  margin-block: 4px 10px;
+}
+
+[data-console-face] .assessment {
+  border-color: var(--line-strong);
+  background: var(--paper-warm);
+}
+
+[data-console-face] .scorecard-details > summary {
+  cursor: pointer;
+  color: var(--red);
+}
+
+[data-console-face] .scorecard-details > p:first-of-type {
+  margin-top: 12px;
+}
+
+[data-console-face] .resource-detail {
+  padding-block: clamp(24px, 4cqw, 40px);
+  margin-bottom: 0;
+}
+
+[data-console-face] .resource-detail:first-of-type {
+  padding-top: 0;
+}
+
+[data-console-face] .resource-access {
+  padding: 0;
+}
+
+[data-console-face] .resource-detail .content-split {
+  gap: 24px;
+}
+
+[data-console-face] .testimonial-card {
+  color: var(--ink);
+  background: var(--paper-warm);
+}
+
+[data-console-face] .testimonial-track {
   position: relative;
+  gap: 0;
 }
 
-#app[data-atlas] #testimonials .testimonial-card {
-  padding: clamp(20px, 3vw, 36px);
-  background: linear-gradient(#f6e9d0, #efdfc1);
-  border: 1px solid #a98f66;
-  border-radius: 8px;
-  box-shadow: 0 14px 28px #0007;
+[data-console-face] .testimonial-track.is-carousel {
+  display: block;
+  overflow: visible;
+}
+
+[data-console-face] .testimonial-track > [hidden] {
+  display: none;
+}
+
+[data-console-face] .testimonial-card {
+  flex-basis: 100%;
+  padding: clamp(14px, 3cqw, 26px);
+}
+
+[data-console-face] .testimonial-card figcaption {
+  margin-top: 1.2em;
+}
+
+#testimonials [data-console-face] .section-head {
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-block-end: 12px;
+  padding-block: 0;
+}
+
+#testimonials [data-console-face] .display {
+  margin: 0;
+}
+
+[data-console-face] .testimonial-card blockquote p {
+  font-size: clamp(1rem, 3cqw, 1.17rem);
+  line-height: 1.45;
+}
+
+#testimonials [data-console-face] .wrap {
+  width: 100%;
+}
+
+@container (max-width: 570px) {
+  [data-console-face] .scorecard-split {
+    gap: 14px;
+  }
+}
+
+@container (max-width: 570px) {
+  [data-console-face] :is(.scorecard-split, .content-split, .biography) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (forced-colors: active) {
+  [data-console-face] {
+    color: CanvasText;
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+
+  [data-console-face] a.link {
+    color: LinkText;
+  }
 }
 
 /* The service floor is all machine; its words are the controls on it. */
@@ -505,6 +594,20 @@ html:has(#app[data-atlas]) {
   margin-inline-start: auto;
 }
 
+#app[data-scene-live] .atlas-steps button {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  #app[data-scene-live] .atlas-steps button {
+    background: ButtonFace;
+    color: ButtonText;
+    border-color: ButtonText;
+  }
+}
+
 .atlas-steps button[hidden] {
   display: none;
 }
@@ -520,14 +623,329 @@ html:has(#app[data-atlas]) {
   outline-offset: 2px;
 }
 
-#app[data-atlas][data-atlas-moving] .atlas-steps button {
-  opacity: 0.35;
+#app[data-atlas]:is([data-atlas-moving], [data-world-moving], [data-world-open])
+  .atlas-steps
+  button {
+  visibility: hidden;
   pointer-events: none;
+}
+
+@media (forced-colors: none) {
+  #app[data-atlas][data-scene-live] [data-scene-action-expanded],
+  #app[data-atlas][data-scene-live] [data-scene-action-toggle],
+  #app[data-atlas][data-scene-live]
+    [data-scene-action-expanded]
+    > [data-press-key] {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
 }
 
 @media (max-width: 700px) {
   .atlas-steps button {
     max-width: 44vw;
     font-size: 0.8rem;
+  }
+}
+
+/* Insets authored as part of the register, rack and punch machine. */
+#app[data-atlas]
+  :is(#companies, #testimonials, #resource-rack, #founder-resources, #scorecard)
+  [data-console-face]
+  .console-page {
+  padding: clamp(12px, 3cqw, 24px);
+}
+
+#scorecard [data-console-face] .scorecard-split {
+  grid-template-areas: "intro" "app";
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+#scorecard [data-console-face] .scorecard-intro .display {
+  margin-block: 0 4px;
+  font-size: clamp(1.3rem, 5.7cqw, 2.25rem);
+  line-height: 1.12;
+}
+
+#scorecard [data-console-face] summary {
+  padding-block: 3px;
+  font-size: 0.89rem;
+}
+
+#companies [data-console-face] .companies-title {
+  margin-block: 0 8px;
+  font-size: clamp(1.15rem, 4cqw, 1.75rem);
+}
+
+#testimonials [data-console-face] .display {
+  font-size: clamp(1.3rem, 4.8cqw, 2rem);
+}
+
+@media (max-width: 700px) {
+  #contact [data-console-face] {
+    padding: 8px 11px;
+  }
+
+  #contact [data-console-face] .section-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  #contact [data-console-face] .contact-open .display {
+    margin-block: 0 3px;
+    font-size: clamp(1.15rem, 6.8cqw, 1.3rem);
+    line-height: 1.12;
+  }
+
+  #contact [data-console-face] .contact-copy .form-actions {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 8px;
+    margin-block: 5px 8px;
+    padding: 0;
+  }
+
+  #contact [data-console-face] :is(.action, .link) {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    width: auto;
+    font-size: 0.85rem;
+  }
+
+  #contact [data-console-face] .inquiry-next {
+    font-size: 0.9rem;
+  }
+
+  #contact [data-console-face] .inquiry-next h3 {
+    font-size: 1.15rem;
+    margin-block-end: 4px;
+  }
+
+  #testimonials [data-console-face] .testimonial-card {
+    padding: 9px;
+  }
+
+  #testimonials [data-console-face] .testimonial-card figcaption {
+    margin-block-start: 8px;
+  }
+}
+
+#contact [data-console-face] .inquiry-materials > summary,
+#testimonials [data-console-face] [data-testimonial-quote] > summary {
+  color: var(--red);
+  cursor: pointer;
+}
+
+#testimonials [data-console-face] .testimonial-card figcaption {
+  margin-block: 0 8px;
+}
+
+#testimonials [data-console-face] .testimonial-card {
+  justify-content: start;
+}
+
+#testimonials [data-console-face] [data-testimonial-quote][open] > summary {
+  margin-block-end: 8px;
+}
+
+#scorecard [data-console-face] {
+  scroll-padding-block-start: 0;
+}
+
+#companies [data-console-face] .company-heading {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: 10px;
+}
+
+#companies [data-console-face] .company-steps {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+#companies [data-console-face] .company-steps button {
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+}
+
+#companies [data-console-face] .company-strip {
+  overflow-x: auto;
+  color: var(--ink);
+  background: none;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+#companies [data-console-face] .company-logos {
+  display: flex;
+  gap: 6px;
+}
+
+#companies [data-console-face] .company-logo {
+  flex: 0 0 clamp(90px, 15cqw, 142px);
+  grid-template-rows: 40px auto;
+  min-height: 96px;
+  gap: 4px;
+  padding: 7px 8px;
+  background: #fff9ec;
+  border-color: var(--line);
+  scroll-snap-align: start;
+}
+
+#companies [data-console-face] .company-logo-name {
+  font-size: 0.78rem;
+  line-height: 1.15;
+}
+
+#companies [data-console-face] .company-logo img,
+#companies [data-console-face] .company-logo-tile {
+  max-height: 35px;
+}
+
+#testimonials [data-console-face] .testimonial-excerpt {
+  margin-block: 0 9px;
+}
+
+#testimonials .testimonial-card:has(details[open]) > .testimonial-excerpt {
+  display: none;
+}
+
+#testimonials
+  [data-console-face]
+  :is(.testimonial-short-role, .testimonial-full-role) {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  #testimonials [data-console-face] .section-head {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 5px;
+    margin-block-end: 6px;
+  }
+
+  #testimonials
+    [data-console-face]
+    :is(.section-head .display, .testimonial-nav) {
+    white-space: nowrap;
+  }
+
+  #testimonials [data-console-face] .section-head .display {
+    font-size: clamp(1rem, 5.8cqw, 1.3rem);
+  }
+
+  #testimonials [data-console-face] .testimonial-nav {
+    gap: 3px;
+    font-size: 0.78rem;
+  }
+
+  #testimonials [data-console-face] .testimonial-card figcaption {
+    gap: 7px;
+    font-size: 0.8rem;
+  }
+
+  #testimonials [data-console-face] .testimonial-card figcaption img {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+  }
+
+  #testimonials
+    [data-console-face]
+    :is(.testimonial-excerpt, [data-testimonial-quote] summary) {
+    font-size: 0.875rem;
+    line-height: 1.2;
+  }
+
+  #testimonials [data-console-face] .testimonial-excerpt {
+    margin-block-end: 4px;
+  }
+
+  #testimonials
+    [data-console-face]
+    :is(.testimonial-role, .testimonial-role-note) {
+    display: none;
+  }
+
+  #testimonials
+    [data-console-face]
+    :is(.testimonial-short-role, .testimonial-full-role) {
+    display: block;
+  }
+
+  #companies [data-console-face] .company-logos {
+    align-items: stretch;
+  }
+
+  #companies [data-console-face] .company-logo {
+    min-height: 77px;
+    grid-template-rows: 26px auto;
+    padding: 4px 5px;
+  }
+
+  #companies [data-console-face] .company-logo img {
+    max-height: 25px;
+  }
+}
+
+@media (max-width: 700px) {
+  #scorecard [data-console-face] :is(.assessment-rail, .assessment-body) {
+    padding: 8px 10px;
+  }
+
+  #scorecard [data-console-face] .assessment-body h3 {
+    margin-block-end: 10px;
+  }
+
+  #scorecard [data-console-face] .scorecard-group {
+    margin-block-end: 6px;
+  }
+
+  #contact [data-console-face] .contact-copy .form-actions {
+    margin-block-end: 2px;
+  }
+
+  #contact [data-console-face] .contact-copy {
+    gap: 4px;
+    padding: 0;
+  }
+
+  #contact [data-console-face] .inquiry-materials > summary {
+    padding-block: 2px;
+    font-size: 0.85rem;
+    line-height: 1.25;
+  }
+
+  #contact [data-console-face] .inquiry-steps li {
+    margin-block-start: 0.4em;
+  }
+
+  #app[data-atlas] #testimonials [data-console-face] .console-page {
+    padding: 8px;
+  }
+
+  #testimonials [data-console-face] .section-head {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  #testimonials [data-console-face] .testimonial-card {
+    padding: 6px;
+  }
+
+  #testimonials [data-console-face] .testimonial-card figcaption {
+    margin-block-end: 4px;
   }
 }

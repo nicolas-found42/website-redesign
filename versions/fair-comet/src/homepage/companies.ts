@@ -79,18 +79,14 @@ const companies = [
   },
 ] as const;
 
-function companyMarks(duplicate = false) {
+function companyMarks() {
   return companies
     .map((company) => {
-      const image = `<img src="${sitePath(`assets/logos/${company.file}`)}" alt="${duplicate ? "" : company.name}" width="${company.width}" height="${company.height}" decoding="async">`;
+      const image = `<img src="${sitePath(`assets/logos/${company.file}`)}" alt="${company.name}" width="${company.width}" height="${company.height}" decoding="async">`;
       const mark =
         "tile" in company
           ? `<span class="company-logo-tile">${image}</span>`
           : image;
-      /* The name is shown, never only implied by the mark. It carries the
-         official entities as written above. The looping copy repeats the marks
-         for the eye alone, so its label is removed from the accessibility tree
-         and the visible list still announces each name once. */
       const name = `<span class="company-logo-name" aria-hidden="true">${company.name}</span>`;
       return `<li class="company-logo company-logo--${company.file.replace(/\.\w+$/, "")}">${mark}${name}</li>`;
     })
@@ -100,13 +96,43 @@ function companyMarks(duplicate = false) {
 export function companiesSection() {
   return `<section id="companies" class="companies wrap" aria-labelledby="companies-title">
    ${directoryKeys()}
-   <div>
-    <h2 id="companies-title" class="companies-title">Teams we have worked with</h2>
-    <label class="company-view"><input type="checkbox" data-company-static> Stop scrolling and show all organizations</label>
+   <div class="company-heading">
+    <h2 id="companies-title" class="companies-title">Company register</h2>
+    <div class="company-steps"><button type="button" data-company-step="-1" aria-label="Previous nameplates">←</button><button type="button" data-company-step="1" aria-label="Next nameplates">→</button></div>
    </div>
-   <div class="company-strip"><div class="company-track">
-    <ul class="company-logos" role="list">${companyMarks()}</ul>
-    <ul class="company-logos" aria-hidden="true">${companyMarks(true)}</ul>
-   </div></div>
+   <div class="company-strip" tabindex="0" aria-label="Teams we have worked with"><ul class="company-logos" role="list">${companyMarks()}</ul></div>
   </section>`;
+}
+
+export function mountCompanyRegister(root: HTMLElement) {
+  const controller = new AbortController();
+  root.addEventListener(
+    "click",
+    (event) => {
+      if (!(event.target instanceof Element)) return;
+      const button = event.target.closest<HTMLButtonElement>(
+        "[data-company-step]",
+      );
+      const strip = button
+        ?.closest("#companies")
+        ?.querySelector<HTMLElement>(".company-strip");
+      if (!strip || !button) return;
+      const direction = Number(button.dataset.companyStep);
+      const end = strip.scrollWidth - strip.clientWidth;
+      const left =
+        direction < 0 && strip.scrollLeft < 1
+          ? end
+          : direction > 0 && strip.scrollLeft >= end - 1
+            ? 0
+            : strip.scrollLeft + strip.clientWidth * 0.65 * direction;
+      strip.scrollTo({
+        left,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
+    },
+    { signal: controller.signal },
+  );
+  return () => controller.abort();
 }
