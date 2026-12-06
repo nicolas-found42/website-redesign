@@ -8,6 +8,9 @@ export default defineConfig({
   ...(process.env.CI ? { timeout: 60_000, expect: { timeout: 15_000 } } : {}),
   reporter: process.env.CI
     ? [
+        ...(process.env.PW_BALANCED_SHARDS
+          ? [["./scripts/balance-ci-shards.mjs"] as [string]]
+          : []),
         ["dot"],
         ["html", { open: "never" }],
         ["json", { outputFile: "playwright-timings/results.json" }],

@@ -75,20 +75,22 @@ summed RSS can double-count shared pages. Use a temporary step reporter when
 individual browser operations need attribution rather than enabling traces in
 only one comparison arm.
 
-CI prepares each shard with `scripts/list-project-shard.mjs`: it applies native
-sharding within each configured project and combines the selected tests into
-one native test list. Project shard indices are cyclically staggered so neither
-WebKit nor the same expensive file cohort concentrates on one runner.
-Native file/serial groups remain
-intact; only the large, context-isolated drawing and review-mode specs explicitly
-allow test-level sharding. The selector round-trips the test list and checks
-exact test IDs before execution. The worker cap and browser coverage are unchanged.
+The Pages workflow assigns the full Playwright inventory to 18 jobs using
+historical case durations from two successful runs. Only explicitly parallel
+files without file or suite hooks are eligible for test-level splitting. Other
+files stay together. The longest One scene walk gets a job to itself so that
+its renderer does not compete with a second test on the same runner. Every job
+uses two configured workers and computes the same complete assignment before
+selecting its portion. The assignment checks exact Playwright test IDs and
+includes all configured projects. The Pages artifact builds in parallel with
+`main` verification, and deployment still requires both the artifact and the
+`verify` gate.
 
-To exercise the same selection locally:
+To list or run the same shard locally:
 
 ```sh
-node scripts/list-project-shard.mjs 1/4 /tmp/playwright-shard.txt
-npm test -- --workers=2 --test-list=/tmp/playwright-shard.txt
+CI=1 PW_BALANCED_SHARDS=1 npm test -- --list --shard=1/18
+CI=1 PW_BALANCED_SHARDS=1 npm test -- --workers=2 --shard=1/18
 ```
 
 Drawing readiness polls use 100ms intervals at measured slow animation waits,

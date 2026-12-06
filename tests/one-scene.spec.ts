@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+test.describe.configure({ mode: "parallel" });
+
 /**
  * The "one scene" version is a single 3D world: every page is a room in it, the
  * site opens on the opening press, and getting from any page to any other is
@@ -118,22 +120,26 @@ test.describe("one scene [production]", () => {
     await expect(page.locator("canvas")).toHaveCount(1);
   });
 
-  test("going from any page to any other flies there", async ({ page }) => {
-    test.setTimeout(420_000);
-    await open(page);
-    const stops = ["", "services/", "about/", "resources/"];
-    // One closed walk that crosses every ordered pair of distinct stops once.
-    const walk = eulerWalk(stops.length);
-    await travel(page, stops[walk[0]]);
-    for (const [from, to] of walk.slice(1).map((n, i) => [walk[i], n])) {
-      const animated = await travel(page, stops[to]);
-      expect(
-        animated,
-        `${stops[from] || "home"} → ${stops[to] || "home"} did not animate`,
-      ).toBe(true);
-    }
-    expect(await sameDocument(page)).toBe(true);
-  });
+  test(
+    "going from any page to any other flies there",
+    { tag: "@ci-dedicated" },
+    async ({ page }) => {
+      test.setTimeout(420_000);
+      await open(page);
+      const stops = ["", "services/", "about/", "resources/"];
+      // One closed walk that crosses every ordered pair of distinct stops once.
+      const walk = eulerWalk(stops.length);
+      await expect(page).toHaveURL(base);
+      for (const [from, to] of walk.slice(1).map((n, i) => [walk[i], n])) {
+        const animated = await travel(page, stops[to]);
+        expect(
+          animated,
+          `${stops[from] || "home"} → ${stops[to] || "home"} did not animate`,
+        ).toBe(true);
+      }
+      expect(await sameDocument(page)).toBe(true);
+    },
+  );
 
   test("the press keys move the camera inside the press", async ({ page }) => {
     await open(page);

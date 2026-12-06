@@ -42,6 +42,8 @@ jobs:
             exit 1
           fi
       - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run worker:check
       - name: Check GitHub Actions workflow
         uses: docker://rhysd/actionlint:1.7.12
         with:
@@ -52,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
       - uses: actions/checkout@v4
       - name: Make the container home usable by Firefox
@@ -64,9 +66,6 @@ jobs:
       - run: npm ci
       - name: Check browser image matches the installed Playwright version
         run: test "$(node -p 'require("playwright/package.json").version')" = '1.63.0'
-      - run: npm run typecheck
-      - run: npm run worker:check
-        if: matrix.shard == 1
       - name: Limit the version contract to the versions this change touches
         if: github.event_name == 'pull_request'
         env:
@@ -75,9 +74,9 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git fetch --no-tags --unshallow origin 2>/dev/null || git fetch --no-tags origin
           echo "VERSIONS=$(node scripts/changed-versions.mjs "origin/$BASE_REF")" >> "$GITHUB_ENV"
-      - name: Prepare an engine-balanced shard
-        run: node scripts/list-project-shard.mjs ${{ matrix.shard }}/4 /tmp/playwright-shard.txt
-      - run: xvfb-run -a npm test -- --workers=2 --test-list=/tmp/playwright-shard.txt
+      - run: xvfb-run -a npm test -- --workers=2 --shard=${{ matrix.shard }}/18
+        env:
+          PW_BALANCED_SHARDS: "1"
       - name: Summarize browser timings
         if: ${{ !cancelled() }}
         run: |
@@ -103,12 +102,21 @@ jobs:
             playwright-report/
           if-no-files-found: ignore
           retention-days: 7
+  pages-artifact:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run build
         env:
           VITE_REVIEW_SUBMISSION_URL: ${{ vars.VITE_REVIEW_SUBMISSION_URL }}
-        if: github.ref == 'refs/heads/main' && matrix.shard == 1
       - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main' && matrix.shard == 1
         with:
           path: dist
   benchmark-direct-install:
@@ -288,14 +296,20 @@ jobs:
           retention-days: 14
   verify:
     if: ${{ always() }}
-    needs: [browser-tests, lint]
+    needs: [browser-tests, lint, pages-artifact]
     runs-on: ubuntu-latest
     steps:
       - name: Require the lint and every browser shard to pass
         env:
           SHARD_RESULT: ${{ needs.browser-tests.result }}
           LINT_RESULT: ${{ needs.lint.result }}
-        run: test "$SHARD_RESULT" = success && test "$LINT_RESULT" = success
+          PAGES_RESULT: ${{ needs.pages-artifact.result }}
+        run: |
+          test "$SHARD_RESULT" = success
+          test "$LINT_RESULT" = success
+          if test "$GITHUB_REF" = refs/heads/main; then
+            test "$PAGES_RESULT" = success
+          fi
   deploy:
     if: github.ref == 'refs/heads/main'
     needs: verify
