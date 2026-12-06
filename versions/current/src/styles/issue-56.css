@@ -78,6 +78,7 @@
 }
 .company-view input {
   flex: none;
+  width: auto;
   margin: 0;
 }
 
