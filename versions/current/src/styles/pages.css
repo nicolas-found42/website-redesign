@@ -413,6 +413,13 @@ summary:focus-visible {
   .biography .portrait {
     max-width: 400px;
   }
+  /* Fit whole name words to the reading plate while keeping the usual scale. */
+  #founder > div {
+    container-type: inline-size;
+  }
+  #founder h2.display {
+    font-size: min(var(--size-h2), max(1rem, 27cqi));
+  }
   .site-dialog .action {
     width: 100%;
     gap: 12px;
