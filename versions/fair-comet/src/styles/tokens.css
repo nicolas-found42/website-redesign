@@ -29,8 +29,7 @@
   --focus: #1264c0;
 
   /* ── Type ── */
-  --font-display:
-    "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+  --font-display: "Chivo Variable", "Chivo", system-ui, sans-serif;
   --font-text: "Manrope Variable", "Manrope", system-ui, sans-serif;
   --font-note:
     "JetBrains Mono Variable", ui-monospace, "SF Mono", "SFMono-Regular", menlo,
@@ -65,7 +64,6 @@
   /* ── Motion ── */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --ease-signal: cubic-bezier(0.34, 1.32, 0.64, 1);
   --t-micro: 180ms;
   --t-element: 560ms;
   --t-composition: 900ms;

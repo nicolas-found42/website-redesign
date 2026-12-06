@@ -1,7 +1,6 @@
 :root {
   --desk: #251c19;
   --stock: #eee5d3;
-  --outer-edge: #876e54;
   --folio-light: #fff2de;
 }
 #app {
@@ -10,17 +9,12 @@
 #app main {
   background: radial-gradient(ellipse at 34% 4%, #4a3529, transparent 49rem);
 }
-#app .site-header:not(.is-over-ink, .is-over-red) {
-  background: #f0e5d3;
-  border-bottom: 4px solid var(--outer-edge);
-}
 #app #navigation.is-open {
   background: #f0e5d3;
 }
 #app #navigation.is-open a {
   padding-inline: 16px;
   border: 1px solid #bba98d;
-  border-bottom: 4px solid var(--outer-edge);
   background: #faf0de;
   border-radius: 3px 12px 2px 2px;
 }
@@ -82,7 +76,6 @@
 }
 .folio-spread[data-folio] .exhibit button {
   border: 1px solid #9f795d;
-  border-bottom: 4px solid #1b1310;
   border-radius: 3px 9px 2px 2px;
   background: #62483a;
   color: #fff5df;
@@ -90,12 +83,12 @@
 }
 @media (hover: hover) {
   .folio-spread[data-folio] .exhibit button:hover {
-    border-bottom-color: #601619;
+    border-color: #601619;
     background: #923534;
   }
 }
 .folio-spread[data-folio] .exhibit button[aria-pressed="true"] {
-  border-bottom-color: #601619;
+  border-color: #601619;
   background: #923534;
 }
 .folio-spread[data-folio] .exhibit-caption {
@@ -250,12 +243,10 @@
   }
 }
 
-/* The indexed book is carried by a separate paper rail. Its real links form
-   the fronts of keys, and the last few pixels are the return face. */
+/* The indexed book is carried by a separate paper rail. */
 #app .site-header:not(.is-over-ink, .is-over-red) {
   padding-inline: clamp(10px, 1.35vw, 20px);
   border: 1px solid #bb9e76;
-  border-bottom: 6px solid #7b6047;
   border-radius: 3px 3px 11px 11px;
   background-color: #f0e5d3;
   background-image: linear-gradient(155deg, #f9ecd3, #e7d5b8);

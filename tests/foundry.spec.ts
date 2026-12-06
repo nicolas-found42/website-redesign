@@ -102,7 +102,7 @@ test("a scorecard anchor waits inside the selected room during a delayed rendere
 }) => {
   // eslint-disable-next-line playwright/no-skipped-test -- This checks live authored WebGL.
   test.skip(browserName !== "chromium", "Requires the live scorecard hall.");
-  const outline = "**/space-grotesk-reading.json";
+  const outline = "**/chivo-reading.json";
   let release!: () => void;
   const pending = new Promise<void>((resume) => (release = resume));
   await page.route(outline, async (route) => {
@@ -441,7 +441,7 @@ test("forced colors keeps the modeled room and its semantic heading [production]
 }) => {
   // eslint-disable-next-line playwright/no-skipped-test -- Checks a live press with deliberately unavailable supplemental glyphs.
   test.skip(browserName !== "chromium", "Requires the live press.");
-  await page.route("**/space-grotesk-outline.json", (route) =>
+  await page.route("**/chivo-outline.json", (route) =>
     route.fulfill({ json: {} }),
   );
   await page.emulateMedia({ forcedColors: "active" });
