@@ -26,7 +26,6 @@ export function directoryNavigation() {
       )
       .join("")}
     <a href="#contact" data-world-key="directory-contact">Talk to us</a>
-    <a href="${sitePath("../")}" data-world-key="directory-versions">All versions</a>
     <a href="${sitePath()}" data-world-key="directory-home">Found42 home</a>
   </nav>`;
 }

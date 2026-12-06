@@ -27,7 +27,6 @@ const routes = [
   ["directory-about", "About"],
   ["directory-blog", "Blog"],
   ["directory-contact", "Talk to us"],
-  ["directory-versions", "All versions"],
   ["directory-home", "Found42 home"],
 ] as const;
 
