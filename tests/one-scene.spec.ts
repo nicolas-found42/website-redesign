@@ -499,6 +499,69 @@ test.describe("one scene [production]", () => {
     await expect(page).toHaveURL(/#opening-brief$/);
   });
 
+  test("the desktop founder introduction fits its machine face", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 850 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "#founder-resources");
+    const face = page.getByRole("region", {
+      name: "Founder and resources console",
+    });
+    const heading = face.getByRole("heading", { name: /Led by Richard Achée/ });
+    await expect(heading).toBeVisible();
+    expect(
+      await heading.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects().length;
+      }),
+    ).toBeLessThanOrEqual(3);
+    await expect(
+      face.getByRole("link", { name: /Meet Richard/ }),
+    ).toBeInViewport();
+  });
+
+  test("the workshop directory stays in Fair Comet", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page);
+    const directory = page.getByRole("navigation", {
+      name: "Found42 directory",
+    });
+    const sceneActions = page.getByRole("button", {
+      name: "Show scene actions",
+    });
+    await expect(sceneActions).toBeVisible();
+    await directory.getByRole("button", { name: "Site directory" }).click();
+    const destinations = directory.getByRole("link");
+    await expect(destinations).toHaveCount(9);
+    await expect(sceneActions).toBeHidden();
+    for (const link of await destinations.all()) {
+      const href = await link.getAttribute("href");
+      expect(new URL(href ?? "", base).href.startsWith(base)).toBe(true);
+    }
+    await directory.getByRole("link", { name: "Free resources" }).click();
+    await expect(page).toHaveURL(`${base}resources/`);
+    await expect(status(page)).toHaveText("Dispatch");
+    expect(await sameDocument(page)).toBe(true);
+  });
+
+  test("the Blog inquiry lands at the consultation cabinets", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "blog/#essays");
+    await page.getByRole("link", { name: /Talk to our team/ }).click();
+    await expect(page).toHaveURL(`${base}blog/#contact`);
+    await expect(status(page)).toHaveText("Consultation room");
+    await expect(
+      page.getByRole("region", { name: "Consultation room console" }),
+    ).toBeVisible();
+    expect(await sameDocument(page)).toBe(true);
+  });
+
   test("opening another version from the hub starts in visitor mode", async ({
     page,
   }) => {

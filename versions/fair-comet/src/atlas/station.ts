@@ -20,6 +20,7 @@ import {
   type Object3D,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { sitePath } from "../paths";
@@ -264,6 +265,55 @@ export async function openStation(
         )
       )
         part.position.y += 0.105;
+      // The companion shutter sweeps through X = 15.68 at the proof height.
+      // Keep the stand, plate and lettering together beyond the open leaf.
+      if (/^(Inspection_|Text_Start_with_the_w)/.test(part.name))
+        part.position.x += portrait ? 0.85 : 1.2;
+    }
+    const drawer = keys.get("course");
+    const oldLabel = drawer?.getObjectByName("Text_Strategic_Adviso");
+    const font = oldLabel
+      ? await loadLettering().catch(() => undefined)
+      : undefined;
+    if (
+      font &&
+      drawer &&
+      oldLabel instanceof Mesh &&
+      oldLabel.material instanceof Material
+    ) {
+      signal.throwIfAborted();
+      const geometry = new TextGeometry("Strategic Advisor setup", {
+        font,
+        size: 1,
+        depth: 0.06,
+        bevelEnabled: true,
+        bevelSize: 0.01,
+        bevelThickness: 0.01,
+        bevelSegments: 1,
+        curveSegments: 5,
+      });
+      geometry.computeBoundingBox();
+      const ink = geometry.boundingBox!;
+      const previous = new Box3().setFromObject(oldLabel, true);
+      const height = previous.max.y - previous.min.y;
+      const width = previous.max.x - previous.min.x;
+      const scale = Math.min(
+        height / (ink.max.y - ink.min.y),
+        width / (ink.max.x - ink.min.x),
+      );
+      const anchor = new Vector3(
+        previous.min.x,
+        previous.min.y + 0.055,
+        previous.max.z,
+      );
+      geometry.translate(-ink.min.x, -ink.min.y, -ink.max.z);
+      const label = new Mesh(geometry, oldLabel.material);
+      label.name = "Strategic Advisor setup label";
+      label.position.copy(drawer.worldToLocal(anchor));
+      label.scale.setScalar(scale);
+      oldLabel.visible = false;
+      drawer.add(label);
+      resources.add(geometry);
     }
   }
   if (spec.baked && shot) {
