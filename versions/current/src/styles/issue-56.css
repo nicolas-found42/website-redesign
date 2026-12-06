@@ -173,6 +173,9 @@
 .testimonials .section-head {
   align-items: end;
 }
+.audiences .section-head h2 {
+  text-wrap: balance;
+}
 .services-head {
   gap: clamp(28px, 4.45vw, 64px);
   padding-bottom: clamp(40px, 4vw, 64px);
