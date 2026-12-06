@@ -37,9 +37,7 @@ test("consultation lettering fits both authored boards without overlapping", () 
     import.meta.url,
   );
   const font = new FontLoader().parse(
-    JSON.parse(
-      readFileSync(new URL("space-grotesk-outline.json", assets), "utf8"),
-    ),
+    JSON.parse(readFileSync(new URL("chivo-outline.json", assets), "utf8")),
   );
   for (const orientation of ["landscape", "portrait"]) {
     const model = readFileSync(
