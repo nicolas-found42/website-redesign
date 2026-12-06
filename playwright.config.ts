@@ -58,6 +58,7 @@ export default defineConfig({
     // opens that scene on every engine.
     ...["chromium", "firefox", "webkit"].map((name) => ({
       name,
+      ...(process.env.PW_BALANCED_SHARDS ? { workers: 1 } : {}),
       testIgnore:
         name === "chromium"
           ? /(?:render|submission-service|versions)\.spec\.ts/

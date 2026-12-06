@@ -76,13 +76,16 @@ individual browser operations need attribution rather than enabling traces in
 only one comparison arm.
 
 The Pages workflow assigns the full Playwright inventory to 18 jobs using
-historical case durations from two successful runs. Only explicitly parallel
+historical case durations from successful runs. Only explicitly parallel
 files without file or suite hooks are eligible for test-level splitting. Other
 files stay together. The longest One scene walk gets a job to itself so that
-its renderer does not compete with a second test on the same runner. Every job
-uses two configured workers and computes the same complete assignment before
-selecting its portion. The assignment checks exact Playwright test IDs and
-includes all configured projects. The Pages artifact builds in parallel with
+its renderer does not compete with a second test on the same runner. The hosted
+comparison uses three workers with one per browser engine to test whether
+mixed-engine scheduling reduces renderer contention. Each job computes the same
+complete assignment before selecting its portion. The assignment checks exact Playwright test IDs and
+includes all configured projects. Browser jobs reuse the test build only on an
+exact cache hit for the build inputs, with the fixture submission endpoint. The
+Pages artifact uses a fresh production build in parallel with
 `main` verification, and deployment still requires both the artifact and the
 `verify` gate.
 
@@ -90,7 +93,7 @@ To list or run the same shard locally:
 
 ```sh
 CI=1 PW_BALANCED_SHARDS=1 npm test -- --list --shard=1/18
-CI=1 PW_BALANCED_SHARDS=1 npm test -- --workers=2 --shard=1/18
+CI=1 PW_BALANCED_SHARDS=1 npm test -- --workers=3 --shard=1/18
 ```
 
 Drawing readiness polls use 100ms intervals at measured slow animation waits,

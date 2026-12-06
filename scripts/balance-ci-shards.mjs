@@ -52,12 +52,24 @@ export default class BalanceCiShards {
     const shared = Array.from({ length: total - jobs.length }, () => ({
       tests: [],
       seconds: 0,
+      byProject: new Map(),
     }));
     if (!shared.length) throw new Error("No shards remain for shared tests.");
     for (const group of remaining.sort((a, b) => b.seconds - a.seconds)) {
-      const next = shared.reduce((a, b) => (a.seconds <= b.seconds ? a : b));
+      const project = group.tests[0].parent.project().name;
+      // A browser can run only one test per shard at a time. Balance its lane
+      // first, then prefer the smaller total when two lanes have the same load.
+      const next = shared.reduce((a, b) => {
+        const difference =
+          (a.byProject.get(project) ?? 0) - (b.byProject.get(project) ?? 0);
+        return (difference || a.seconds - b.seconds) <= 0 ? a : b;
+      });
       next.tests.push(...group.tests);
       next.seconds += group.seconds;
+      next.byProject.set(
+        project,
+        (next.byProject.get(project) ?? 0) + group.seconds,
+      );
     }
     const plan = [...jobs, ...shared];
     const tests = suite.allTests();

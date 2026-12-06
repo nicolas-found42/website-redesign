@@ -74,9 +74,32 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git fetch --no-tags --unshallow origin 2>/dev/null || git fetch --no-tags origin
           echo "VERSIONS=$(node scripts/changed-versions.mjs "origin/$BASE_REF")" >> "$GITHUB_ENV"
-      - run: xvfb-run -a npm test -- --workers=2 --shard=${{ matrix.shard }}/18
+      - name: Restore the browser test build
+        id: test-site
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: dist
+          key: playwright-site-v1-noble-node22-${{ runner.arch }}-${{ hashFiles('versions/**', 'hub/**', 'shared/**', 'scripts/build-site.mjs', 'scripts/versions.mjs', 'scripts/serve-pages.mjs', 'vite.config.ts', 'package.json', 'package-lock.json', 'tsconfig*.json', '.env*') }}
+      - name: Build the browser test site on a cache miss
+        if: steps.test-site.outputs.cache-hit != 'true'
+        env:
+          VITE_REVIEW_SUBMISSION_URL: https://review-submission.test/submit
+        run: node scripts/build-site.mjs
+      - name: Save the browser test build
+        if: >-
+          matrix.shard == 1 && steps.test-site.outputs.cache-hit != 'true' &&
+          (github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: dist
+          key: ${{ steps.test-site.outputs.cache-primary-key }}
+      - run: xvfb-run -a npm test -- --workers=3 --shard=${{ matrix.shard }}/18
         env:
           PW_BALANCED_SHARDS: "1"
+          PW_PREBUILT_DIST: "1"
       - name: Summarize browser timings
         if: ${{ !cancelled() }}
         run: |

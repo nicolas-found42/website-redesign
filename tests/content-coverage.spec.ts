@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { waitForRoom } from "./immersive-room";
 
+test.describe.configure({ mode: "parallel" });
+
 type Manifest = {
   pages: { id: string }[];
   items: { id: string; page: string; state?: string; status?: string }[];

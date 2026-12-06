@@ -6,6 +6,8 @@ import {
   showReviewTarget,
 } from "./review-scene";
 
+test.describe.configure({ mode: "parallel" });
+
 /**
  * Review-mode visual accessibility (#124) and colour semantics (#128), plus the
  * presentation half of #126 (pinned target quote, scroll cue). Everything here
