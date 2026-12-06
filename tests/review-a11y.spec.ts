@@ -517,35 +517,16 @@ test("#126: pinned/scroll styling keeps the pinned phone geometry", async ({
 });
 
 for (const size of [
-  { width: 360, height: 640 },
-  { width: 390, height: 844 },
+  { width: 360, height: 640, available: 360 },
+  { width: 390, height: 844, available: 310 },
 ]) {
   test(`#126: a simulated keyboard viewport keeps Save and Cancel reachable (${size.width}x${size.height})`, async ({
     page,
     browserName,
   }) => {
-    await page.setViewportSize(size);
+    const { available, ...viewportSize } = size;
+    await page.setViewportSize(viewportSize);
     const form = await openForm(page);
-    const available = size.height - 280;
-    await page.evaluate((height) => {
-      const viewport = window.visualViewport!;
-      Object.defineProperty(viewport, "height", {
-        configurable: true,
-        value: height,
-      });
-      Object.defineProperty(viewport, "offsetTop", {
-        configurable: true,
-        value: 0,
-      });
-      viewport.dispatchEvent(new Event("resize"));
-    }, available);
-    await expect
-      .poll(() =>
-        form.evaluate((panel) =>
-          Math.round(panel.getBoundingClientRect().bottom),
-        ),
-      )
-      .toBe(available);
     const save = form.getByRole("button", { name: "Save feedback" });
     const cancel = form.getByRole("button", { name: "Cancel", exact: true });
     const moveFocus = async (from: typeof save, to: typeof save) => {
@@ -572,6 +553,29 @@ for (const size of [
         .toBeLessThanOrEqual(1); // Allow fractional rounding at the scroll edge.
       await button.click({ trial: true });
     };
+    await save.focus();
+    await expect(save).toBeFocused();
+    await page.evaluate((height) => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport, "height", {
+        configurable: true,
+        value: height,
+      });
+      Object.defineProperty(viewport, "offsetTop", {
+        configurable: true,
+        value: 0,
+      });
+      viewport.dispatchEvent(new Event("resize"));
+    }, available);
+    await expect
+      .poll(() =>
+        form.evaluate((panel) =>
+          Math.round(panel.getBoundingClientRect().bottom),
+        ),
+      )
+      .toBe(available);
+    // The viewport changed while Save kept focus. It should now be above the keyboard.
+    await assertReachable(save);
     // The short layout scrolls the entire dialog. Tab must move the actions
     // above the keyboard even when they start below the visible region.
     const attachment = form.getByLabel("Attach screenshot file", {

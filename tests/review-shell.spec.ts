@@ -76,6 +76,7 @@ test("the review bar keeps enlarged text clear of a resized scene", async ({
     [320, 820],
     [640, 720],
     [750, 520],
+    [1200, 430],
   ]) {
     await page.setViewportSize({ width, height });
     await expect(more).toBeVisible();

@@ -36,8 +36,9 @@ import {
 
 const phone = matchMedia("(max-width: 700px)");
 const compactWidth = 560;
+const compactHeight = 420;
 const compactBar = matchMedia(
-  `(max-width: ${compactWidth}px) and (max-height: 740px), (max-height: 420px)`,
+  `(max-width: ${compactWidth}px) and (max-height: 740px), (max-height: ${compactHeight}px)`,
 );
 
 /** The warning every surface carries. Sending is impossible without reading it. */
@@ -166,6 +167,26 @@ export function mountReview() {
   const listPanel = $<HTMLDialogElement>('[data-panel="list"]');
   const sendPanel = $<HTMLDialogElement>('[data-panel="send"]');
   let measuredPanel: HTMLDialogElement | undefined;
+  function revealPanelFocus(panel: HTMLDialogElement) {
+    const control = shadow.activeElement;
+    if (
+      !panel.open ||
+      !panel.hasAttribute("data-flow-scroll") ||
+      !(control instanceof HTMLElement) ||
+      !panel.contains(control) ||
+      control.closest(".panel-close")
+    )
+      return;
+    const panelBox = panel.getBoundingClientRect();
+    const controlBox = control.getBoundingClientRect();
+    const scrollPadding =
+      Number.parseFloat(getComputedStyle(panel).scrollPaddingBlockStart) || 0;
+    const visibleTop = panelBox.top + scrollPadding;
+    if (controlBox.bottom > panelBox.bottom)
+      panel.scrollTop += controlBox.bottom - panelBox.bottom;
+    else if (controlBox.top < visibleTop)
+      panel.scrollTop += controlBox.top - visibleTop;
+  }
   function syncPanelLayout() {
     if (!measuredPanel?.open) return;
     const head = measuredPanel.querySelector<HTMLElement>(".panel-head")!;
@@ -179,6 +200,8 @@ export function mountReview() {
       "data-flow-scroll",
       roomForBody < 6 * textSize,
     );
+    // Resizing the sheet can conceal a control without moving keyboard focus.
+    revealPanelFocus(measuredPanel);
   }
   const panelLayout = new ResizeObserver(syncPanelLayout);
   function observePanelLayout(panel: HTMLDialogElement) {
@@ -194,30 +217,9 @@ export function mountReview() {
     observePanelLayout(panel);
   }
   for (const panel of [pickPanel, formPanel, listPanel, sendPanel]) {
-    panel.addEventListener("focusin", (event) => {
-      const control = event.target;
-      if (!(control instanceof HTMLElement)) return;
-      if (control.closest(".panel-close")) return;
-      // A keyboard-focused control can remain outside the visible part of a
-      // scrollable dialog when the virtual keyboard changes its height.
-      requestAnimationFrame(() => {
-        if (
-          !panel.open ||
-          !panel.hasAttribute("data-flow-scroll") ||
-          shadow.activeElement !== control
-        )
-          return;
-        const panelBox = panel.getBoundingClientRect();
-        const controlBox = control.getBoundingClientRect();
-        const scrollPadding =
-          Number.parseFloat(getComputedStyle(panel).scrollPaddingBlockStart) ||
-          0;
-        const visibleTop = panelBox.top + scrollPadding;
-        if (controlBox.bottom > panelBox.bottom)
-          panel.scrollTop += controlBox.bottom - panelBox.bottom;
-        else if (controlBox.top < visibleTop)
-          panel.scrollTop += controlBox.top - visibleTop;
-      });
+    panel.addEventListener("focusin", () => {
+      // Allow the browser's native focus scrolling first.
+      requestAnimationFrame(() => revealPanelFocus(panel));
     });
     panel.addEventListener("close", () => {
       if (panel.open) return;
@@ -244,10 +246,11 @@ export function mountReview() {
       16;
     const availableWidth = innerWidth / textScale;
     const availableHeight = innerHeight / textScale;
-    // Keep the usual layout at standard text size. Enlarged text can run out
-    // of horizontal space even on a tall screen, so also check its fit there.
+    // Enlarged text can wrap across the scene on a narrow or short screen.
     const compact =
-      compactBar.matches || (textScale > 1 && availableWidth <= compactWidth);
+      compactBar.matches ||
+      (textScale > 1 &&
+        (availableWidth <= compactWidth || availableHeight <= compactHeight));
     const tight = compact && availableWidth <= 416 && availableHeight <= 416;
     const focused = shadow.activeElement;
     const focusMovesIntoMenu =
