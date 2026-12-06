@@ -179,10 +179,18 @@ test("static GitHub Pages returns its own missing page [production]", async ({
   try {
     const fairComet = "http://127.0.0.1:4179/website-redesign/fair-comet/";
     const fallback = await noScript.newPage();
-    await fallback.goto(fairComet);
-    expect(
-      await fallback.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(320);
+    for (const route of ["", "services/", "resources/"]) {
+      await fallback.goto(fairComet + route);
+      expect(
+        await fallback.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(320);
+      await fallback.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+      expect(await fallback.evaluate(() => document.body.scrollWidth)).toBe(
+        320,
+      );
+    }
     await fallback.mouse.move(160, 320);
     await fallback.mouse.wheel(0, 800);
     await expect
