@@ -21,7 +21,6 @@ export const BEAT = 0.42;
 const ORDER = 0.09;
 
 const OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
-const SETTLE = "cubic-bezier(0.34, 1.36, 0.64, 1)";
 const PRESS = "cubic-bezier(0.2, 0.9, 0.3, 1)";
 
 type Motion = { frames: Keyframe[]; duration: number; easing: string };
@@ -43,7 +42,7 @@ const entrances: Record<Entrance, Motion> = {
       { opacity: 1, transform: "none" },
     ],
     duration: 620,
-    easing: SETTLE,
+    easing: OUT,
   },
   "slide-right": {
     frames: [
@@ -128,7 +127,7 @@ const entrances: Record<Entrance, Motion> = {
       { opacity: 1, transform: "none" },
     ],
     duration: 520,
-    easing: SETTLE,
+    easing: OUT,
   },
   // A band drawn tight round what it holds.
   wrap: {
@@ -138,7 +137,7 @@ const entrances: Record<Entrance, Motion> = {
       { opacity: 1, transform: "none" },
     ],
     duration: 600,
-    easing: SETTLE,
+    easing: OUT,
   },
   fade: {
     frames: [{ opacity: 0 }, { opacity: 1 }],

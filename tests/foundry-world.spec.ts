@@ -439,7 +439,7 @@ test("registration actions appear only after the independent hall is cast [produ
   // eslint-disable-next-line playwright/no-skipped-test -- This check asserts the loaded WebGL registration hall.
   test.skip(browserName !== "chromium", "Requires the live registration hall.");
   await page.setViewportSize({ width: 1280, height: 560 });
-  const outline = "**/space-grotesk-reading.json";
+  const outline = "**/chivo-reading.json";
   let release!: () => void;
   const cast = new Promise<void>((resume) => (release = resume));
   await page.route(outline, async (route) => {

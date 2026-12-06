@@ -3,7 +3,7 @@ import { sitePath } from "../paths";
 
 export async function loadLettering() {
   const font = await new FontLoader().loadAsync(
-    sitePath("assets/3d/space-grotesk-outline.json"),
+    sitePath("assets/3d/chivo-outline.json"),
   );
   if (!font.data?.glyphs?.["?"] || !(font.data.resolution > 0)) {
     throw new Error(
