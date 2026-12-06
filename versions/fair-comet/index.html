@@ -144,7 +144,8 @@
         /* Without scripts the prerendered page itself is the readable site. */
         html:has(#current-entry:not([hidden], [data-current-entry="missing"])),
         body:has(#current-entry:not([hidden], [data-current-entry="missing"])) {
-          overflow: visible;
+          overflow-y: visible;
+          background: var(--paper, #faf9f6);
         }
         #current-entry:not([data-current-entry="missing"]) {
           display: none;
