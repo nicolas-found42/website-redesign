@@ -1,4 +1,4 @@
-"""Convert the bundled Space Grotesk variable font to solid-state outline glyphs.
+"""Convert the bundled display font to solid-state outline glyphs.
 
 Run with FontTools and brotli. Only the Latin display glyphs used by this
 version and standard English punctuation are exported.
@@ -54,7 +54,7 @@ def convert(source, destination, weight=700):
         output[chr(codepoint)] = {"ha": round(glyph.width * scale), "o": " ".join(outline.commands)}
     metrics = font["head"]
     values = {
-        "familyName": "Space Grotesk",
+        "familyName": font["name"].getBestFamilyName(),
         "resolution": 1000,
         "boundingBox": {"yMin": round(metrics.yMin * scale), "yMax": round(metrics.yMax * scale)},
         "underlineThickness": 50,

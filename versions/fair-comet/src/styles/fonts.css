@@ -1,18 +1,15 @@
 /**
  * The three faces, declared face by face.
  *
- * Fontsource's own stylesheets register every subset it ships — Cyrillic,
- * Greek, Vietnamese and the italics none of this page sets. A browser would
- * never download them, but they would all be published. Naming the exact files
- * here means the build emits the three Latin weight-axis files and nothing
- * else. The licences travel with the built assets in `public/assets/`.
+ * Naming the exact Latin files keeps unused Fontsource subsets and italics
+ * out of the build. The Chivo file also supplies the scene lettering outlines.
+ * The licences travel with the built assets in `public/assets/`.
  */
 @font-face {
-  font-family: "Space Grotesk Variable";
+  font-family: "Chivo Variable";
   font-style: normal;
-  font-weight: 300 700;
-  src: url("@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2")
-    format("woff2-variations");
+  font-weight: 100 900;
+  src: url("./fonts/chivo-latin-wght-normal.woff2") format("woff2-variations");
   font-display: swap;
   unicode-range:
     U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,

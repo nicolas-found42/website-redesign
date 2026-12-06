@@ -28,18 +28,19 @@ blender -b /path/to/scene.blend --python-exit-code 1 \
   --python versions/current/artwork/export-object.py -- /path/to/study.glb
 ```
 
-`lettering.py` converts Space Grotesk from the repository's installed
-Fontsource dependency. Run with FontTools and brotli:
+`lettering.py` converts the same Chivo Latin variable font that Fair Comet
+uses in its CSS. The file comes from `@fontsource-variable/chivo@5.3.0`.
+Run with FontTools and brotli:
 
 ```sh
 uv run --no-project --with fonttools --with brotli python \
-  versions/current/artwork/lettering.py \
-  node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2 \
-  versions/current/public/assets/3d/space-grotesk-outline.json
+  versions/fair-comet/artwork/lettering.py \
+  versions/fair-comet/src/styles/fonts/chivo-latin-wght-normal.woff2 \
+  versions/fair-comet/public/assets/3d/chivo-outline.json
 ```
 
-The objects and scene designs are original. Space Grotesk is redistributed
-under the [SIL Open Font License](SPACE-GROTESK-OFL.txt).
+The objects and scene designs are original. Chivo is redistributed under the
+[SIL Open Font License](../public/assets/chivo-OFL.txt).
 
 ## Working press
 
@@ -162,7 +163,7 @@ carrier seats one of the five quotes on each stop. The company register uses
 the current company marks and names on its 3D plates. The dispatch rack is used
 at the entrance to the resource library and the service catalog.
 
-The published type assets use Space Grotesk outlines. Generate the separate
-500-weight reading outline with the optional weight argument to
-`lettering.py`. The company artwork uses separate geometry and color sampling,
-so sampling the height field leaves the original marks legible.
+The published type assets use Chivo outlines. Generate `chivo-reading.json`
+with the optional `500` weight argument to `lettering.py`. The company artwork
+uses separate geometry and color sampling, so sampling the height field leaves
+the original marks legible.
