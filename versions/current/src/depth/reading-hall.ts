@@ -43,7 +43,7 @@ export async function prepareReadingHall(
   signal: AbortSignal,
   motion: MotionPreference,
 ) {
-  const type = await openProofType(0x4f1b21);
+  const type = await openProofType(0x742831);
   if (signal.aborted) {
     type.dispose();
     return;
