@@ -18,6 +18,7 @@ on:
           - two-shards
           - shared-build
           - fully-parallel
+          - weighted-arm64
 permissions:
   contents: read
 concurrency:
@@ -49,7 +50,7 @@ jobs:
         with:
           args: -color
   browser-tests:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.benchmark == 'weighted-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     container: mcr.microsoft.com/playwright:v1.63.0-noble
     strategy:
       fail-fast: false
@@ -96,7 +97,7 @@ jobs:
         with:
           path: dist
           key: ${{ steps.test-site.outputs.cache-primary-key }}
-      - run: xvfb-run -a npm test -- --workers=3 --shard=${{ matrix.shard }}/18
+      - run: xvfb-run -a npm test -- --workers=2 --shard=${{ matrix.shard }}/18
         env:
           PW_BALANCED_SHARDS: "1"
           PW_PREBUILT_DIST: "1"
@@ -126,7 +127,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   pages-artifact:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.benchmark != 'weighted-arm64'
     runs-on: ubuntu-latest
     container: mcr.microsoft.com/playwright:v1.63.0-noble
     steps:
@@ -327,14 +328,15 @@ jobs:
           SHARD_RESULT: ${{ needs.browser-tests.result }}
           LINT_RESULT: ${{ needs.lint.result }}
           PAGES_RESULT: ${{ needs.pages-artifact.result }}
+          REQUIRE_PAGES: ${{ github.ref == 'refs/heads/main' && inputs.benchmark != 'weighted-arm64' }}
         run: |
           test "$SHARD_RESULT" = success
           test "$LINT_RESULT" = success
-          if test "$GITHUB_REF" = refs/heads/main; then
+          if test "$REQUIRE_PAGES" = true; then
             test "$PAGES_RESULT" = success
           fi
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.benchmark != 'weighted-arm64'
     needs: verify
     runs-on: ubuntu-latest
     permissions:

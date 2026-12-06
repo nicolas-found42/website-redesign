@@ -57,13 +57,17 @@ export default class BalanceCiShards {
     if (!shared.length) throw new Error("No shards remain for shared tests.");
     for (const group of remaining.sort((a, b) => b.seconds - a.seconds)) {
       const project = group.tests[0].parent.project().name;
-      // A browser can run only one test per shard at a time. Balance its lane
-      // first, then prefer the smaller total when two lanes have the same load.
-      const next = shared.reduce((a, b) => {
-        const difference =
-          (a.byProject.get(project) ?? 0) - (b.byProject.get(project) ?? 0);
-        return (difference || a.seconds - b.seconds) <= 0 ? a : b;
-      });
+      // Each Playwright project can occupy one worker. A job's minimum runtime
+      // is its longest project workload or total work divided by available workers.
+      const score = (job) =>
+        Math.max(
+          (job.seconds + group.seconds) / config.workers,
+          (job.byProject.get(project) ?? 0) + group.seconds,
+          ...job.byProject.values(),
+        );
+      const next = shared.reduce((a, b) =>
+        (score(a) - score(b) || a.seconds - b.seconds) <= 0 ? a : b,
+      );
       next.tests.push(...group.tests);
       next.seconds += group.seconds;
       next.byProject.set(

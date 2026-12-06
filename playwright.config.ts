@@ -51,6 +51,7 @@ export default defineConfig({
     // engine, so they run once instead of once per browser.
     {
       name: "unit",
+      ...(process.env.PW_BALANCED_SHARDS ? { workers: 1 } : {}),
       testMatch: /(?:render|submission-service|versions)\.spec\.ts/,
     },
     // The one-scene flights run on Chromium only: software-rendered 3D across
