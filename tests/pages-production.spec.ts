@@ -149,6 +149,7 @@ for (const destination of destinations) {
 }
 
 test("static GitHub Pages returns its own missing page [production]", async ({
+  browser,
   page,
   request,
 }) => {
@@ -170,6 +171,30 @@ test("static GitHub Pages returns its own missing page [production]", async ({
     "This destination is not part of the Found42 preview.",
   );
   expect(missingHtml).toContain('data-current-entry="missing"');
+
+  const noScript = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 320, height: 640 },
+  });
+  try {
+    const fairComet = "http://127.0.0.1:4179/website-redesign/fair-comet/";
+    const fallback = await noScript.newPage();
+    await fallback.goto(fairComet + "resources/");
+    await fallback.mouse.move(160, 320);
+    await fallback.mouse.wheel(0, 800);
+    await expect
+      .poll(() => fallback.evaluate(() => scrollY))
+      .toBeGreaterThan(0);
+    await fallback.goto(fairComet + "404.html");
+    await expect(
+      fallback.getByRole("heading", { name: "Page not found" }),
+    ).toBeVisible();
+    await expect(
+      fallback.getByRole("link", { name: "Back to the redesign hub" }),
+    ).toHaveAttribute("href", "/website-redesign/");
+  } finally {
+    await noScript.close();
+  }
 });
 
 test("browser Back and Forward restore the live destination scene [production]", async ({

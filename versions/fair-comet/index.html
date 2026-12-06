@@ -142,11 +142,12 @@
     <noscript>
       <style>
         /* Without scripts the prerendered page itself is the readable site. */
-        #current-entry {
-          display: none;
+        html:has(#current-entry:not([hidden], [data-current-entry="missing"])),
+        body:has(#current-entry:not([hidden], [data-current-entry="missing"])) {
+          overflow: visible;
         }
-        #current-entry [data-entry-actions] {
-          display: block;
+        #current-entry:not([data-current-entry="missing"]) {
+          display: none;
         }
         #current-entry img:not([data-entry-decoded]) {
           visibility: visible;
