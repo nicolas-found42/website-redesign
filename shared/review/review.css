@@ -295,7 +295,6 @@ button:disabled {
   margin: 0;
   padding: 0;
   border: 0;
-  border-left: 1px solid var(--line);
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font);
@@ -312,9 +311,14 @@ button:disabled {
 
 .panel.dock-left {
   inset: 0 auto 0 0;
-  border-left: 0;
-  border-right: 1px solid var(--line);
   box-shadow: 16px 0 40px rgb(0 0 0 / 14%);
+}
+
+@media (forced-colors: active) {
+  .panel {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
 }
 
 .panel::backdrop {

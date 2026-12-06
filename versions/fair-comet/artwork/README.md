@@ -35,7 +35,7 @@ Run with FontTools and brotli:
 ```sh
 uv run --no-project --with fonttools --with brotli python \
   versions/fair-comet/artwork/lettering.py \
-  versions/fair-comet/src/styles/fonts/chivo-latin-wght-normal.woff2 \
+  node_modules/@fontsource-variable/chivo/files/chivo-latin-wght-normal.woff2 \
   versions/fair-comet/public/assets/3d/chivo-outline.json
 ```
 

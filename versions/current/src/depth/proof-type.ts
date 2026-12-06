@@ -25,7 +25,7 @@ export async function openProofType() {
   const [display, running] = await Promise.all([
     loadLettering(),
     new FontLoader()
-      .loadAsync(sitePath("assets/3d/space-grotesk-reading.json"))
+      .loadAsync(sitePath("assets/3d/chivo-reading.json"))
       .catch(() => undefined),
   ]);
   // The Latin subset has no arrow. Draw the stock navigation mark as a real die.

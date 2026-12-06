@@ -8,10 +8,10 @@
  * else. The licences travel with the built assets in `public/assets/`.
  */
 @font-face {
-  font-family: "Space Grotesk Variable";
+  font-family: "Chivo Variable";
   font-style: normal;
-  font-weight: 300 700;
-  src: url("@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2")
+  font-weight: 100 900;
+  src: url("@fontsource-variable/chivo/files/chivo-latin-wght-normal.woff2")
     format("woff2-variations");
   font-display: swap;
   unicode-range:
