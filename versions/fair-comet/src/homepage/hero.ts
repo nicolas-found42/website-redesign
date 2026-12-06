@@ -1,4 +1,4 @@
-import { claudeGloss, destinationRegister } from "../content";
+import { claudeGloss } from "../content";
 import { arrow, icon } from "../icons";
 import { sitePath } from "../paths";
 import { dispatchLinks, pressStage } from "../depth/press-markup";
@@ -23,7 +23,7 @@ export function hero() {
    <p class="lead hero-lead" data-press-copy="lead">Found42 helps non-technical teams use AI in the work they already own. We train people how to create and use Claude Skills tailored to their roles, and automate repeatable work while judgment stays with your team.</p>
    <p class="note--plain hero-gloss" data-press-copy="gloss">${claudeGloss}</p>
    <div class="hero-actions">
-    <a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact" data-press-key="contact" data-press-controls="strike">Talk to us ${icon("right")}</a>
+    <a class="action" href="#contact" data-press-key="contact" data-press-controls="strike">Talk to us ${icon("right")}</a>
     <a class="action action--ghost" href="${sitePath("resources/")}" data-press-key="resources" data-press-controls="strike">Explore free resources ${arrow}</a>
    </div>
   </div>

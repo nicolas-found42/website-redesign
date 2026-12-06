@@ -18,6 +18,7 @@ export type StationId =
   | "industries"
   | "editorial"
   | "registration"
+  | "scorecard"
   | "archive";
 
 export interface StationSpec {
@@ -25,34 +26,49 @@ export interface StationSpec {
   /** File under `assets/3d`; chapter models ship a portrait layout too. */
   file: string;
   layouts: boolean;
-  /** Grid cell in the world; see `cellSize`. */
-  cell: readonly [number, number];
+  /** Position in the shared workshop, in authored scene units. */
+  position: readonly [number, number];
   /** Lit by a baked light map under the foundry rig rather than the plain rig. */
   baked?: boolean;
-  /** Reading bays are the machines page content is docked against. */
-  bay?: boolean;
   /** Wider screens show the landscape camera cropped by this aspect divisor. */
   landscapeAspect?: number;
 }
 
-export const cellSize = { x: 86, z: 74 } as const;
+export const floorY = -0.18;
+export const workshop = {
+  left: -26,
+  right: 112,
+  back: -17,
+  front: 80,
+  ceiling: 19,
+} as const;
 
 const table: StationSpec[] = [
-  { id: "foundry", file: "foundry", layouts: true, cell: [0, 0], baked: true },
-  { id: "briefing", file: "briefing", layouts: true, cell: [1, 0] },
-  { id: "company", file: "company-register", layouts: false, cell: [2, 0] },
+  {
+    id: "foundry",
+    file: "foundry",
+    layouts: true,
+    position: [0, 0],
+    baked: true,
+  },
+  { id: "briefing", file: "briefing", layouts: true, position: [41, 0] },
+  {
+    id: "company",
+    file: "company-register",
+    layouts: false,
+    position: [65, 0],
+  },
   {
     id: "audience",
     file: "audience-workbench",
     layouts: false,
-    cell: [3, 0],
-    bay: true,
+    position: [79, 0],
   },
   {
     id: "service-floor",
     file: "service-floor",
     layouts: true,
-    cell: [3, 1],
+    position: [28, 28],
     baked: true,
     landscapeAspect: 2.03,
   },
@@ -60,42 +76,45 @@ const table: StationSpec[] = [
     id: "testimonials",
     file: "testimonial-carousel",
     layouts: false,
-    cell: [2, 1],
+    position: [93, 0],
   },
   {
     id: "dispatch",
     file: "dispatch-rack",
     layouts: false,
-    cell: [1, 1],
-    bay: true,
+    position: [63, 28],
   },
-  { id: "consultation", file: "consultation", layouts: true, cell: [0, 1] },
-  { id: "departure", file: "departure", layouts: true, cell: [0, 2] },
-  { id: "services", file: "services", layouts: true, cell: [1, 2] },
-  { id: "industries", file: "industries", layouts: true, cell: [2, 2] },
-  { id: "editorial", file: "editorial", layouts: true, cell: [3, 2] },
+  {
+    id: "consultation",
+    file: "consultation",
+    layouts: true,
+    position: [0, 28],
+  },
+  { id: "departure", file: "departure", layouts: true, position: [0, 56] },
+  { id: "services", file: "services", layouts: true, position: [28, 56] },
+  { id: "industries", file: "industries", layouts: true, position: [58, 56] },
+  { id: "editorial", file: "editorial", layouts: true, position: [90, 56] },
   {
     id: "registration",
     file: "registration-bridge",
     layouts: false,
-    cell: [0, 3],
-    bay: true,
+    position: [77, 28],
   },
   {
     id: "archive",
     file: "archive-machine",
     layouts: false,
-    cell: [1, 3],
-    bay: true,
+    position: [89, 28],
+  },
+  {
+    id: "scorecard",
+    file: "archive-machine",
+    layouts: false,
+    position: [101, 28],
   },
 ];
 
 export const stationSpecs = new Map(table.map((spec) => [spec.id, spec]));
-
-export function stationOrigin(id: StationId) {
-  const [x, z] = stationSpecs.get(id)!.cell;
-  return { x: x * cellSize.x, z: z * cellSize.z };
-}
 
 /** Camera times in the foundry's one authored shot, as the page hash names them. */
 export const foundryShots = {
@@ -113,6 +132,13 @@ export const floorAnchors = [
   "service-product",
 ] as const;
 
+export function serviceBay(time: number) {
+  return Math.max(
+    0,
+    floorStops.findIndex((stop) => stop === time),
+  );
+}
+
 /** Where in the world a page room stands and how the camera frames it. */
 export interface Placement {
   station: StationId;
@@ -123,6 +149,7 @@ export interface Placement {
 const bayFor: Record<string, StationId> = {
   audience: "audience",
   registration: "registration",
+  scorecard: "scorecard",
   dispatch: "dispatch",
 };
 

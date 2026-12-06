@@ -1,5 +1,4 @@
 import { sitePath } from "../paths";
-import { destinationRegister } from "../content";
 
 const directoryRoutes = [
   ["resources", "Free resources", "resources/"],
@@ -26,7 +25,7 @@ export function directoryNavigation() {
           `<a href="${sitePath(path)}" data-world-key="directory-${key}">${name}</a>`,
       )
       .join("")}
-    <a href="${destinationRegister.liveInquiry}" data-dialog="contact" data-world-key="directory-contact">Talk to us</a>
+    <a href="#contact" data-world-key="directory-contact">Talk to us</a>
     <a href="${sitePath("../")}" data-world-key="directory-versions">All versions</a>
     <a href="${sitePath()}" data-world-key="directory-home">Found42 home</a>
   </nav>`;
@@ -66,5 +65,5 @@ export function dispatchLinks(home: boolean) {
   <a href="${sitePath("resources/#toolkit")}" data-press-key="toolkit" data-press-controls="dispatch">C-Level AI Toolkit</a>
   <a href="${sitePath("resources/#playbook")}" data-press-key="playbook" data-press-controls="dispatch">AI Failure Modes Playbook</a>
   <a href="${sitePath("resources/#starter-files")}" data-press-key="library" data-press-controls="dispatch">Claude skill packages</a>
-  <a href="${sitePath("resources/#course")}" data-press-key="course" data-press-controls="dispatch">Strategic Advisor lesson</a>`;
+  <a href="${sitePath("resources/#course")}" data-press-key="course" data-press-controls="dispatch">Strategic Advisor</a>`;
 }

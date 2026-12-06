@@ -1,4 +1,4 @@
-import { destinationRegister, services } from "../content";
+import { services } from "../content";
 import { sitePath } from "../paths";
 import { directoryKeys } from "../depth/press-markup";
 
@@ -17,7 +17,7 @@ export function servicesSection() {
         <img alt="" src="${sitePath("assets/3d/service-floor-landscape.webp")}" loading="lazy">
       </picture>
       ${services.map((service, index) => `<button type="button" data-floor-select aria-controls="service-${serviceIds[index]}" aria-pressed="${index === 0}">${service.title}</button>`).join("")}
-      ${services.map((service, index) => `<a href="${destinationRegister.liveInquiry}" data-floor-contact="${contactKeys[index]}" data-floor-for="${index}" data-dialog="contact" data-service="${service.title}" data-interest="${service.inquiryInterest}" data-contact="${service.inquiryContext}">Talk to us about ${service.title.toLowerCase()}</a>`).join("")}
+      ${services.map((service, index) => `<a href="#contact" data-floor-contact="${contactKeys[index]}" data-floor-for="${index}" data-service="${service.title}" data-interest="${service.inquiryInterest}" data-contact="${service.inquiryContext}">Talk to us about ${service.title.toLowerCase()}</a>`).join("")}
       ${directoryKeys()}
     </div>
     <div class="scene-transcript">

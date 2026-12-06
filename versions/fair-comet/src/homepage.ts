@@ -6,7 +6,7 @@ import { hero } from "./homepage/hero";
 import { resourcesSection } from "./homepage/resources";
 import { servicesSection } from "./homepage/services";
 import { audiencesSection } from "./homepage/audiences";
-import { companiesSection } from "./homepage/companies";
+import { companiesSection, mountCompanyRegister } from "./homepage/companies";
 import { founderSection } from "./homepage/founder";
 import {
   mountTestimonials,
@@ -52,7 +52,7 @@ export function mountHomepage(
 
 /**
  * Renders a page's markup into `root` and wires what every page shares — the
- * dialogs and forms, the testimonial carousel — and mounts the one world that
+ * scorecard, the testimonial carousel — and mounts the one world that
  * every page lives in. Returns a disposer for all of it.
  */
 export function mountPage(
@@ -65,6 +65,7 @@ export function mountPage(
 
   const disposers = [
     mountInteractions(root),
+    mountCompanyRegister(root),
     mountAtlas(root, motionPreference, {
       render: (route) => (route ? renderPage(route) : renderHomepage()),
     }),
@@ -72,9 +73,8 @@ export function mountPage(
   let testimonials: (() => void) | undefined;
   function refreshContent() {
     testimonials?.();
-    testimonials = root.querySelector("#testimonials")
-      ? mountTestimonials(root)
-      : undefined;
+    const section = root.querySelector<HTMLElement>("#testimonials");
+    testimonials = section ? mountTestimonials(section) : undefined;
   }
   refreshContent();
   root.addEventListener("foundryroutechange", refreshContent);

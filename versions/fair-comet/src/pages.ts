@@ -7,7 +7,6 @@ import {
   claudeGloss,
   industryFounder,
   services,
-  destinationRegister,
 } from "./content";
 import { previewNotice, siteHeader, siteFooter } from "./homepage/chrome";
 import { inquirySection } from "./homepage/inquiry";
@@ -89,7 +88,7 @@ const opening = (
     registration
       ? `<section id="registration" class="opening-ledger reading-world" data-reading-hall data-reading-machine="registration" aria-label="Registration">
           ${directoryKeys()}
-          <div class="opening-copy" data-reading-leaf>${sectionLabel(label)}<h2 class="display">${title}</h2>${lead(registration.body)}<a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a><div class="opening-links">${registration.links}</div></div>
+          <div class="opening-copy" data-reading-leaf>${sectionLabel(label)}<h2 class="display">${title}</h2>${lead(registration.body)}<a class="action" href="#contact">Talk to our team&nbsp;→</a><div class="opening-links">${registration.links}</div></div>
         </section>`
       : ""
   }`;
@@ -98,31 +97,51 @@ const opening = (
 /** Deliver the original skill archives without requiring an email or Drive access. */
 function resourceMaterials(id: string) {
   if (id === "library")
-    return `<div id="starter-files" class="wrap resource-materials"><div class="starter-grid">${starterSkills.map((skill) => `<article data-reading-leaf><h3>${skill.title}</h3><p>${skill.description}</p><a class="link" href="${sitePath(`resources/skills/${skill.file}`)}" download="${skill.file}">Download ${skill.title.toLowerCase()} skill&nbsp;→</a></article>`).join("")}</div><p class="note--plain" data-reading-leaf>These are Claude custom skill packages. Upload the .skill file using Claude’s custom skill settings, then configure it for your work and review its outputs. A Claude account with custom skills enabled is required. See <a class="link" href="https://support.claude.com/en/articles/12512198-how-to-create-custom-skills">Claude’s custom skill instructions</a>.</p></div>`;
+    return `<div id="starter-files" class="wrap resource-materials"><div class="starter-grid">${starterSkills.map((skill) => `<article data-reading-leaf><h3>${skill.title}</h3><p>${skill.description}</p><a class="link" href="${sitePath(`resources/skills/${skill.file}`)}" download="${skill.file}">Download ${skill.title.toLowerCase()} skill&nbsp;→</a></article>`).join("")}</div><p class="note--plain" data-reading-leaf>These are Claude custom skill packages. Upload the .skill file using Claude’s custom skill settings, then configure it for your work and review its outputs. A Claude account with custom skills enabled is required.</p></div>`;
   if (id === "course")
-    return `<div class="wrap resource-materials" data-reading-leaf><h3>Set up your advisor</h3><p>The package includes a context template and scenario prompts. Fill in references/my-context-template.md and save it as references/my-context.md to calibrate the advisor to your role, organization and priorities. Keep confidential context in your own copy.</p><a class="link" href="${sitePath("resources/skills/strategic-advisor.skill")}" download="strategic-advisor.skill">Download the strategic advisor skill&nbsp;→</a></div>`;
+    return `<div id="advisor-setup" class="wrap resource-materials" data-reading-leaf><h3>Set up your advisor</h3><p>The package includes a context template and scenario prompts. Fill in references/my-context-template.md and save it as references/my-context.md to calibrate the advisor to your role, organization and priorities. Keep confidential context in your own copy.</p><a class="link" href="${sitePath("resources/skills/strategic-advisor.skill")}" download="strategic-advisor.skill">Download the strategic advisor skill&nbsp;→</a></div>`;
   return "";
 }
+function toolkitExercises() {
+  return `<div class="toolkit-exercises">
+    <p>LexyAI is considering buying DocuWyze AI. Use the same fictional acquisition for all three exercises.</p>
+    <ol>
+      <li><details><summary>Personalize the briefing.</summary><p>Ask for an executive summary with a decision, two supporting facts and one uncertainty. Give an example of how you write.</p></details></li>
+      <li><details><summary>Convene an advisory board.</summary><p>Ask for separate operating, finance and customer perspectives. Record the disagreement you would investigate first.</p></details></li>
+      <li><details><summary>Rehearse the negotiation.</summary><p>Role-play a counterpart with a different priority. Ask a clarifying question before proposing a concession.</p></details></li>
+    </ol>
+  </div>`;
+}
+
 function resourcesPage() {
   return (
     opening("Free resources", "Start with the work.", {
-      body: "Five free resources to explore: a readiness check, workshop materials, a published playbook request, four Claude skill packages and a Strategic Advisor lesson.",
+      body: "Five free resources to explore: a readiness check, executive practice exercises, a failure-modes preview, four Claude skill packages and a Strategic Advisor setup guide.",
       links:
         '<a class="link" href="#scorecard">Take the AI Readiness Scorecard&nbsp;→</a>',
     }) +
-    `<section id="scorecard" class="wrap band readiness-bay" data-reading-hall data-reading-machine="scorecard"><div class="content-split scorecard-split"><div class="scorecard-intro" data-reading-leaf><p class="note section-label">AI Readiness Scorecard</p><h2 class="display">How ready are you to get real work done with AI?</h2><p>Answer 18 quick questions about how you use AI today. You'll get a personal report showing your readiness stage, what's holding you back, and the changes that would get AI doing more of your work.</p><p>Your report includes an overall score, your readiness stage, five area results and practical next steps. Read it here and download a PDF.</p><p class="note--plain">No email required. Name and role are optional. Answers stay on this page and nothing is sent or saved by the site.</p></div><div id="scorecard-app" class="assessment scorecard" role="group" aria-label="AI Readiness Scorecard"><noscript><p class="assessment-body">Turn on JavaScript to answer the scorecard and generate your personal report and PDF in your browser. You can still explore the free resources below.</p></noscript></div></div><details class="workflow-preview" data-workflow-tray><summary>Try the four-question workflow preview · No email required</summary><p>From the redesign prototype: test one workflow against repetition, output clarity, review safety and frequency. It is separate from the AI Readiness Scorecard above, which looks at your AI use across five areas rather than one workflow.</p><div id="assessment" class="assessment" aria-label="Workflow preview"><noscript><p class="assessment-body">Turn on JavaScript to answer the four questions and see your result.</p></noscript></div></details></section>` +
+    `<section id="scorecard" class="wrap band readiness-bay" data-reading-hall data-reading-machine="scorecard"><div class="content-split scorecard-split"><div class="scorecard-intro" data-reading-leaf><h2 class="display">AI Readiness Scorecard</h2><details class="scorecard-details"><summary>Report and privacy</summary><p>The questions show how ready you are to get real work done with AI. Your report gives your readiness stage, an overall score, five area results and practical next steps. Read it here or download a PDF.</p><p class="note--plain">No email required. Name and role are optional. Answers stay in this tab and nothing is sent or saved by the site.</p></details></div><div id="scorecard-app" class="assessment scorecard" role="group" aria-label="AI Readiness Scorecard"><noscript><p class="assessment-body">Turn on JavaScript to answer the scorecard and generate your personal report and PDF in your browser. You can still explore the free resources below.</p></noscript></div></div><details class="workflow-preview" data-workflow-tray><summary>Try the four-question workflow preview · No email required</summary><p>From the redesign prototype: test one workflow against repetition, output clarity, review safety and frequency. It is separate from the AI Readiness Scorecard above, which looks at your AI use across five areas rather than one workflow.</p><div id="assessment" class="assessment" aria-label="Workflow preview"><noscript><p class="assessment-body">Turn on JavaScript to answer the four questions and see your result.</p></noscript></div></details></section>` +
     `<div id="resource-rack" class="reading-world" data-reading-hall data-reading-machine="dispatch">${directoryKeys()}` +
     resources
       .filter((resource) => resource.id !== "scorecard")
       .map((resource) => {
-        const access =
-          resource.id === "playbook"
-            ? `<a class="link" href="${resource.href}">${resource.action}&nbsp;→</a><p class="note--plain">The published playbook is requested on found42.com. Its form asks for your email, LinkedIn profile and a human check.</p>`
-            : `<a class="link" href="${resource.href}">${resource.action}&nbsp;→</a>`;
-        return `<section id="${resource.id}" class="resource-detail"><div class="wrap content-split"><div data-reading-leaf><h2 class="display">${resource.title}</h2><p>${resource.description}</p><a class="link" href="${destinationRegister.liveInquiry}" data-dialog="contact" data-interest="${resource.title}">Want this tailored? Talk to us&nbsp;→</a></div><div class="resource-access" data-reading-leaf><h3>${resource.outcome}</h3><p class="note--plain">${resource.gate}</p>${access}</div></div>${resourceMaterials(resource.id)}</section>`;
+        if (resource.id === "toolkit")
+          return `<section id="toolkit" class="resource-detail" aria-labelledby="toolkit-title">
+            <h2 id="toolkit-title" class="display">${resource.title}</h2>
+            ${toolkitExercises()}
+            <div class="form-actions"><a class="link" href="${sitePath("services/#track-c-level-ai")}">Explore C-Level AI training&nbsp;→</a><a class="link" href="#contact" data-interest="${resource.title}">Talk to us about the workshop&nbsp;→</a></div>
+          </section>`;
+        const href =
+          "href" in resource
+            ? resource.href.startsWith("#")
+              ? resource.href
+              : sitePath(resource.href)
+            : sitePath("services/#track-c-level-ai");
+        const access = `<a class="link" href="${href}">${resource.action}&nbsp;→</a>`;
+        return `<section id="${resource.id}" class="resource-detail"><div class="wrap content-split"><div data-reading-leaf><h2 class="display">${resource.title}</h2><p>${resource.description}</p><a class="link" href="#contact" data-interest="${resource.title}">Want this tailored? Talk to us&nbsp;→</a></div><div class="resource-access" data-reading-leaf><h3>${resource.outcome}</h3><p class="note--plain">${resource.gate}</p>${access}</div></div>${resourceMaterials(resource.id)}</section>`;
       })
       .join("") +
-    `<section class="wrap band closing-band" data-reading-leaf><h2 class="display">A pattern is a starting point.</h2><p>For publicly available workshop materials, explore the <a class="link" href="${destinationRegister.toolkit}">C-Level AI Toolkit&nbsp;→</a>: video, slides, fictional practice cases and custom GPT links. Its practice advisors are custom GPTs, so they need a ChatGPT account. The toolkit’s custom GPT exercises are separate from the Claude skill packages above.</p><p class="lead">Bespoke work adapts it to your responsibilities, source documents and company’s quality standard. Your expertise supplies the context.</p><a class="link" href="${sitePath("services/#tracks")}">Explore training and services&nbsp;→</a></section></div>` +
+    `<section class="wrap band closing-band" data-reading-leaf><h2 class="display">A pattern is a starting point.</h2><p>Use the <a class="link" href="#toolkit">C-Level AI Toolkit&nbsp;→</a> to rehearse a decision before applying the method to your own work.</p><p class="lead">Bespoke work adapts it to your responsibilities, source documents and company’s quality standard. Your expertise supplies the context.</p><a class="link" href="${sitePath("services/#tracks")}">Explore training and services&nbsp;→</a></section></div>` +
     inquirySection()
   );
 }
@@ -228,7 +247,7 @@ function industryPage(key: keyof typeof industries) {
     ${directoryKeys()}
     <div class="wrap archive-intro" data-reading-leaf>
       ${sectionLabel(d.name)}${lead(d.intro)}<p class="note">${d.aside}</p><h2 class="heading-h3">${d.asideTitle}</h2>${d.asideBody ? `<p>${d.asideBody}</p>` : ""}
-      <a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a>
+      <a class="action" href="#contact">Talk to our team&nbsp;→</a>
     </div>
     <section id="industry-work" class="band on-ink" data-ground="ink">
       <div class="wrap">
@@ -260,7 +279,7 @@ function aboutPage() {
           position: 1,
         }),
     }) +
-    `<div id="about-archive" class="reading-world" data-reading-hall>${directoryKeys()}<div class="wrap archive-intro" data-reading-leaf>${sectionLabel("Who we are")}${lead(introduction)}<p>${purpose}</p><a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a></div><section id="founder" class="wrap band biography"><figure class="portrait" data-reading-leaf><img src="${sitePath("assets/richard-achee.png")}" alt="Richard Achée, Founder and CEO of Found42" width="750" height="750"><figcaption class="note">Richard Achée, Founder and CEO</figcaption></figure><div data-reading-leaf>${sectionLabel("Founder and CEO")}<h2 class="display">Richard Achée</h2><p>${biography[0]}</p><ul class="scope-list">${biography
+    `<div id="about-archive" class="reading-world" data-reading-hall>${directoryKeys()}<div class="wrap archive-intro" data-reading-leaf>${sectionLabel("Who we are")}${lead(introduction)}<p>${purpose}</p><a class="action" href="#contact">Talk to our team&nbsp;→</a></div><section id="founder" class="wrap band biography"><figure class="portrait" data-reading-leaf><img src="${sitePath("assets/richard-achee.png")}" alt="Richard Achée, Founder and CEO of Found42" width="750" height="750"><figcaption class="note">Richard Achée, Founder and CEO</figcaption></figure><div data-reading-leaf>${sectionLabel("Founder and CEO")}<h2 class="display">Richard Achée</h2><p>${biography[0]}</p><ul class="scope-list">${biography
       .slice(1, 4)
       .map((t) => `<li>${t}</li>`)
       .join("")}</ul>${biography
@@ -304,7 +323,7 @@ function blogPage() {
             .join(""),
       },
     ) +
-    `<section id="essays" class="wrap band essay-list" data-reading-hall aria-label="Essay excerpts">${directoryKeys()}<div class="archive-intro" data-reading-leaf><p class="note">Operator notes</p>${lead(blogLead)}<p>Three method excerpts from Found42’s existing essay drafts. No newsletter subscription is available yet.</p><a class="action" href="${destinationRegister.liveInquiry}" data-dialog="contact">Talk to our team&nbsp;→</a></div>${essays.map((essay, index) => `<article id="essay-${index + 1}" data-proof-panel><p class="note">Draft excerpt</p><div><h2>${essay.title}</h2><p>${essay.description}</p><details class="essay-body"><summary>Read ${essay.title.toLowerCase()}</summary>${essay.sections.map((section) => `<section><h3>${section.title}</h3>${section.paragraphs.map((paragraph) => `<p>${paragraph}</p>`).join("")}</section>`).join("")}</details></div></article>`).join("")}<p class="note--plain">Selected method sections from existing Found42 drafts, edited for this preview. Full articles await editorial review.</p><a class="link" href="${sitePath("resources/#scorecard")}">Start the AI Readiness Scorecard&nbsp;→</a></section>`
+    `<section id="essays" class="wrap band essay-list" data-reading-hall aria-label="Essay excerpts">${directoryKeys()}<div class="archive-intro" data-reading-leaf><p class="note">Operator notes</p>${lead(blogLead)}<p>Three method excerpts from Found42’s existing essay drafts. No newsletter subscription is available yet.</p><a class="action" href="#contact">Talk to our team&nbsp;→</a></div>${essays.map((essay, index) => `<article id="essay-${index + 1}" data-proof-panel><p class="note">Draft excerpt</p><div><h2>${essay.title}</h2><p>${essay.description}</p><details class="essay-body"><summary>Read ${essay.title.toLowerCase()}</summary>${essay.sections.map((section) => `<section><h3>${section.title}</h3>${section.paragraphs.map((paragraph) => `<p>${paragraph}</p>`).join("")}</section>`).join("")}</details></div></article>`).join("")}<p class="note--plain">Selected method sections from existing Found42 drafts, edited for this preview. Full articles await editorial review.</p><a class="link" href="${sitePath("resources/#scorecard")}">Start the AI Readiness Scorecard&nbsp;→</a></section>`
   );
 }
 export function renderPage(route: string) {

@@ -11,21 +11,21 @@ const resourceLink = (resource: PublicResource) => {
   const href =
     resource.id === "scorecard"
       ? sitePath("resources/#scorecard")
-      : resource.href;
+      : sitePath("resources/#toolkit");
   return `<a class="link" href="${href}">${resource.action}&nbsp;→</a>`;
 };
 
 const resourceCard = (resource: PublicResource) => `
   <article class="resource material-card" data-reading-leaf>
    <h3>${resource.title}</h3>
-   <p class="body">${resource.id === "scorecard" ? "Assess your AI use, data practices and workflow readiness before deciding where to focus." : "Workshop video, slides, practice cases and custom GPT links built for executive AI practice."}</p>
-   <p class="note--plain access">${resource.id === "scorecard" ? "18 quick questions · Personal report and PDF · No email required" : "Public page · Some links need a ChatGPT account"}</p>
+   <p class="body">${resource.id === "scorecard" ? "Assess your AI use, data practices and workflow readiness before deciding where to focus." : "Rehearse an executive decision with a fictional workshop brief."}</p>
+   <p class="note--plain access">${resource.id === "scorecard" ? "18 quick questions · Personal report and PDF · No email required" : "Three executive practice exercises"}</p>
    ${resourceLink(resource)}
   </article>`;
 
 /**
  * Start Here: a deliberately short preview of useful first steps. The scorecard
- * runs on the full Resources page; the public toolkit opens its verified source.
+ * runs on the full Resources page; the toolkit opens the practice exercises in the resource rack.
  */
 export function resourcesSection() {
   return `<section id="resources" class="band wrap resources" aria-labelledby="resources-title">
