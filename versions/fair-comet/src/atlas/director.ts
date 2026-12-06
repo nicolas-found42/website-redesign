@@ -272,7 +272,7 @@ export function mountAtlas(
   }
 
   function frame() {
-    if (signal.aborted || !world || !width) return;
+    if (signal.aborted || !world || !width || (!opened && !active)) return;
     world.draw({
       pose: current,
       haze,
@@ -593,6 +593,8 @@ export function mountAtlas(
   }
 
   function failed() {
+    if (signal.aborted) return;
+    dispose();
     window.dispatchEvent(new Event("found42entryunavailable"));
   }
 
@@ -937,17 +939,22 @@ export function mountAtlas(
   void boot();
   syncSteps();
 
-  return () => {
+  function dispose() {
+    if (signal.aborted) return;
     lifecycle.abort();
     travelToken++;
     resize.disconnect();
     preview.dispose();
     shutter.reset();
     world?.dispose();
+    world = undefined;
     status.remove();
     steps.remove();
     directoryNav.remove();
     delete root.dataset.immersive;
     delete root.dataset.atlas;
-  };
+    delete root.dataset.sceneLive;
+  }
+
+  return dispose;
 }

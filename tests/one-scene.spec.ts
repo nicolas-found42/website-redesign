@@ -207,6 +207,17 @@ test.describe("one scene [production]", () => {
     await expect(
       review.getByRole("button", { name: "More review actions" }),
     ).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 360 });
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+    await expect(recovery).toBeVisible();
+    await expect(
+      page.locator("#app[data-scene-live], body > canvas"),
+    ).toHaveCount(0);
     await recovery
       .getByRole("link", { name: "Reload scene" })
       .click({ trial: true });
