@@ -29,6 +29,18 @@ export function snap(el: Element): Element {
   return outermostSvg(el) ?? el.closest(pointable) ?? el;
 }
 
+/** The same meaningful targets the pointer snaps to, within the visible room. */
+export function pageTargets(scope: ParentNode) {
+  return Array.from(
+    scope.querySelectorAll(`${pointable},${sections},figure,svg[role="img"]`),
+  ).filter(
+    (element) =>
+      !element.closest('[hidden], [inert], [aria-hidden="true"], .skip-link') &&
+      element.getClientRects().length > 0 &&
+      element.checkVisibility({ visibilityProperty: true }),
+  );
+}
+
 /**
  * The next enclosing element that is visibly bigger, skipping wrappers that
  * only repeat their child's box. Stops at the page's own bands.

@@ -107,9 +107,12 @@ for (const width of [320, 1366]) {
       timeout: 18_000,
     });
     await expect(departure.locator(".wrap")).toBeHidden();
+    const sceneHeight = await page
+      .locator("#app[data-immersive]")
+      .evaluate((app) => app.clientHeight);
     await expect(departure.locator("[data-press-stage]")).toHaveCSS(
       "height",
-      width === 320 ? "568px" : "900px",
+      `${sceneHeight}px`,
     );
     await expect(
       departure.getByRole("link", { name: "Contact Found42", exact: true }),
@@ -244,6 +247,15 @@ test("the testimonial carrier starts directly in its modeled room and keeps the 
     await next.click();
     await expect(room).toHaveAttribute("data-testimonial-index", "2");
     await expect(room).toHaveAttribute("data-testimonial-seated", "yes");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const seated = await next.evaluate((button) => {
+      button.click();
+      return button
+        .closest("#testimonials")
+        ?.getAttribute("data-testimonial-seated");
+    });
+    expect(seated).toBe("yes");
+    await expect(room).toHaveAttribute("data-testimonial-index", "3");
   } finally {
     allowModel();
   }
@@ -270,6 +282,19 @@ test("the company directory covers the modeled conveyor [production]", async ({
   await expect(strip).toHaveCSS("pointer-events", "none");
   await register.getByRole("button", { name: "Close directory" }).click();
   await expect(strip).toHaveCSS("pointer-events", "auto");
+  await latch.press("Enter");
+  await expect(
+    register.getByRole("button", { name: "Close directory" }),
+  ).toBeFocused();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(register).toHaveAttribute("data-company-still", "");
+  await expect(register.locator("[data-world-visible]")).toHaveCount(0);
+  const disclosure = register.locator(".company-directory summary");
+  await expect(disclosure).toBeFocused();
+  await disclosure.press("Enter");
+  await expect(
+    register.getByRole("link", { name: "Services", exact: true }),
+  ).toBeVisible();
 });
 
 for (const width of [320, 1366]) {

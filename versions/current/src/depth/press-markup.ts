@@ -15,20 +15,31 @@ const directoryRoutes = [
   ["blog", "Blog", "blog/"],
 ] as const;
 
+function directoryLinks() {
+  return `${directoryRoutes
+    .map(
+      ([key, name, path]) =>
+        `<a href="${sitePath(path)}" data-world-key="directory-${key}">${name}</a>`,
+    )
+    .join("")}
+    <a href="${destinationRegister.liveInquiry}" data-dialog="contact" data-world-key="directory-contact">Talk to us</a>
+    <a href="${sitePath("../")}" data-world-key="directory-versions">All versions</a>
+    <a href="${sitePath()}" data-world-key="directory-home">Found42 home</a>`;
+}
+
 export function directoryKeys() {
   return `<nav class="world-directory" data-world-directory aria-label="Found42 directory">
     <button type="button" data-world-key="directory">Site directory</button>
     <button type="button" data-world-key="directory-close">Close directory</button>
-    ${directoryRoutes
-      .map(
-        ([key, name, path]) =>
-          `<a href="${sitePath(path)}" data-world-key="directory-${key}">${name}</a>`,
-      )
-      .join("")}
-    <a href="${destinationRegister.liveInquiry}" data-dialog="contact" data-world-key="directory-contact">Talk to us</a>
-    <a href="${sitePath("../")}" data-world-key="directory-versions">All versions</a>
-    <a href="${sitePath()}" data-world-key="directory-home">Found42 home</a>
+    ${directoryLinks()}
   </nav>`;
+}
+
+export function stillDirectory() {
+  return `<details class="company-directory">
+    <summary>Site directory</summary>
+    <nav aria-label="Found42 directory">${directoryLinks()}</nav>
+  </details>`;
 }
 
 export function pressStage(chapter?: string) {

@@ -20,6 +20,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { castRoomCopy } from "./world-copy";
+import { styleModeledText } from "./modeled-text-colors";
 import { openWorldDirectory } from "./world-directory";
 import { sitePath } from "../paths";
 import { applyFoundryLight, loadFoundryLight } from "./foundry-light";
@@ -79,6 +80,9 @@ export async function preparePress(
       !/^(Ground|Room|Long_foundation|Back_wall)/.test(part.name);
     part.receiveShadow = true;
   });
+  if (asset === "foundry" || asset === "consultation") {
+    for (const material of styleModeledText(model)) materials.add(material);
+  }
   const closeScene = () => {
     for (const shape of geometry) shape.dispose();
     for (const material of materials) material.dispose();
@@ -277,8 +281,12 @@ export async function preparePress(
       );
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
+      // Foundry and the Services opening both have controls at the edges of
+      // the authored frame. Leave room for the whole row on portrait screens.
+      const portraitFit =
+        asset === "foundry" || asset === "services" ? 1.62 : 1.9;
       baseZoom = portrait
-        ? Math.min(1, camera.aspect * 1.9)
+        ? Math.min(1, camera.aspect * portraitFit)
         : Math.min(1, camera.aspect / (asset === "service-floor" ? 2.03 : 1.4));
       camera.updateProjectionMatrix();
     },

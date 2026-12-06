@@ -88,7 +88,13 @@
   color: #fff5df;
   text-shadow: 0 1px #2b1a12;
 }
-.folio-spread[data-folio] .exhibit button:is(:hover, [aria-pressed="true"]) {
+@media (hover: hover) {
+  .folio-spread[data-folio] .exhibit button:hover {
+    border-bottom-color: #601619;
+    background: #923534;
+  }
+}
+.folio-spread[data-folio] .exhibit button[aria-pressed="true"] {
   border-bottom-color: #601619;
   background: #923534;
 }
@@ -290,21 +296,13 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* Animate rim and key travel only. The text and its hit areas stay mounted. */
+/* Keep the short travel for the physical key press. */
 html[data-motion="on"] #app :is(.exhibit button, .opening-links a, .action) {
-  transition:
-    translate 140ms var(--ease-out),
-    background-color 200ms var(--ease-out),
-    box-shadow 140ms var(--ease-out);
+  transition: translate 150ms var(--ease-out);
 }
 html[data-motion="on"]
   #app
-  :is(.exhibit button, .opening-links a, .action):is(:hover, :focus-visible) {
-  translate: 0 -2px;
-}
-html[data-motion="on"]
-  #app
-  :is(.exhibit button, .opening-links a, .action):active {
+  :is(.exhibit button, .opening-links a, .action):not(:disabled):active {
   translate: 0 2px;
 }
 @media (forced-colors: active) {
@@ -343,8 +341,10 @@ html[data-motion="on"]
   text-align: center;
   font-weight: 700;
 }
-.folio-grip:hover {
-  background: #6c181e;
+@media (hover: hover) {
+  .folio-grip:hover {
+    background: #6c181e;
+  }
 }
 .folio-grip:focus-visible {
   outline-color: #a9dcff;

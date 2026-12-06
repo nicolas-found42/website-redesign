@@ -24,6 +24,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { sitePath } from "../paths";
+import type { MotionPreference } from "../motion-preference";
 import { openProofType } from "./proof-type";
 import { openWorldDirectory } from "./world-directory";
 import { openPortraitRelief } from "./portrait-relief";
@@ -39,6 +40,7 @@ const radians = Math.PI / 180;
 export async function prepareReadingHall(
   hall: HTMLElement,
   signal: AbortSignal,
+  motion: MotionPreference,
 ) {
   const type = await openProofType();
   if (signal.aborted) {
@@ -119,7 +121,11 @@ export async function prepareReadingHall(
   const keys = Array.from(
     nav?.querySelectorAll<HTMLElement>("[data-world-key]") ?? [],
   );
-  const progress = directoryMotion(hall, request, () => false);
+  const progress = directoryMotion(
+    hall,
+    request,
+    () => motion.matches || document.hidden,
+  );
   const points = new Box3();
   const projection = new Box3();
   const corner = new Vector3();
@@ -473,12 +479,15 @@ export async function prepareReadingHall(
     const y = Math.max(0, -rect.top);
     const full = Math.ceil(Math.min(rect.height, innerHeight * 1.55));
     const bottom = Math.min(rect.height, y + innerHeight);
-    const gate = Math.max(
-      0,
-      Math.min(1, (innerHeight * 0.8 - rect.top) / (innerHeight * 1.16)),
-    );
+    const still = motion.matches;
+    const gate = still
+      ? 0
+      : Math.max(
+          0,
+          Math.min(1, (innerHeight * 0.8 - rect.top) / (innerHeight * 1.16)),
+        );
     const moved = Math.abs(gate - previousGate) > 0.017;
-    const turning = now < travelUntil && y < 290;
+    const turning = !still && now < travelUntil && y < 290;
     const resident = covered && y >= covered.start && bottom <= covered.end;
     const start = resident
       ? covered!.start
@@ -491,21 +500,26 @@ export async function prepareReadingHall(
       const lift =
         now < releaseAt && pressed === control
           ? -1.8
-          : hovered === control
+          : !still && hovered === control
             ? 6.2
             : 0;
       if (Math.abs(casting.position.z - lift) < 0.08) continue;
-      casting.position.z +=
-        (lift - casting.position.z) * Math.min(1, elapsed * 19);
+      casting.position.z = still
+        ? lift
+        : casting.position.z +
+          (lift - casting.position.z) * Math.min(1, elapsed * 19);
       keyMoving = true;
     }
     let carriageMoving = false;
     const selectedArticle = location.hash.slice(1);
     for (const [id, carriage] of carriages) {
       const raised = id === selectedArticle;
-      const travel = (raised ? 23 : 0) - carriage.position.z;
+      const target = raised ? 23 : 0;
+      const travel = target - carriage.position.z;
       if (Math.abs(travel) < 0.08) continue;
-      carriage.position.z += travel * Math.min(1, elapsed * 8);
+      carriage.position.z = still
+        ? target
+        : carriage.position.z + travel * Math.min(1, elapsed * 8);
       carriage.rotation.y = carriage.position.z * 0.0009;
       carriageMoving = true;
     }
@@ -675,10 +689,14 @@ export async function prepareReadingHall(
   });
   intersection.observe(hall);
   const opened = () => {
-    travelUntil = performance.now() + 700;
     last = performance.now();
+    travelUntil = motion.matches ? 0 : last + 700;
     changed();
   };
+  function motionChanged() {
+    if (motion.matches) travelUntil = 0;
+    request();
+  }
   function touch(event: PointerEvent) {
     if (!(event.target instanceof Element)) return;
     const active = event.target.closest<HTMLElement>("a, summary");
@@ -686,7 +704,13 @@ export async function prepareReadingHall(
     if (event.type === "pointerdown") {
       pressed = control;
       releaseAt = performance.now() + 140;
-    } else hovered = event.type === "pointerleave" ? undefined : control;
+    } else {
+      const canHover =
+        event.type !== "pointerleave" &&
+        event.pointerType !== "touch" &&
+        matchMedia("(hover: hover)").matches;
+      hovered = canHover ? control : undefined;
+    }
     request();
   }
   for (const interaction of [
@@ -696,6 +720,7 @@ export async function prepareReadingHall(
   ] as const)
     hall.addEventListener(interaction, touch, { signal, passive: true });
   hall.addEventListener("toggle", opened, true);
+  motion.addEventListener("change", motionChanged);
   nav?.addEventListener("click", pressKey);
   window.addEventListener("scroll", request, { capture: true, passive: true });
   window.addEventListener("resize", changed, { passive: true });
@@ -715,6 +740,7 @@ export async function prepareReadingHall(
     resize.disconnect();
     intersection.disconnect();
     hall.removeEventListener("toggle", opened, true);
+    motion.removeEventListener("change", motionChanged);
     window.removeEventListener("scroll", request, true);
     window.removeEventListener("resize", changed);
     if (hall.isConnected && hall.hasAttribute("data-hall-live"))

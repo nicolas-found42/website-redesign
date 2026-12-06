@@ -37,8 +37,9 @@ size. Marks identify relationships; they are neither links nor endorsements.
 A CSS strip moves continuously in one direction at every width, with a hidden
 copy completing the loop. Assistive technology receives each name once.
 Reduced motion shows every mark in a still, wrapped list. No script is needed.
-The owner explicitly waived WCAG 2.2.2's pause control for this strip; there is
-no pause button and hover does not pause it.
+The owner's initial review approved continuous motion and waived a pause
+control. The strip still moves by default. Visitors can stop it and show all
+organizations in the same still list using the control by its heading.
 
 ## Audiences
 

@@ -29,11 +29,15 @@
 .portrait img {
   width: 100%;
   height: auto;
+  outline: 1px solid oklch(0 0 0 / 0.1);
+  outline-offset: -1px;
   filter: grayscale(1) contrast(1.06);
   transition: transform 900ms var(--ease-out);
 }
-.portrait:hover img {
-  transform: scale(1.03);
+@media (hover: hover) {
+  .portrait:hover img {
+    transform: scale(1.03);
+  }
 }
 .portrait figcaption {
   position: absolute;
@@ -93,7 +97,7 @@
   font-family: var(--font-display);
   font-size: clamp(1.25rem, 1rem + 1.05vw, 1.9rem);
   font-weight: 400;
-  line-height: 1.16;
+  line-height: 1.4;
   letter-spacing: var(--track-h3);
   text-wrap: pretty;
 }
@@ -120,8 +124,10 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.proof-note a:hover {
-  color: var(--red);
+@media (hover: hover) {
+  .proof-note a:hover {
+    color: var(--red);
+  }
 }
 
 @media (max-width: 960px) {

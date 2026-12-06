@@ -18,8 +18,13 @@ import { roomDirectory } from "./room-directory";
 import { joinSharedHousing } from "./shared-housing";
 import { openCastFixture } from "./cast-fixture";
 import { releaseModel } from "./model-view";
+import type { MotionPreference } from "../motion-preference";
 
-export async function mountCompanyRoom(room: HTMLElement, signal: AbortSignal) {
+export async function mountCompanyRoom(
+  room: HTMLElement,
+  signal: AbortSignal,
+  motion: MotionPreference,
+) {
   const logos = Array.from(
     room.querySelectorAll<HTMLElement>(
       ".company-logos:not([aria-hidden]) .company-logo",
@@ -27,8 +32,21 @@ export async function mountCompanyRoom(room: HTMLElement, signal: AbortSignal) {
   );
   const strip = room.querySelector<HTMLElement>(".company-strip");
   const heading = room.querySelector<HTMLElement>(".companies-title");
-  if (!strip || !heading || !logos.length) return;
-  const { letters, model } = await openCastFixture("company-register", signal);
+  const staticView = room.querySelector<HTMLInputElement>(
+    "[data-company-static]",
+  );
+  const staticDirectory =
+    room.querySelector<HTMLDetailsElement>(".company-directory");
+  if (!strip || !heading || !staticView || !logos.length) return;
+  if (motion.matches) room.dataset.companyStill = "";
+  const fixture = await openCastFixture("company-register", signal).catch(
+    () => undefined,
+  );
+  if (!fixture) {
+    if (!signal.aborted) room.dataset.companyStill = "";
+    return;
+  }
+  const { letters, model } = fixture;
   function release() {
     releaseModel(model.scene);
     letters.dispose();
@@ -44,12 +62,15 @@ export async function mountCompanyRoom(room: HTMLElement, signal: AbortSignal) {
       powerPreference: "low-power",
     });
   } catch {
+    room.dataset.companyStill = "";
     release();
     return;
   }
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = 1.16;
   const canvas = renderer.domElement;
+  // Let the room's stylesheet hide the renderer in the still view.
+  canvas.style.removeProperty("display");
   canvas.className = "company-room-canvas";
   canvas.setAttribute("aria-hidden", "true");
   room.prepend(canvas);
@@ -183,7 +204,7 @@ export async function mountCompanyRoom(room: HTMLElement, signal: AbortSignal) {
 
   function paint(now: number) {
     frame = 0;
-    if (closed) return;
+    if (closed || canvas.hidden) return;
     const rect = room.getBoundingClientRect();
     if (!rect.height || !rect.width) return;
     const step = Math.min(0.05, Math.max(0, now - lastFrame) / 1000);
@@ -204,19 +225,49 @@ export async function mountCompanyRoom(room: HTMLElement, signal: AbortSignal) {
     housing?.paint(renderer, room, 0, width, height);
     renderer.render(scene, camera);
     directory?.present(width, height);
+    const staticDirectoryHadFocus = staticDirectory?.contains(
+      document.activeElement,
+    );
     room.dataset.companyRoom = "";
+    delete room.dataset.companyStill;
+    if (staticDirectory?.open) staticDirectory.open = false;
+    if (staticDirectoryHadFocus) {
+      const latch = room.querySelector<HTMLElement>(
+        '[data-world-key="directory"][data-world-visible]',
+      );
+      (latch ?? staticView)?.focus({ preventScroll: true });
+    }
     if (visible) request();
   }
 
   function request() {
-    if (!closed && !frame) frame = requestAnimationFrame(paint);
+    if (!closed && !canvas.hidden && !frame)
+      frame = requestAnimationFrame(paint);
   }
   function redraw() {
     dirty = true;
     request();
   }
+  function updateDisplay() {
+    const projectedDirectoryHadFocus = room
+      .querySelector("[data-world-directory]")
+      ?.contains(document.activeElement);
+    canvas.hidden = motion.matches || staticView!.checked;
+    if (canvas.hidden) {
+      room.dataset.companyStill = "";
+      delete room.dataset.companyRoom;
+      directory?.reset();
+      drag = undefined;
+      if (projectedDirectoryHadFocus)
+        staticDirectory
+          ?.querySelector("summary")
+          ?.focus({ preventScroll: true });
+    }
+    lastFrame = performance.now();
+    redraw();
+  }
   function hold(event: PointerEvent) {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (canvas.hidden || !event.isPrimary || event.button !== 0) return;
     drag = {
       id: event.pointerId,
       x: event.clientX,
@@ -254,6 +305,8 @@ export async function mountCompanyRoom(room: HTMLElement, signal: AbortSignal) {
   visibility.observe(room);
   const input = new AbortController();
   const pointerOptions = { signal: input.signal };
+  staticView.addEventListener("change", updateDisplay, pointerOptions);
+  motion.addEventListener("change", updateDisplay);
   strip.addEventListener("pointerdown", hold, pointerOptions);
   strip.addEventListener("pointermove", pull, pointerOptions);
   strip.addEventListener("lostpointercapture", letGo, pointerOptions);
@@ -278,6 +331,7 @@ export async function mountCompanyRoom(room: HTMLElement, signal: AbortSignal) {
     resize.disconnect();
     visibility.disconnect();
     input.abort();
+    motion.removeEventListener("change", updateDisplay);
     signal.removeEventListener("abort", close);
     canvas.removeEventListener("webglcontextlost", close);
     directory?.dispose();
@@ -295,12 +349,13 @@ export async function mountCompanyRoom(room: HTMLElement, signal: AbortSignal) {
     housing?.release();
     renderer.dispose();
     canvas.remove();
+    room.dataset.companyStill = "";
     delete room.dataset.companyRoom;
     release();
   }
   signal.addEventListener("abort", close, { once: true });
   canvas.addEventListener("webglcontextlost", close, { once: true });
-  void roomDirectory(room, scene, camera, request, signal)
+  void roomDirectory(room, scene, camera, request, signal, motion)
     .then((fixture) => {
       if (closed) fixture.dispose();
       else {
@@ -327,5 +382,5 @@ export async function mountCompanyRoom(room: HTMLElement, signal: AbortSignal) {
     cancelAnimationFrame(frame);
     paint(performance.now());
   });
-  request();
+  updateDisplay();
 }

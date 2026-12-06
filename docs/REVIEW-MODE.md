@@ -15,9 +15,10 @@ from a meeting.
    already holds unsent drafts, a bar at the bottom offers **Resume review**,
    which reopens the same page with the link. With no saved drafts there is
    nothing to resume, so the page stays plain.
-2. Choose **Add feedback**, then click the thing you want to change: a heading,
-   a paragraph, a button, a picture, a whole section. **Larger area** and
-   **Smaller area** adjust what you picked.
+2. Choose **Add feedback**, then click the part you want to change or use
+   **Choose from a list** to select a heading, paragraph, button, picture or
+   section in the open room. **Larger area** and **Smaller area** adjust what
+   you picked.
 3. Optionally choose a kind of change, or choose **Not sure yet** and write a
    plain comment. For a classified change, answer what it asks:
    - **Wording**: edit the current text into exactly what it should say.
@@ -31,14 +32,16 @@ from a meeting.
 4. Optionally attach a real PNG screenshot or choose **Capture this tab** where
    supported. Inspect its preview, remove it or replace it before saving. Images
    will be public when you Send. Capture/upload failures leave written feedback
-   available; the receipt offers an explicit text-only fallback. See
+   available; **Send text without screenshot** on the receipt sends only the
+   selected draft. See
    [screenshots, browser support and limits](REVIEW-SCREENSHOTS.md).
 5. Choose **Save feedback** to keep a local draft. **My feedback** lets you edit
    or delete drafts, across pages and visits.
 6. When you're ready, choose **Send N feedback items** once. Saving does not
    publish; Send posts each saved item as a separate public GitHub issue, without
    a login or confirmation dialog. The notice explains: **Your feedback, name and any screenshots
-   will be posted publicly on GitHub.** Your name is self-reported, not verified.
+   will be posted publicly on GitHub.** The issue includes the page and target
+   details, and your name appears as you entered it.
 7. Keep the page open while sending. The receipt shows progress, each item's
    result, and links to created issues. Confirmed submitted versions leave the
    draft list. Failed or uncertain items stay saved; reconnect or retry later
@@ -46,8 +49,12 @@ from a meeting.
    saved as new feedback. Discussion and editing published issues happen on
    GitHub. **Last receipt** reopens the receipt after a refresh.
 
+In a compact window, **More** contains **Send**, **Last receipt**, **Exit**,
+and the explanation of what is posted publicly on GitHub.
+
 **Exit** turns review mode off; unsent feedback and receipts stay in this browser.
-If storage is refused, the tool warns that drafts only live on the current page.
+If storage is refused, drafts only live on the current page. Download a copy
+from **My feedback** before leaving.
 When hosted sending is unavailable, the receipt says so on the spot — “Sending
 isn’t set up on this site yet” — and keeps your words saved. **My feedback →
 Download a copy…** opens the export panel (**Copy my feedback as text** or

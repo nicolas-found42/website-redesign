@@ -42,7 +42,7 @@
   flex-direction: column;
   gap: 12px;
   align-items: flex-start;
-  max-width: 62ch;
+  max-width: var(--measure);
 }
 .track-body p {
   margin: 0;
@@ -56,7 +56,7 @@
 }
 .track-audience {
   font-size: var(--size-lead);
-  line-height: 1.35;
+  line-height: 1.5;
 }
 .track .scope-list {
   margin: 0;
@@ -94,7 +94,7 @@
   justify-items: start;
 }
 .catalog-option-body p {
-  max-width: 54ch;
+  max-width: var(--measure);
 }
 .catalog-option-body .link {
   align-self: end;
@@ -110,14 +110,14 @@
   max-width: 380px;
 }
 .catalog-biography p {
-  max-width: 62ch;
+  max-width: var(--measure);
   margin-block: 20px;
 }
 .catalog-start {
   border-top: 1px solid var(--line);
 }
 .catalog-start .lead {
-  max-width: 62ch;
+  max-width: var(--measure);
   margin-block: 24px 32px;
 }
 

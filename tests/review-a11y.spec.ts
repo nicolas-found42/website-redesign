@@ -18,6 +18,34 @@ test.describe.configure({ mode: "parallel" });
 
 const VIEW = "#found42-review";
 
+test("the review picker can select a heading without clicking page content", async ({
+  page,
+}) => {
+  test.setTimeout(75_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?review#audiences");
+  await showReviewTarget(page, page.locator(audienceHeading));
+  const add = page.getByRole("button", { name: "Add feedback" });
+  await add.focus();
+  await expect(add).toBeFocused();
+  await page.keyboard.press("Enter");
+  const openList = page.getByRole("button", { name: "Choose from a list" });
+  await expect(openList).toBeFocused();
+  await page.keyboard.press("Enter");
+  const list = page.getByRole("dialog", { name: "Choose what to review" });
+  const target = list.getByRole("combobox", { name: "Part of the page" });
+  await expect(target).toBeFocused();
+  await target.selectOption({ label: `Heading “${audienceTitle}”` });
+  await list
+    .getByRole("button", { name: "Give feedback on this part" })
+    .press("Enter");
+  const form = page.getByRole("dialog", { name: new RegExp(audienceTitle) });
+  await expect(form.getByLabel("Your name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(form).toBeHidden();
+  await expect(add).toBeFocused();
+});
+
 /** Starts picking and opens the form on a heading in the audience room. */
 async function openForm(page: Page) {
   await page.goto("/?review");
@@ -535,6 +563,41 @@ for (const size of [
       .toBe(size.height);
   });
 }
+
+test("short review dialogs with enlarged text scroll together and keep Close reachable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const form = await openForm(page);
+  const name = form.getByRole("textbox", { name: "Your name" });
+  await name.fill("Review tester");
+  await page.setViewportSize({ width: 320, height: 320 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+    document.documentElement.dir = "rtl";
+  });
+  await expect(form).toHaveAttribute("data-flow-scroll", "");
+  await expect(name).toHaveValue("Review tester");
+  const close = form.getByRole("button", { name: "Close without saving" });
+  const closeTop = (await close.boundingBox())!.y;
+  await form
+    .getByRole("button", { name: "Save feedback" })
+    .scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => form.evaluate((dialog) => dialog.scrollTop))
+    .toBeGreaterThan(0);
+  await expect.poll(async () => (await close.boundingBox())?.y).toBe(closeTop);
+  await close.click();
+  await expect(form).toBeHidden();
+
+  const review = page.getByRole("region", { name: "Review mode" });
+  await review.getByRole("button", { name: "More review actions" }).click();
+  await review.getByRole("button", { name: /My feedback/ }).click();
+  const list = page.getByRole("dialog", { name: "My feedback" });
+  await expect(list).toHaveAttribute("data-flow-scroll", "");
+  await list.getByRole("button", { name: "Close", exact: true }).last().click();
+  await expect(list).toBeHidden();
+});
 
 for (const width of [360, 390, 1280]) {
   test(`#124: selected priority labels clear their radio and checkmark at ${width}px`, async ({

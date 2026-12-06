@@ -5,8 +5,9 @@ The eight-page preview uses a calm business-site voice around the **Working Draw
 ## Current scene viewport
 
 The authored Foundry rooms are the Current visitor experience. One room owns
-the viewport at a time. The room chooser and previous and next controls move
-between rooms, and the modeled Directory links to other Current routes.
+the scene viewport at a time, below the published hub strip and above the
+review toolbar when it is active. The room chooser and previous and next
+controls move between rooms, and the modeled Directory links to other Current routes.
 Wheel and touch gestures on a full-viewport press have no page-scroll effect.
 Long reading plates, scorecard reports, and dialogues keep their own
 contained reading and focus behavior.
@@ -78,7 +79,7 @@ The Blender source and glTF export instructions live in
 
 On wide screens the service drawing stays beside articles as they scroll, following the article crossing the viewport's middle band. The choice rail jumps directly to an article; the latest choice remains authoritative while its jump settles. On narrow screens each article has its own portrait drawing and the rail remains available above the sequence. All article copy is present independently of the drawing. [ADR 0004](adr/0004-narrow-services-sequence.md) records the responsive interaction.
 
-Drawings are assembled in stages — each piece placed, never drawn on — then rest as complete compositions; nothing travels along them and the drawings do not loop. The organization strip loops continuously except under reduced motion, as explicitly approved by the owner in #80. The operating system's reduced-motion setting settles entrances and transitions, stops pointer depth, and ends smooth scrolling. A preference change during a service jump lands on the chosen article and leaves a complete drawing. No content depends on an animation finishing. The visible manual pause/play control has been removed; audience and service pill rails support pointer and keyboard choices while preserving focus.
+Drawings are assembled in stages — each piece placed, never drawn on — then rest as complete compositions; nothing travels along them and the drawings do not loop. The organization strip loops by default, as approved in #80. Its local control stops the strip and shows all organizations together. Reduced motion also shows the still list. The operating system's reduced-motion setting settles entrances and transitions, stops pointer depth, and ends smooth scrolling. A preference change during a service jump lands on the chosen article and leaves a complete drawing. No content depends on an animation finishing. Audience and service pill rails support pointer and keyboard choices while preserving focus.
 
 ## Pages, handoffs and release
 

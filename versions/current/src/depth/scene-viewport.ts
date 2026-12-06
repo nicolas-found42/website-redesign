@@ -10,20 +10,22 @@ const roomLabels: Record<string, string> = {
   hero: "Opening press",
   companies: "Company conveyor",
   audiences: "Audience workbench",
+  engagements: "Engagements",
   services: "Service floor",
   testimonials: "Testimonials",
-  "founder-resources": "Founder and resources",
+  "founder-resources": "Founder & resources",
   "training-catalog": "Training catalog",
   "industry-archive": "Industry archive",
   "about-archive": "About archive",
   "resource-rack": "Resource rack",
-  scorecard: "AI Readiness Scorecard",
+  scorecard: "Readiness scorecard",
 };
 const readyScene = [
   "[data-press-live]",
   "[data-floor-live]",
   "[data-hall-live]",
   "[data-company-room]",
+  "[data-company-still]",
   "[data-testimonial-world]",
 ].join(", ");
 
@@ -80,13 +82,24 @@ export function mountSceneViewport(
   const recovery = document.createElement("div");
   recovery.className = "scene-recovery";
   recovery.hidden = true;
-  recovery.innerHTML = `<p role="status">This room couldn’t open.</p>
+  recovery.innerHTML = `<p role="status"></p>
     <button type="button">Reload room</button>
     <a>All versions</a>`;
+  const recoveryMessage = recovery.querySelector("p")!;
   const retry = recovery.querySelector("button")!;
   const exit = recovery.querySelector("a")!;
   exit.href = sitePath("../");
-  root.after(controls, recovery);
+  root.before(controls);
+  root.after(recovery);
+  const pageLayout = document.documentElement.style;
+  const measureNavigation = () =>
+    pageLayout.setProperty(
+      "--current-navigation-height",
+      `${controls.offsetHeight}px`,
+    );
+  const navigationLayout = new ResizeObserver(measureNavigation);
+  navigationLayout.observe(controls);
+  measureNavigation();
 
   let rooms: HTMLElement[] = [];
   let active: HTMLElement | undefined;
@@ -115,7 +128,11 @@ export function mountSceneViewport(
     if (target === active) root.scrollTop = 0;
     else if (target.getClientRects().length)
       root.scrollTo({
-        top: root.scrollTop + target.getBoundingClientRect().top - 14,
+        top:
+          root.scrollTop +
+          target.getBoundingClientRect().top -
+          root.getBoundingClientRect().top -
+          parseFloat(getComputedStyle(root).scrollPaddingBlockStart),
       });
     if (focus && heading.getClientRects().length) {
       heading.tabIndex = -1;
@@ -131,6 +148,7 @@ export function mountSceneViewport(
   function allowRecovery() {
     clearRecovery();
     timeout = window.setTimeout(() => {
+      recoveryMessage.textContent = "This room is still loading.";
       recovery.hidden = false;
     }, 8000);
   }
@@ -140,9 +158,11 @@ export function mountSceneViewport(
     attributes: true,
     attributeFilter: [
       "data-press-live",
+      "data-press-failed",
       "data-floor-live",
       "data-hall-live",
       "data-company-room",
+      "data-company-still",
       "data-testimonial-world",
     ],
   };
@@ -174,6 +194,12 @@ export function mountSceneViewport(
       allowRecovery();
     }
     const room = requested;
+    if (room?.hasAttribute("data-press-failed")) {
+      clearRecovery();
+      recoveryMessage.textContent = "This room couldn’t open.";
+      recovery.hidden = false;
+      return;
+    }
     if (!room?.matches(readyScene)) return;
     if (room === active && room.hasAttribute("data-scene-ready")) {
       finishLanding();
@@ -386,6 +412,8 @@ export function mountSceneViewport(
   return () => {
     lifecycle.abort();
     renderer.disconnect();
+    navigationLayout.disconnect();
+    pageLayout.removeProperty("--current-navigation-height");
     clearTimeout(timeout);
     cancelAnimationFrame(landingFrame);
     preview.dispose();

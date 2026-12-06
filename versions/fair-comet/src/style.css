@@ -24,4 +24,5 @@
 /* The depth layer is enhancement; motion stays last so a reduced-motion
    preference still wins over everything above it. */
 @import "./styles/atlas.css";
+@import "@shared/scene-action-dock.css";
 @import "./styles/motion.css";

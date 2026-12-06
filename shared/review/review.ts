@@ -13,7 +13,10 @@ import {
   describe,
   elementKind,
   pageSections,
+  pageTargets,
   resolve,
+  sectionName,
+  sectionOf,
   snap,
   targetLabel,
   visibleText,
@@ -32,10 +35,16 @@ import {
 } from "./form";
 
 const phone = matchMedia("(max-width: 700px)");
+const compactBar = matchMedia(
+  "(max-width: 560px) and (max-height: 740px), (max-height: 420px)",
+);
+const tightBar = matchMedia("(max-width: 26rem) and (max-height: 26rem)");
 
 /** The warning every surface carries. Sending is impossible without reading it. */
 const publicNotice =
   "Your feedback, name and any screenshots will be posted publicly on GitHub.";
+const missingTarget =
+  "This part of the page has changed. Open My feedback to edit the draft, or use Add feedback to select a different part.";
 
 /**
  * Beside the warning, the plain-English answer to "what does public mean?".
@@ -45,17 +54,19 @@ const noticeDetail = (
   style: string,
 ) => `<details data-notice-detail style="${style}">
   <summary style="cursor:pointer;display:inline;font-weight:650;text-decoration:underline;text-underline-offset:2px">What does “publicly on GitHub” mean?</summary>
-  <p style="margin:6px 0 0">Your comment and your first name appear on a public list where the team works through the feedback. A first name is enough — it shows next to your comment so the team knows who to ask.</p>
-  <p style="margin:6px 0 0">Nothing else is shared: no email address, no account and no tracking.</p>
+  <div class="notice-detail-body">
+    <p style="margin:6px 0 0">Anyone can read your feedback, the name you enter, and details about the page and what you selected. A first name is enough. Screenshots can become public as soon as you send, even before the issue appears.</p>
+  <p style="margin:6px 0 0">You can send feedback without entering an email address or signing in. Leave private information out of your feedback and screenshots.</p>
+  </div>
 </details>`;
 /**
  * The explainer sits on the warning's own line, so the resting bar keeps the
  * height it had before this copy existed and the page reserves the same space.
  */
 const barNoticeStyle =
-  "display:inline-block;font-weight:inherit;max-width:none;padding:0;color:#d4d3cc;font-size:12px";
+  "display:inline-block;font-weight:inherit;max-width:none;padding:0;color:#d4d3cc;font-size:0.75rem";
 /** The explainer inside a panel, where it sits with other muted hints. */
-const panelNoticeStyle = "max-width:60ch;font-size:13px;color:#5e5e58";
+const panelNoticeStyle = "max-width:60ch;font-size:0.8125rem;color:#5e5e58";
 
 /** Where an item points, as context a reviewer reads — never a raw sitemap id. */
 const whereLine = (target: FeedbackItem["target"]) =>
@@ -64,6 +75,8 @@ const whereLine = (target: FeedbackItem["target"]) =>
     .join(" · ");
 
 const targetReason = "tool-reason";
+const panelClose =
+  '<div class="panel-close"><button type="button" class="close" data-act="close" aria-label="Close">×</button></div>';
 
 /**
  * Review mode: the team points at the exact thing on the page they mean and
@@ -77,6 +90,8 @@ export function mountReview() {
   const sceneViewport = document.querySelector<HTMLElement>(
     "#app[data-immersive]",
   );
+  const fixedViewport =
+    sceneViewport || document.getElementById("current-entry");
   const host = document.createElement("div");
   host.id = "found42-review";
   host.toggleAttribute("data-immersive-review", !!sceneViewport);
@@ -90,20 +105,44 @@ export function mountReview() {
       <p class="bar-title"><span class="dot" aria-hidden="true"></span>Review mode<span class="bar-version"> · version <strong>${esc(versionSlug)}</strong></span></p>
       <button type="button" class="primary" data-act="pick">Add feedback</button>
       <button type="button" data-act="list">My feedback <span class="count" data-count>0</span></button>
-      <button type="button" data-act="send" disabled>Send 0 feedback items</button>
-      <button type="button" data-act="receipt" hidden>Last receipt</button>
-      <button type="button" class="quiet" data-act="exit">Exit</button>
+      <button type="button" data-act="more" popovertarget="review-options" aria-label="More review actions" hidden>More</button>
+      <div class="bar-extra" id="review-options" role="group" aria-label="More review actions">
+        <div class="bar-notice-row"><p class="bar-notice" id="review-public-notice">${publicNotice}</p>${noticeDetail(barNoticeStyle)}</div>
+        <p class="bar-warning" data-sending-warning hidden>Sending to the team isn’t switched on yet. You can still write and save feedback here, then copy or download it to send by email.</p>
+        <p class="bar-warning" data-warning hidden>This browser can’t keep feedback when you leave this page. To keep a copy, open My feedback and choose Download a copy.</p>
+        <div class="bar-commands">
+          <button type="button" data-act="send" aria-describedby="review-public-notice" disabled>Send 0 feedback items</button>
+          <button type="button" data-act="receipt" hidden>Last receipt</button>
+          <button type="button" class="quiet" data-act="exit">Exit</button>
+        </div>
+      </div>
     </div>
     <div class="bar-picking" hidden>
-      <p>Click the part of the page you want to change.</p>
+      <p><span class="wide-pick-hint">Click the part you want to change, or choose it from a list.</span><span class="compact-pick-hint">Pick on page</span></p>
+      <button type="button" data-act="pick-list">Choose from a list</button>
       <button type="button" data-act="cancel-pick">Cancel</button>
     </div>
-    <div class="bar-notice-row" style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><p class="bar-notice">${publicNotice}</p>${noticeDetail(barNoticeStyle)}</div>
-    <p class="bar-warning" data-sending-warning hidden>Sending to the team isn’t switched on yet. You can still write and save feedback here, then copy or download it to send by email.</p>
-    <p class="bar-warning" data-warning hidden>This browser isn’t keeping feedback between pages. Send it before you leave this page.</p>
   </div>
   <div class="highlight" data-highlight hidden><span class="highlight-label" data-highlight-label></span></div>
   <div class="pins" data-pins></div>
+  <dialog class="panel panel-list" data-panel="pick" aria-labelledby="pick-title">
+    ${panelClose}
+    <div class="panel-head">
+      <h2 id="pick-title">Choose what to review</h2>
+    </div>
+    <form>
+      <div class="panel-body">
+        <label for="pick-target">Part of the page</label>
+        <p class="hint" id="pick-hint">The list shows the parts you can review in this room. To give feedback elsewhere, open that room first.</p>
+        <select id="pick-target" aria-describedby="pick-hint" required autofocus></select>
+        <p data-pick-empty hidden>No parts are available in this room. Close the list and choose another room, or try again once this one opens.</p>
+      </div>
+      <div class="panel-foot">
+        <button type="submit" class="primary">Give feedback on this part</button>
+        <button type="button" data-act="close">Back to picking</button>
+      </div>
+    </form>
+  </dialog>
   <dialog class="panel" data-panel="form" aria-labelledby="form-title"></dialog>
   <dialog class="panel panel-list" data-panel="list" aria-labelledby="list-title"></dialog>
   <dialog class="panel panel-list" data-panel="send" aria-labelledby="send-title"></dialog>
@@ -122,20 +161,98 @@ export function mountReview() {
   const highlight = $("[data-highlight]");
   const pins = $("[data-pins]");
   const toast = $("[data-toast]");
+  const pickPanel = $<HTMLDialogElement>('[data-panel="pick"]');
   const formPanel = $<HTMLDialogElement>('[data-panel="form"]');
   const listPanel = $<HTMLDialogElement>('[data-panel="list"]');
   const sendPanel = $<HTMLDialogElement>('[data-panel="send"]');
+  let measuredPanel: HTMLDialogElement | undefined;
+  function syncPanelLayout() {
+    if (!measuredPanel?.open) return;
+    const head = measuredPanel.querySelector<HTMLElement>(".panel-head")!;
+    const foot = measuredPanel.querySelector<HTMLElement>(".panel-foot")!;
+    const textSize = Number.parseFloat(
+      getComputedStyle(measuredPanel).fontSize,
+    );
+    const roomForBody =
+      measuredPanel.clientHeight - head.offsetHeight - foot.offsetHeight;
+    measuredPanel.toggleAttribute(
+      "data-flow-scroll",
+      roomForBody < 6 * textSize,
+    );
+  }
+  const panelLayout = new ResizeObserver(syncPanelLayout);
+  function observePanelLayout(panel: HTMLDialogElement) {
+    panelLayout.disconnect();
+    measuredPanel = panel;
+    panelLayout.observe(panel);
+    for (const part of panel.querySelectorAll(".panel-head, .panel-foot"))
+      panelLayout.observe(part);
+    syncPanelLayout();
+  }
+  function showPanel(panel: HTMLDialogElement) {
+    if (!panel.open) panel.showModal();
+    observePanelLayout(panel);
+  }
+  for (const panel of [pickPanel, formPanel, listPanel, sendPanel]) {
+    panel.addEventListener("close", () => {
+      if (panel.open) return;
+      panel.removeAttribute("data-flow-scroll");
+      if (measuredPanel !== panel) return;
+      panelLayout.disconnect();
+      measuredPanel = undefined;
+    });
+  }
   const pickButton = $<HTMLButtonElement>('[data-act="pick"]');
+  const pickListButton = $<HTMLButtonElement>('[data-act="pick-list"]');
   $("[data-warning]").hidden = store.persistent;
   // Said in the bar before anything is written, so the fallback never surprises.
   $("[data-sending-warning]").hidden = !!submissionUrl;
   let page = currentPage();
   const bar = $(".bar");
-  const reserveBar = () =>
-    document.documentElement.style.setProperty(
+  const more = $('[data-act="more"]');
+  const options = $("#review-options");
+  const listButton = $<HTMLButtonElement>('.bar-idle [data-act="list"]');
+  const barCommands = $(".bar-commands");
+  function adaptBar() {
+    const compact = compactBar.matches;
+    const tight = compact && tightBar.matches;
+    if (!compact && options.matches(":popover-open")) options.hidePopover();
+    options.toggleAttribute("popover", compact);
+    more.hidden = !compact;
+    bar.toggleAttribute("data-tight", tight);
+    if (tight !== barCommands.contains(listButton)) {
+      const focused = shadow.activeElement === listButton;
+      if (tight) barCommands.prepend(listButton);
+      else more.before(listButton);
+      if (focused)
+        (tight && !options.matches(":popover-open")
+          ? more
+          : listButton
+        ).focus();
+    }
+  }
+  adaptBar();
+  compactBar.addEventListener("change", adaptBar);
+  tightBar.addEventListener("change", adaptBar);
+
+  const pageLayout = document.documentElement.style;
+  function reserveBar() {
+    const bounds = bar.getBoundingClientRect();
+    if (fixedViewport) {
+      if (!bounds.height) return;
+      const inset = Math.ceil(innerHeight - bounds.top + 8);
+      const previous = Number.parseFloat(
+        pageLayout.getPropertyValue("--found42-review-inset"),
+      );
+      // Keep the scene still during picking unless enlarged text needs room.
+      if (root.classList.contains("is-picking") && inset <= previous) return;
+      pageLayout.setProperty("--found42-review-inset", `${inset}px`);
+    }
+    pageLayout.setProperty(
       "--found42-review-space",
-      `${Math.ceil(bar.getBoundingClientRect().height + 48)}px`,
+      `${Math.ceil(bounds.height + 48)}px`,
     );
+  }
   const barLayout = new ResizeObserver(reserveBar);
   barLayout.observe(bar);
   reserveBar();
@@ -176,25 +293,22 @@ export function mountReview() {
   let sendTotal = 0;
 
   const syncSendButtons = () => {
+    const count = store.items().length;
     shadow
       .querySelectorAll<HTMLButtonElement>('[data-act="send"]')
       .forEach((button) => {
-        button.disabled = submitting || !store.items().length;
-        button.textContent = submitting
-          ? "Sending…"
-          : sendLabel(store.items().length);
+        button.disabled = submitting || !count;
+        button.textContent = submitting ? "Sending…" : sendLabel(count);
       });
     $('[data-act="receipt"]').hidden = !store.receipts().length;
-    shadow
-      .querySelectorAll<HTMLButtonElement>('[data-act="retry"]')
-      .forEach((button) => {
-        button.disabled = submitting || !store.items().length;
-      });
-    shadow
-      .querySelectorAll<HTMLButtonElement>('[data-act="copy-text"]')
-      .forEach((button) => {
-        button.disabled = !store.items().length;
-      });
+    if (sendPanel.dataset.mode === "receipt")
+      sendPanel
+        .querySelectorAll<HTMLButtonElement>(
+          '[data-act="copy-text"], [data-act="download"]',
+        )
+        .forEach((button) => {
+          button.disabled = !count;
+        });
     $("[data-warning]").hidden = store.persistent;
   };
 
@@ -247,6 +361,13 @@ export function mountReview() {
   });
 
   const say = (message: string) => {
+    const panelMessage = sendPanel.open
+      ? sendPanel.querySelector<HTMLElement>("[data-send-message]")
+      : null;
+    if (panelMessage) {
+      panelMessage.textContent = message;
+      return;
+    }
     toast.textContent = message;
     toast.classList.add("is-shown");
     clearTimeout(Number(toast.dataset.timer));
@@ -285,10 +406,11 @@ export function mountReview() {
     event.stopImmediatePropagation();
     if (!pointable(event.target)) return;
     stopPicking();
+    pickButton.focus();
     choose(snap(event.target));
   };
   const pointKey = (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !pickPanel.open) {
       event.preventDefault();
       cancelPicking();
     } else if (
@@ -298,8 +420,10 @@ export function mountReview() {
     ) {
       event.preventDefault();
       event.stopImmediatePropagation();
+      const picked = snap(document.activeElement);
       stopPicking();
-      choose(snap(document.activeElement));
+      pickButton.focus();
+      choose(picked);
     }
   };
   const swallowed = [
@@ -311,6 +435,11 @@ export function mountReview() {
     "dblclick",
   ];
   function startPicking() {
+    if (options.matches(":popover-open")) options.hidePopover();
+    const detail = bar.querySelector<HTMLDetailsElement>(
+      "[data-notice-detail]",
+    );
+    if (detail) detail.open = false;
     picking = true;
     root.classList.add("is-picking");
     $(".bar-idle").hidden = true;
@@ -321,11 +450,12 @@ export function mountReview() {
     addEventListener("click", pointChoose, true);
     addEventListener("keydown", pointKey, true);
     swallowed.forEach((type) => addEventListener(type, swallow, true));
-    $<HTMLButtonElement>('[data-act="cancel-pick"]').focus();
+    pickListButton.focus();
   }
   function stopPicking() {
     if (!picking) return;
     picking = false;
+    if (pickPanel.open) pickPanel.close();
     root.classList.remove("is-picking");
     $(".bar-idle").hidden = false;
     $(".bar-picking").hidden = true;
@@ -344,6 +474,46 @@ export function mountReview() {
     if (resuming) showForm();
     else pickButton.focus();
   }
+
+  const targetSelect = $<HTMLSelectElement>("#pick-target");
+  let listedTargets: Element[] = [];
+  function showPickList() {
+    listedTargets = pageTargets(document);
+    targetSelect.replaceChildren(new Option("Choose a part", ""));
+    const groups = new Map<string, HTMLOptGroupElement>();
+    for (const [index, element] of listedTargets.entries()) {
+      const section = sectionName(sectionOf(element));
+      let group = groups.get(section);
+      if (!group) {
+        group = document.createElement("optgroup");
+        group.label = section;
+        groups.set(section, group);
+        targetSelect.append(group);
+      }
+      const label = targetLabel({
+        element: elementKind(element),
+        text: visibleText(element) || element.getAttribute("aria-label") || "",
+      });
+      group.append(new Option(label, String(index)));
+    }
+    $("[data-pick-empty]").hidden = listedTargets.length > 0;
+    targetSelect.disabled = listedTargets.length === 0;
+    $<HTMLButtonElement>('[data-panel="pick"] button[type="submit"]').disabled =
+      targetSelect.disabled;
+    showPanel(pickPanel);
+  }
+
+  pickPanel.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const picked = listedTargets[Number(targetSelect.value)];
+    if (!targetSelect.value || !picked?.isConnected) return;
+    stopPicking();
+    pickButton.focus();
+    choose(picked);
+  });
+  pickPanel.addEventListener("close", () => {
+    if (picking) pickListButton.focus();
+  });
 
   /* ── The form ── */
   let selected: Element | null = null;
@@ -395,7 +565,7 @@ export function mountReview() {
       reason.dataset.reason = targetReason;
       reason.id = targetReason;
       reason.style.cssText =
-        "margin:6px 0 0;color:#5e5e58;font-size:13px;display:none";
+        "margin:6px 0 0;color:#5e5e58;font-size:0.8125rem;display:none";
       form.querySelector(".target-tools")?.after(reason);
     }
     const tools: { act: string; name: string; impossible: string }[] = [
@@ -515,6 +685,7 @@ export function mountReview() {
     imageGeneration++;
     formPanel.innerHTML = formMarkup({
       askName: !store.reviewer(),
+      persistent: store.persistent,
       sections: pageSections(),
     });
     form = formPanel.querySelector("form")!;
@@ -647,7 +818,7 @@ export function mountReview() {
         showHighlight(element, true);
       });
     }
-    if (!formPanel.open) formPanel.showModal();
+    showPanel(formPanel);
     // The name first, once; then the new words when rewording; else the kind.
     const kind = form?.querySelector<HTMLInputElement>(
       'input[name="kind"]:checked',
@@ -701,11 +872,15 @@ export function mountReview() {
     formPanel.close();
     drawPins();
     say(
-      imageOmitted
-        ? "Written feedback saved. Browser storage is full, so this screenshot was not saved. Send existing drafts or remove an image before attaching it again."
-        : wasEditing
-          ? "Feedback updated."
-          : `Feedback saved. You have ${count} ${count === 1 ? "item" : "items"}; send them when you’re done.`,
+      !store.persistent
+        ? "Feedback saved on this page. Open My feedback to download a copy before leaving."
+        : imageOmitted
+          ? "Written feedback saved. Browser storage is full, so this screenshot was not saved. Send existing drafts or remove an image before attaching it again."
+          : wasEditing
+            ? "Feedback updated."
+            : submissionUrl
+              ? `Feedback saved. You have ${count} ${count === 1 ? "item" : "items"}; send them when you’re done.`
+              : "Feedback saved. Open My feedback to copy or download your drafts.",
     );
   }
 
@@ -727,13 +902,14 @@ export function mountReview() {
 
   /* ── Your feedback ── */
   function renderList() {
+    const restoreFocus = listPanel.contains(shadow.activeElement);
     const items = store.items();
     const pages = [...new Set(items.map(({ target }) => target.page))];
-    listPanel.innerHTML = `<div class="panel-head">
+    listPanel.innerHTML = `${panelClose}<div class="panel-head">
   <p class="eyebrow">Review mode · ${esc(versionSlug)}</p>
-  <h2 id="list-title">Your feedback</h2>
-  <p>${items.length ? `${items.length} ${items.length === 1 ? "item is" : "items are"} saved in this browser until you send ${items.length === 1 ? "it" : "them"}.` : "Nothing yet. Choose Add feedback, then click the part of the page you want to change."}</p>
-  <button type="button" class="close" data-act="close" aria-label="Close">×</button>
+  <h2 id="list-title" tabindex="-1">My feedback</h2>
+  <p>${items.length ? (store.persistent ? "Your drafts are saved in this browser." : "Your drafts are available on this page. Download a copy before leaving.") : "Nothing yet. Close this panel, choose Add feedback, then select the part of the page you want to change."}</p>
+  <p role="status" data-list-message></p>
 </div>
 <div class="panel-body">${pages
       .map((path) => {
@@ -751,7 +927,7 @@ export function mountReview() {
     ${
       path === page
         ? `<button type="button" class="chip" data-show="${item.id}">Show on page</button>`
-        : `<a class="chip" href="${sitePath(path)}?review&amp;item=${item.id}">Open page</a>`
+        : `<a class="chip" href="${sitePath(path)}?review&amp;item=${item.id}">Open ${esc(item.target.pageName)}</a>`
     }
     <button type="button" class="chip danger" data-delete="${item.id}">Delete</button>
   </div>
@@ -767,28 +943,32 @@ export function mountReview() {
   ${noticeDetail(panelNoticeStyle)}
   <button type="button" data-act="close">Close</button>
 </div>`;
+    if (listPanel.open) observePanelLayout(listPanel);
+    if (restoreFocus) listPanel.querySelector<HTMLElement>("h2")?.focus();
   }
 
   /* ── Send ── */
-  let sending: ReturnType<typeof feedbackFile> | undefined;
+  let backupFile: ReturnType<typeof feedbackFile> | undefined;
   function renderReceipt() {
     if (sendPanel.dataset.mode !== "receipt") {
+      backupFile = undefined;
       sendPanel.dataset.mode = "receipt";
-      sendPanel.innerHTML = `<div class="panel-head">
+      sendPanel.innerHTML = `${panelClose}<div class="panel-head">
         <p class="eyebrow">Review mode · ${esc(versionSlug)}</p>
         <h2 id="send-title" tabindex="-1">Feedback receipt</h2>
-        <button type="button" class="close" data-act="close" aria-label="Close">×</button>
       </div>
       <div class="panel-body">
-        <p role="status" aria-live="polite" data-progress></p>
+        <div role="status" aria-live="polite">
+          <p data-progress></p>
+          <p data-send-message></p>
+        </div>
         <ol class="items" data-receipts></ol>
-        <p class="hint">Confirmed submitted versions leave your draft list. Revisions stay saved as new feedback. Discussion and changes to published issues happen on GitHub.</p>
+        <p class="hint">Published feedback leaves your draft list. If you edit a draft while it’s sending, that edit stays saved as new feedback. Use the GitHub issue to discuss or change published feedback.</p>
         <p class="hint">${publicNotice}</p>
         ${noticeDetail(panelNoticeStyle)}
       </div>
       <div class="panel-foot">
         <button type="button" class="primary" data-act="send"></button>
-        <button type="button" data-act="retry"${store.items().length && !submitting ? "" : " disabled"}>Try again</button>
         <button type="button" data-act="copy-text" data-copy-text${store.items().length ? "" : " disabled"}>Copy my feedback as text</button>
         <button type="button" data-act="download"${store.items().length ? "" : " disabled"}>Download a copy</button>
         <button type="button" data-act="close">Close</button>
@@ -801,39 +981,63 @@ export function mountReview() {
     sendPanel.querySelector<HTMLElement>("[data-progress]")!.textContent =
       submitting
         ? `Sending feedback: ${sentCount} of ${sendTotal} checked. Please keep this page open.`
-        : `${confirmed} ${confirmed === 1 ? "item" : "items"} published. ${store.items().length} ${store.items().length === 1 ? "draft remains" : "drafts remain"} saved in this browser.`;
-    sendPanel.querySelector<HTMLElement>("[data-receipts]")!.innerHTML =
-      receipts
-        .map(
-          (receipt) => `<li>
+        : `${confirmed} ${confirmed === 1 ? "item" : "items"} published. ${store.items().length} ${store.items().length === 1 ? "draft remains" : "drafts remain"} ${store.persistent ? "saved in this browser" : "on this page"}.`;
+    const receiptItems =
+      sendPanel.querySelector<HTMLElement>("[data-receipts]")!;
+    const restoreFocus = receiptItems.contains(shadow.activeElement);
+    receiptItems.innerHTML = receipts
+      .map(
+        (receipt) => `<li>
       <p class="item-head">${esc(receipt.label)}</p>
       <p>${esc(receipt.message)}</p>
       ${receipt.status === "confirmed" && receipt.issue ? `<a class="chip" href="${esc(receipt.issue.url)}" target="_blank" rel="noopener noreferrer">Issue #${receipt.issue.number} on GitHub</a>` : ""}
-      ${receipt.reason === "screenshot" && store.items().some((item) => item.id === receipt.id && item.screenshot) ? `<button type="button" class="chip" data-without-image="${esc(receipt.id)}"${submitting ? " disabled" : ""}>Send text without screenshot</button>` : ""}
+      ${submissionUrl && receipt.reason === "screenshot" && store.items().some((item) => item.id === receipt.id && item.screenshot) ? `<button type="button" class="chip" data-without-image="${esc(receipt.id)}"${submitting ? " disabled" : ""}>Send text without screenshot</button>` : ""}
       ${receipt.status === "invalid" && receipt.reason === "content-conflict" && store.items().some((item) => item.id === receipt.id) ? `<button type="button" class="chip" data-new="${esc(receipt.id)}">Save as new feedback</button>` : ""}
     </li>`,
-        )
-        .join("");
+      )
+      .join("");
+    const copyPreview =
+      sendPanel.querySelector<HTMLTextAreaElement>(".receipt-copy");
+    if (copyPreview) {
+      const text = feedbackText();
+      if (copyPreview.value !== text) copyPreview.value = text;
+    }
     syncSendButtons();
+    if (restoreFocus) sendPanel.querySelector<HTMLElement>("h2")?.focus();
   }
 
-  async function send() {
-    if (submitting || !store.items().length) return;
+  async function send(textOnly?: FeedbackItem) {
+    const total = textOnly ? 1 : store.items().length;
+    if (submitting || !total) return;
     submitting = true;
     sentCount = 0;
-    sendTotal = store.items().length;
+    sendTotal = total;
     listPanel.close();
     renderReceipt();
-    if (!sendPanel.open) sendPanel.showModal();
+    const message = sendPanel.querySelector<HTMLElement>(
+      "[data-send-message]",
+    )!;
+    message.textContent = "";
+    showPanel(sendPanel);
     sendPanel.querySelector<HTMLElement>("h2")?.focus();
     try {
-      await submitDrafts(store, versionSite(versionSlug), (done, total) => {
-        sentCount = done;
-        sendTotal = total;
-        if (sendPanel.open && sendPanel.dataset.mode === "receipt")
-          renderReceipt();
-        drawPins();
-      });
+      const skipped = await submitDrafts(
+        store,
+        versionSite(versionSlug),
+        (done, total) => {
+          sentCount = done;
+          sendTotal = total;
+          if (sendPanel.open && sendPanel.dataset.mode === "receipt")
+            renderReceipt();
+          drawPins();
+        },
+        textOnly,
+      );
+      if (skipped && message.isConnected) {
+        message.textContent = textOnly
+          ? "This draft changed or was removed before it could be sent. Open My feedback to review your drafts."
+          : "Some drafts changed or were removed before they could be sent. Open My feedback to review your drafts.";
+      }
     } catch {
       say(
         "Delivery could not be confirmed. Your drafts are saved; retry later.",
@@ -848,22 +1052,21 @@ export function mountReview() {
 
   function renderBackup() {
     sendPanel.dataset.mode = "backup";
-    sending = feedbackFile(store.items(), store.reviewer());
-    sendPanel.innerHTML = `<div class="panel-head">
+    backupFile = feedbackFile(store.items(), store.reviewer());
+    sendPanel.innerHTML = `${panelClose}<div class="panel-head">
       <h2 id="send-title">Download a copy</h2>
-      <p>This keeps a local copy for you or the team if hosted sending is unavailable.</p>
-      <button type="button" class="close" data-act="close" aria-label="Close">×</button>
+      <p>The copy includes your drafts and any attached screenshots. Check it before sharing it with the team.</p>
     </div><div class="panel-body">
       <button type="button" class="primary" data-act="download">Download file</button>
       <button type="button" data-act="copy-text" data-copy-text>Copy my feedback as text</button>
+      <p role="status" data-send-message></p>
       <label class="label" for="send-preview">What the file contains</label>
-      <textarea id="send-preview" class="preview" readonly rows="12">${esc(sending.text)}</textarea>
+      <textarea id="send-preview" class="preview" readonly rows="12">${esc(backupFile.text)}</textarea>
     </div><div class="panel-foot"><button type="button" data-act="close">Close</button></div>`;
   }
 
   function download() {
-    const file =
-      sending ?? (sending = feedbackFile(store.items(), store.reviewer()));
+    const file = backupFile ?? feedbackFile(store.items(), store.reviewer());
     const url = URL.createObjectURL(
       new Blob([file.text], { type: "text/markdown" }),
     );
@@ -883,7 +1086,8 @@ export function mountReview() {
   }
 
   async function copy() {
-    const preview = sendPanel.querySelector<HTMLTextAreaElement>(".preview");
+    const preview =
+      sendPanel.querySelector<HTMLTextAreaElement>("#send-preview");
     const text = preview?.value ?? feedbackText();
     await copyAsText(text, preview ?? undefined);
   }
@@ -933,6 +1137,14 @@ export function mountReview() {
     const button = (event.target as Element).closest<HTMLElement>("button, a");
     if (!button || (button as HTMLButtonElement).disabled) return;
     const act = button.dataset.act;
+    if (
+      act === "list" ||
+      act === "send" ||
+      act === "receipt" ||
+      act === "exit"
+    ) {
+      if (options.matches(":popover-open")) options.hidePopover();
+    }
     const panel = button.closest("dialog");
     if (act === "capture" && selected)
       void changeScreenshot(() =>
@@ -955,26 +1167,22 @@ export function mountReview() {
       const item = store
         .items()
         .find((item) => item.id === button.dataset.withoutImage);
-      if (item && !submitting) {
-        const text = { ...item };
-        delete text.screenshot;
-        store.save(text);
-        void send();
-      }
+      if (item?.screenshot && !submitting) void send(item);
     } else if (act === "pick") startPicking();
+    else if (act === "pick-list") showPickList();
     else if (act === "cancel-pick") cancelPicking();
     else if (act === "list") {
       renderList();
-      listPanel.showModal();
-    } else if (act === "send" || act === "retry") {
+      showPanel(listPanel);
+    } else if (act === "send") {
       void send();
     } else if (act === "receipt") {
       renderReceipt();
-      sendPanel.showModal();
+      showPanel(sendPanel);
     } else if (act === "backup") {
       listPanel.close();
       renderBackup();
-      sendPanel.showModal();
+      showPanel(sendPanel);
     } else if (act === "exit") exit();
     else if (act === "close") panel?.close();
     else if (act === "wider" && selected) {
@@ -1012,12 +1220,16 @@ export function mountReview() {
     else if (button.dataset.show) {
       const item = store.items().find(({ id }) => id === button.dataset.show);
       const el = item && resolve(item.target.selector);
-      listPanel.close();
-      if (el) flash(el);
-      else
-        say("That part of the page has changed since, so it can’t be found.");
+      if (el) {
+        listPanel.close();
+        flash(el);
+      } else {
+        const message = $<HTMLElement>("[data-list-message]");
+        message.textContent =
+          "This part of the page has changed. Edit the draft to keep working on it, or close My feedback and use Add feedback to select a different part.";
+      }
     } else if (button.dataset.delete) {
-      if (!confirmed(button as HTMLButtonElement, "Delete it?")) return;
+      if (!confirmed(button as HTMLButtonElement, "Delete draft?")) return;
       store.remove(button.dataset.delete);
       drawPins();
       renderList();
@@ -1091,7 +1303,11 @@ export function mountReview() {
     layout.disconnect();
     roomLayout?.disconnect();
     barLayout.disconnect();
-    document.documentElement.style.removeProperty("--found42-review-space");
+    panelLayout.disconnect();
+    compactBar.removeEventListener("change", adaptBar);
+    tightBar.removeEventListener("change", adaptBar);
+    pageLayout.removeProperty("--found42-review-space");
+    pageLayout.removeProperty("--found42-review-inset");
     shadow.removeEventListener("click", onPress);
     removeEventListener("storage", onStorage);
     document.documentElement.classList.remove("found42-reviewing");
@@ -1100,12 +1316,17 @@ export function mountReview() {
   }
 
   drawPins();
-  /** A link from "Open page" arrives with the item to show. */
+  /** A link from My feedback arrives with the item to show. */
   const shown = new URL(location.href).searchParams.get("item");
   const item = shown && store.items().find(({ id }) => id === shown);
   if (item) {
     const el = resolve(item.target.selector);
     if (el) requestAnimationFrame(() => flash(el));
+    else say(missingTarget);
+  } else if (shown) {
+    say(
+      "This draft is no longer available. Open My feedback to see your other drafts.",
+    );
   }
   return dispose;
 }

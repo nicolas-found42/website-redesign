@@ -30,13 +30,10 @@
         overflow: clip;
         background: #25353e;
       }
-      body:has(> #current-entry:not([hidden])) > #found42-hub-strip {
-        display: none;
-      }
       #current-entry {
         position: fixed;
         z-index: 20;
-        inset: 0;
+        inset: var(--found42-hub-height, 0px) 0 var(--found42-review-inset, 0px);
         overflow: clip;
         pointer-events: none;
         background: #25353e var(--entry-first-landscape, none) center / cover
@@ -71,6 +68,11 @@
         box-sizing: border-box;
         width: fit-content;
         max-width: min(26rem, 100% - 2rem);
+        max-height: calc(
+          100% - max(1rem, env(safe-area-inset-bottom)) - 0.5rem
+        );
+        overflow-y: auto;
+        overscroll-behavior: contain;
         padding: 0.75rem 1rem;
         border-radius: 0.5rem;
         pointer-events: auto;
@@ -110,15 +112,38 @@
         outline: 2px solid currentColor;
         outline-offset: 4px;
       }
+      @media (max-height: 26rem) {
+        #current-entry[data-current-entry="unavailable"] [data-entry-actions],
+        #current-entry[data-current-entry="missing"] [data-entry-actions] {
+          inset: auto max(8px, env(safe-area-inset-right))
+            max(8px, env(safe-area-inset-bottom))
+            max(8px, env(safe-area-inset-left));
+          display: flex;
+          flex-wrap: wrap;
+          align-content: flex-start;
+          align-items: flex-start;
+          column-gap: 12px;
+          width: auto;
+          max-width: none;
+          max-height: calc(100% - max(8px, env(safe-area-inset-bottom)) - 8px);
+          padding: 8px 12px;
+        }
+        #current-entry [data-entry-actions] :is(h1, p) {
+          flex-basis: 100%;
+        }
+        #current-entry [data-entry-message] {
+          order: 1;
+        }
+        #current-entry [data-entry-actions] a {
+          margin-inline-end: 0;
+        }
+      }
     </style>
     <noscript>
       <style>
         /* Without scripts the prerendered page itself is the readable site. */
         #current-entry {
           display: none;
-        }
-        body:has(> #current-entry:not([hidden])) > #found42-hub-strip {
-          display: flex;
         }
         #current-entry [data-entry-actions] {
           display: block;
@@ -196,12 +221,13 @@
           }
         }
         syncImage();
-        entry.querySelector("[data-entry-reload]").href = window.location.href;
         const restoreEntry = () => {
           app.removeAttribute("data-immersive");
           app.replaceChildren();
           entry.hidden = false;
           if (entry.dataset.currentEntry === "missing") return;
+          entry.querySelector("[data-entry-reload]").href =
+            window.location.href;
           entry.dataset.currentEntry = "unavailable";
           entry.querySelector("h1").textContent = "The 3D scene could not open";
           entry.querySelector("[data-entry-message]").textContent =

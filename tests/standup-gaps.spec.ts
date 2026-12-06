@@ -115,6 +115,7 @@ test("the scorecard keeps answers and optional personalization local", async ({
 }) => {
   // Leave room for all 18 real answers and the report on shared CI runners.
   test.setTimeout(90_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const siteOrigin = new URL("/", baseURL).origin;
   const external: string[] = [];
   page.on("request", (request) => {
@@ -207,6 +208,16 @@ test("a pending PDF download keeps the report that was visible before retaking",
   await app.getByRole("button", { name: /Download my PDF report/ }).click();
   await requested;
   await app.getByRole("button", { name: "Start again" }).click();
+  const reset = app.getByRole("dialog", {
+    name: "Clear your scorecard answers?",
+  });
+  await reset.getByRole("button", { name: "Cancel" }).click();
+  await expect(reset).toBeHidden();
+  await expect(app).toContainText("Stage 1 of 3: Foundations");
+  await app.getByRole("button", { name: "Start again" }).click();
+  await reset
+    .getByRole("button", { name: "Clear answers and start again" })
+    .click();
   await expect(app).toContainText("Question 1 of 18");
   releaseChunk();
   const download = await downloadPromise;

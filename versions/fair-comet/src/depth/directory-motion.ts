@@ -54,8 +54,9 @@ export function directoryMotion(
     const start = progress;
     const first = performance.now();
     function step(now: number) {
-      const elapsed = Math.min(1, (now - first) / 420);
-      progress = start + (destination - start) * elapsed;
+      const elapsed = staticMotion() ? 1 : Math.min(1, (now - first) / 420);
+      progress =
+        elapsed === 1 ? destination : start + (destination - start) * elapsed;
       animation = elapsed < 1 ? requestAnimationFrame(step) : 0;
       requestFrame();
     }

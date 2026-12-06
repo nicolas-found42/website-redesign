@@ -10,6 +10,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import type { MotionPreference } from "../motion-preference";
 import { scorecardQuestions } from "../readiness-content";
 import { openProofType } from "./proof-type";
 import { prepareReportCast } from "./report-cast";
@@ -17,6 +18,7 @@ import { prepareReportCast } from "./report-cast";
 export async function prepareScorecardProof(
   host: HTMLElement,
   signal: AbortSignal,
+  motion: MotionPreference,
 ) {
   const type = await openProofType();
   if (signal.aborted) {
@@ -121,7 +123,7 @@ export async function prepareScorecardProof(
     if (report) {
       lastFrame = undefined;
       delete host.dataset.scorecardProof;
-      reportSurface ??= prepareReportCast(report, renderer, type);
+      reportSurface ??= prepareReportCast(report, renderer, type, motion);
       return;
     }
     const form = host.querySelector<HTMLFormElement>(
@@ -187,10 +189,11 @@ export async function prepareScorecardProof(
         stepCount - 1,
         Number(host.dataset.scorecardStep ?? 0),
       );
+      if (motion.matches) indexPosition = destination;
       const origin = indexPosition;
       const start = performance.now();
       function advance(now: number) {
-        const fraction = Math.min(1, (now - start) / 310);
+        const fraction = motion.matches ? 1 : Math.min(1, (now - start) / 310);
         indexPosition =
           origin + (destination - origin) * (1 - (1 - fraction) ** 3);
         marker.position.set(
@@ -292,15 +295,19 @@ export async function prepareScorecardProof(
     let moving = false;
     for (const [control, cap] of keyCaps) {
       const rest =
-        control === sprung ? -4.5 : control === underPointer ? -0.9 : -2.8;
+        control === sprung
+          ? -4.5
+          : !motion.matches && control === underPointer
+            ? -0.9
+            : -2.8;
       const gap = rest - cap.position.z;
       if (Math.abs(gap) < 0.04) continue;
-      cap.position.z += gap * 0.37;
+      cap.position.z = motion.matches ? rest : cap.position.z + gap * 0.37;
       moving = true;
     }
     if (moving) {
       renderer.render(scene, camera);
-      keyFrame = requestAnimationFrame(moveKeys);
+      if (!motion.matches) keyFrame = requestAnimationFrame(moveKeys);
     }
   }
 
@@ -311,8 +318,12 @@ export async function prepareScorecardProof(
         : null;
     if (event.type === "pointerdown") sprung = control ?? undefined;
     else if (event.type !== "pointermove") sprung = undefined;
-    underPointer =
-      event.type === "pointerleave" ? undefined : (control ?? undefined);
+    const canHover =
+      event.type !== "pointerleave" &&
+      event.type !== "pointercancel" &&
+      event.pointerType !== "touch" &&
+      matchMedia("(hover: hover)").matches;
+    underPointer = canHover ? (control ?? undefined) : undefined;
     if (!keyFrame && keyCaps.size) keyFrame = requestAnimationFrame(moveKeys);
   }
 
@@ -352,6 +363,7 @@ export async function prepareScorecardProof(
     "pointerleave",
   ] as const)
     host.addEventListener(event, touchKey, { signal, passive: true });
+  motion.addEventListener("change", schedule);
 
   function close() {
     if (closed) return;
@@ -359,6 +371,7 @@ export async function prepareScorecardProof(
     cancelAnimationFrame(shot);
     resize.disconnect();
     update.disconnect();
+    motion.removeEventListener("change", schedule);
     delete host.dataset.scorecardProof;
     reportSurface?.();
     canvas.remove();

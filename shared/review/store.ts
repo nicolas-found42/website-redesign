@@ -142,6 +142,21 @@ export function createStore() {
         ) ?? false
       );
     },
+    removeScreenshotFrom(item: FeedbackItem) {
+      const saved = read();
+      const current = saved.items.find(({ id }) => id === item.id);
+      if (!current?.screenshot || canonical(current) !== canonical(item))
+        return;
+      const text = { ...current };
+      delete text.screenshot;
+      write({
+        ...saved,
+        items: saved.items.map((entry) =>
+          entry.id === item.id ? text : entry,
+        ),
+      });
+      return text;
+    },
     confirmSubmitted(submitted: FeedbackItem) {
       const saved = read();
       const current = saved.items.find((item) => item.id === submitted.id);

@@ -39,6 +39,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { sitePath } from "../paths";
 import { openWorldDirectory } from "../depth/world-directory";
+import { styleModeledText } from "../depth/modeled-text-colors";
 import { loadLettering } from "../depth/solid-lettering";
 import { mountRoomLettering } from "../depth/world-copy";
 import {
@@ -248,7 +249,10 @@ async function openStation(
 
   // Baked stations carry a light map, and only parts that animate cast shadows.
   let lightMap: Texture | undefined;
-  const ownMaterials: Material[] = [];
+  const ownMaterials: Material[] =
+    spec.id === "foundry" || spec.id === "consultation"
+      ? styleModeledText(model)
+      : [];
   if (spec.baked && shot) {
     const image = await loadLightMap(
       spec.id as "foundry" | "service-floor",
@@ -332,9 +336,12 @@ async function openStation(
   const local = new Vector3();
   let settled = Number.NaN;
 
+  // Keep the outer press keys inside the visible portrait frame.
+  const portraitFit =
+    spec.id === "foundry" || spec.id === "services" ? 1.62 : 1.9;
   const baseZoom = (aspect: number) =>
     portrait
-      ? Math.min(1, aspect * 1.9)
+      ? Math.min(1, aspect * portraitFit)
       : Math.min(1, aspect / (spec.landscapeAspect ?? 1.4));
 
   function place(time: number) {

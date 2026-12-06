@@ -24,7 +24,7 @@
 .hero h1 {
   max-width: 16ch;
   font-size: clamp(3rem, 5vw, 4.5rem);
-  line-height: 1.02;
+  line-height: 1.1;
 }
 .hero-lead {
   max-width: 52ch;
@@ -57,17 +57,39 @@
   overflow: hidden;
 }
 .company-track {
-  display: flex;
-  width: max-content;
-  animation: organization-strip 105s linear infinite;
+  width: 100%;
+}
+.company-view {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+.company-view:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+.company-view input {
+  flex: none;
+  margin: 0;
 }
 .company-logos {
-  display: flex;
-  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(144px, 100%), 1fr));
   gap: 12px;
-  padding: 0 12px 0 0;
+  padding: 0;
   margin: 0;
   list-style: none;
+}
+.company-logos[aria-hidden="true"] {
+  display: none;
 }
 /* Each mark is a small plate: the artwork, then its official name. A two-row
    grid lets the artwork take the free space and the name sit on its own line
@@ -75,7 +97,7 @@
 .company-logo {
   display: grid;
   flex: 0 0 168px;
-  width: 168px;
+  width: 100%;
   padding: 14px 16px 12px;
   background: #fff;
   border: 1px solid var(--line);
@@ -150,22 +172,22 @@
     transform: translateX(-50%);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .company-track {
-    width: 100%;
-    animation: none;
+@media (prefers-reduced-motion: no-preference) {
+  .company-view {
+    display: flex;
   }
-  .company-logos {
-    display: grid;
-    width: 100%;
-    grid-template-columns: repeat(auto-fit, minmax(min(144px, 100%), 1fr));
-    padding: 0;
+  .companies:not(:has([data-company-static]:checked)) .company-track {
+    display: flex;
+    width: max-content;
+    animation: organization-strip 105s linear infinite;
   }
-  .company-logos[aria-hidden="true"] {
-    display: none;
+  .companies:not(:has([data-company-static]:checked)) .company-logos {
+    display: flex;
+    flex-shrink: 0;
+    padding-inline-end: 12px;
   }
-  .company-logo {
-    width: 100%;
+  .companies:not(:has([data-company-static]:checked)) .company-logo {
+    width: 168px;
   }
 }
 .audiences .section-head,
@@ -241,6 +263,11 @@
   align-items: center;
   margin-top: 32px;
   font-size: var(--size-note);
+}
+.testimonial-card figcaption img,
+.founder-strip img {
+  outline: 1px solid oklch(0 0 0 / 0.1);
+  outline-offset: -1px;
 }
 .testimonial-card figcaption img {
   width: 56px;

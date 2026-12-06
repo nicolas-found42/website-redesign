@@ -41,7 +41,10 @@ async function encode(
     frame.width = Math.max(1, Math.floor(width * scale));
     frame.height = Math.max(1, Math.floor(height * scale));
     const frameContext = frame.getContext("2d");
-    if (!frameContext) throw new Error("The screenshot could not be read.");
+    if (!frameContext)
+      throw new Error(
+        "The screenshot could not be read. Attach a PNG or continue without it.",
+      );
     frameContext.drawImage(source, 0, 0, frame.width, frame.height);
     source = frame;
   }

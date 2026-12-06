@@ -84,7 +84,8 @@ export function mountPage(
       refreshable.push(
         mountModeledSurface([companyRoom], async (signal) => {
           const { mountCompanyRoom } = await import("./depth/company-room");
-          if (!signal.aborted) await mountCompanyRoom(companyRoom, signal);
+          if (!signal.aborted)
+            await mountCompanyRoom(companyRoom, signal, motionPreference);
         }),
       );
     const testimonialRoom = root.querySelector<HTMLElement>("#testimonials");
@@ -94,7 +95,11 @@ export function mountPage(
           const { mountTestimonialRoom } =
             await import("./depth/testimonial-room");
           if (!signal.aborted)
-            await mountTestimonialRoom(testimonialRoom, signal);
+            await mountTestimonialRoom(
+              testimonialRoom,
+              signal,
+              motionPreference,
+            );
         }),
       );
     for (const worksheet of root.querySelectorAll<HTMLElement>(
@@ -104,7 +109,8 @@ export function mountPage(
         mountModeledSurface([worksheet], async (signal) => {
           const { prepareScorecardProof } =
             await import("./depth/scorecard-proof");
-          if (!signal.aborted) await prepareScorecardProof(worksheet, signal);
+          if (!signal.aborted)
+            await prepareScorecardProof(worksheet, signal, motionPreference);
         }),
       );
   }
@@ -151,7 +157,8 @@ export function mountPage(
         hall,
         mountModeledSurface([hall], async (signal) => {
           const { prepareReadingHall } = await import("./depth/reading-hall");
-          if (!signal.aborted) await prepareReadingHall(hall, signal);
+          if (!signal.aborted)
+            await prepareReadingHall(hall, signal, motionPreference);
         }),
       );
     }

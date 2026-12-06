@@ -1,4 +1,5 @@
 import { Box3, PerspectiveCamera, Scene, Vector3 } from "three";
+import type { MotionPreference } from "../motion-preference";
 import { directoryMotion } from "./directory-motion";
 import { openWorldDirectory } from "./world-directory";
 
@@ -8,13 +9,18 @@ export async function roomDirectory(
   camera: PerspectiveCamera,
   redraw: () => void,
   signal: AbortSignal,
+  preference: MotionPreference,
 ) {
   const directory = await openWorldDirectory(scene, camera, signal);
   const nav = room.querySelector("[data-world-directory]");
   const controls = Array.from(
     nav?.querySelectorAll<HTMLElement>("[data-world-key]") ?? [],
   );
-  const motion = directoryMotion(room, redraw, () => false);
+  const motion = directoryMotion(
+    room,
+    redraw,
+    () => preference.matches || document.hidden,
+  );
   const object = new Box3();
   const projection = new Box3();
   const corner = new Vector3();
@@ -22,6 +28,11 @@ export async function roomDirectory(
   function press(event: Event) {
     if (!(event.target instanceof HTMLButtonElement)) return;
     motion.move(event.target.dataset.worldKey === "directory", event);
+  }
+  function reset() {
+    motion.reset();
+    for (const action of controls) delete action.dataset.worldVisible;
+    delete room.dataset.worldMounted;
   }
   nav?.addEventListener("click", press);
   return {
@@ -70,11 +81,10 @@ export async function roomDirectory(
       }
       motion.presented(motion.progress);
     },
+    reset,
     dispose() {
-      motion.reset();
+      reset();
       nav?.removeEventListener("click", press);
-      for (const action of controls) delete action.dataset.worldVisible;
-      delete room.dataset.worldMounted;
       directory.dispose();
     },
   };

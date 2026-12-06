@@ -270,6 +270,24 @@ test("#122: the first Save gives one piece of guidance, not an error wall", asyn
   expect((await saved(page)).items).toHaveLength(1);
 });
 
+test("replacement validation names the currently visible field", async ({
+  page,
+}) => {
+  await page.goto("/?review");
+  const form = await pick(page, audienceHeading);
+  await form.getByRole("radio", { name: /^Content/ }).check();
+  await form.getByRole("radio", { name: "Replace it", exact: true }).check();
+  await answer(form);
+  await form.getByRole("button", { name: "Save feedback" }).click();
+
+  await expect(
+    form.getByLabel("What exactly should replace it?"),
+  ).toBeFocused();
+  await expect(form.getByRole("alert")).toContainText(
+    "What exactly should replace it? Write what should replace it.",
+  );
+});
+
 test("#122: an untouched field waits for its turn instead of scolding early", async ({
   page,
 }) => {

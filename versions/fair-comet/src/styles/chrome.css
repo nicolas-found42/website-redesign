@@ -73,13 +73,25 @@
   color: #faf9f6;
   border-color: rgb(250 249 246 / 38%);
 }
-.site-header.is-over-ink .nav-contact:hover,
+@media (hover: hover) {
+  .site-header.is-over-ink .nav-contact:hover {
+    color: var(--ink-deep);
+    background: #faf9f6;
+    border-color: #faf9f6;
+  }
+}
 .site-header.is-over-ink .nav-contact:focus-visible {
   color: var(--ink-deep);
   background: #faf9f6;
   border-color: #faf9f6;
 }
-.site-header.is-over-red .nav-contact:hover,
+@media (hover: hover) {
+  .site-header.is-over-red .nav-contact:hover {
+    color: var(--red);
+    background: #fff;
+    border-color: #fff;
+  }
+}
 .site-header.is-over-red .nav-contact:focus-visible {
   color: var(--red);
   background: #fff;
@@ -152,14 +164,16 @@
   height: 1px;
   content: "";
   background: var(--red);
-  transform: scaleX(0);
-  transform-origin: right;
-  transition: transform 420ms var(--ease-out);
+  opacity: 0;
+  transition: opacity 140ms var(--ease-out);
 }
-#navigation a:not(.nav-contact):hover::after,
+@media (hover: hover) {
+  #navigation a:not(.nav-contact):hover::after {
+    opacity: 1;
+  }
+}
 #navigation a:not(.nav-contact):focus-visible::after {
-  transform: scaleX(1);
-  transform-origin: left;
+  opacity: 1;
 }
 .nav-contact {
   gap: 10px;
@@ -167,12 +181,14 @@
   font-weight: 700 !important;
   color: var(--ink);
   border: 1px solid var(--line-strong);
-  transition:
-    color 220ms var(--ease-out),
-    background 220ms var(--ease-out),
-    border-color 220ms var(--ease-out);
 }
-.nav-contact:hover,
+@media (hover: hover) {
+  .nav-contact:hover {
+    color: var(--paper);
+    background: var(--ink);
+    border-color: var(--ink);
+  }
+}
 .nav-contact:focus-visible {
   color: var(--paper);
   background: var(--ink);
@@ -220,8 +236,8 @@
     background: var(--paper);
     opacity: 0;
     transition:
-      opacity 320ms var(--ease-out),
-      visibility 0s linear 320ms;
+      opacity 150ms var(--ease-out),
+      visibility 0s linear 150ms;
   }
   #navigation.is-open {
     visibility: visible;
@@ -328,9 +344,13 @@
   overflow-wrap: anywhere;
   font-size: var(--size-small);
   color: #d9d7cf;
-  transition: color 200ms var(--ease-out);
+  transition: color 140ms var(--ease-out);
 }
-.footer-group a:hover,
+@media (hover: hover) {
+  .footer-group a:hover {
+    color: var(--red-on-ink);
+  }
+}
 .footer-group a:focus-visible {
   color: var(--red-on-ink);
 }

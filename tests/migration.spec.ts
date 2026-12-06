@@ -76,10 +76,11 @@ for (const [choice, title] of [
   [1, "Promising, with guardrails"],
   [2, "Strong first workflow"],
 ] as const) {
-  test(`assessment Back and Retake preserve the ${title} branch`, async ({
+  test(`workflow preview Back and confirmed reset preserve the ${title} branch`, async ({
     page,
   }) => {
     test.setTimeout(60_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/resources/#scorecard");
     await waitForRoom(page, "#scorecard");
     const disclosure = page.locator(".workflow-preview");
@@ -99,7 +100,19 @@ for (const [choice, title] of [
     }
     await expect(host.getByRole("heading", { name: title })).toBeVisible();
     await host
-      .getByRole("button", { name: "Retake", exact: true })
+      .getByRole("button", { name: "Start again", exact: true })
+      .press("Enter");
+    const reset = host.getByRole("dialog", {
+      name: "Clear your workflow answers?",
+    });
+    await reset.getByRole("button", { name: "Cancel" }).press("Enter");
+    await expect(reset).toBeHidden();
+    await expect(host.getByRole("heading", { name: title })).toBeVisible();
+    await host
+      .getByRole("button", { name: "Start again", exact: true })
+      .press("Enter");
+    await reset
+      .getByRole("button", { name: "Clear answers and start again" })
       .press("Enter");
     await expect(host).toContainText("1 / 4");
   });
