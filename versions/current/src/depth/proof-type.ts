@@ -21,7 +21,7 @@ type GlyphPose = {
   width: number;
 };
 
-export async function openProofType() {
+export async function openProofType(accentColor = 0x742831) {
   const [display, running] = await Promise.all([
     loadLettering(),
     new FontLoader()
@@ -45,7 +45,7 @@ export async function openProofType() {
     color: 0x222123,
     roughness: 0.75,
   });
-  const red = new MeshStandardMaterial({ color: 0x742831, roughness: 0.73 });
+  const red = new MeshStandardMaterial({ color: accentColor, roughness: 0.73 });
   const matrix = new Matrix4();
   const range = document.createRange();
   const metrics = document.createElement("canvas").getContext("2d");

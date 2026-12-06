@@ -414,10 +414,10 @@ summary:focus-visible {
     max-width: 400px;
   }
   /* Fit whole name words to the reading plate while keeping the usual scale. */
-  #founder > div {
+  :is(.biography, .catalog-biography) > div[data-reading-leaf] {
     container-type: inline-size;
   }
-  #founder h2.display {
+  :is(.biography, .catalog-biography) > div[data-reading-leaf] > h2.display {
     font-size: min(var(--size-h2), max(1rem, 27cqi));
   }
   .site-dialog .action {
